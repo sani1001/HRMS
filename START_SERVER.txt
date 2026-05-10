@@ -1,0 +1,117 @@
+========================================================
+  ArtelusHRM Portal – Server Startup Guide
+========================================================
+
+PREREQUISITES
+-------------
+- Docker and Docker Compose installed
+- OR Node.js + Python installed (for manual start)
+- Port 5173 (frontend) and 8000 (backend) open in Azure NSG
+
+========================================================
+OPTION 1: START WITH DOCKER (Recommended)
+========================================================
+
+Step 1 – Navigate to the project root
+--------------------------------------
+  cd /home/SuperUser/ArtelusHRM-portal
+
+Step 2 – Make sure the .env file exists
+-----------------------------------------
+  ls .env
+  (If missing, create it with your DB credentials before continuing)
+
+Step 3 – Start all services (DB + Backend + Frontend)
+------------------------------------------------------
+  docker compose up --build
+
+  This starts:
+    - PostgreSQL database  → port 5432
+    - FastAPI backend      → http://localhost:8000
+    - Vite frontend        → http://20.235.25.56:5173
+
+Step 4 – Run in background (optional)
+--------------------------------------
+  docker compose up --build -d
+
+Step 5 – Check running containers
+-----------------------------------
+  docker compose ps
+
+Step 6 – View logs
+--------------------
+  docker compose logs -f              # all services
+  docker compose logs -f backend      # backend only
+  docker compose logs -f frontend     # frontend only
+
+Step 7 – Stop all services
+----------------------------
+  docker compose down
+
+========================================================
+OPTION 2: START MANUALLY (without Docker)
+========================================================
+
+--- STEP 1: Start PostgreSQL ---
+Make sure PostgreSQL is running locally on port 5432.
+Update DATABASE_URL in .env to point to localhost:
+  DATABASE_URL=postgresql://hrm_user:hrm_password123@localhost:5432/orange_hrm
+
+--- STEP 2: Start the Backend (FastAPI) ---
+
+  cd /home/SuperUser/ArtelusHRM-portal/backend
+
+  # Activate virtual environment
+  source venv/bin/activate
+
+  # Run database migrations
+  venv/bin/alembic upgrade head
+
+  # Start the backend server
+  venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+  Backend will be available at: http://localhost:8000
+  API docs available at:        http://localhost:8000/docs
+
+--- STEP 3: Start the Frontend (Vite + React) ---
+  Open a NEW terminal window, then:
+
+  cd /home/SuperUser/ArtelusHRM-portal/frontend
+
+  # Install dependencies (first time only)
+  npm install
+
+  # Start the dev server
+  npm run dev
+
+  Frontend will be available at: http://20.235.25.56:5173
+
+========================================================
+AZURE FIREWALL – OPEN PORT 5173
+========================================================
+
+If you see "ERR_CONNECTION_REFUSED" when accessing the
+frontend from a browser, open port 5173 in Azure:
+
+  1. Go to Azure Portal
+  2. Navigate to your VM → Networking
+  3. Click "Add inbound port rule"
+  4. Set:
+       Destination port: 5173
+       Protocol: TCP
+       Action: Allow
+       Priority: 310 (or any unused number)
+  5. Save and wait ~30 seconds
+
+========================================================
+QUICK REFERENCE – PORTS
+========================================================
+
+  Service       Port    URL
+  ---------     ----    ---
+  Frontend      5173    http://20.235.25.56:5173
+  Backend API   8000    http://20.235.25.56:8000
+  API Docs      8000    http://20.235.25.56:8000/docs
+  PostgreSQL    5432    (internal only)
+
+========================================================
