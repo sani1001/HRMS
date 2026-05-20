@@ -1,0 +1,507 @@
+import { useState, useEffect, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Clock, Users, Cake, Star, MessageSquare, Trophy,
+  Send, Award, ArrowUp, Crown, Mail,
+} from 'lucide-react'
+import { api, clearToken } from '../utils/api'
+import AppLayout from '../components/AppLayout'
+import type {
+  User as IUser, AttendanceRecord, EmployeeOnLeave,
+  EmployeeBirthday, WallPost, EmployeeProfile, HierarchyResponse, TeamMember,
+} from '../types'
+
+function getRoleDescription(role?: string, designation?: string | null): string {
+  if (designation) return designation
+  switch (role) {
+    case 'admin': return 'System Administrator'
+    case 'hr': return 'Human Resources'
+    case 'product_owner': return 'Product Owner'
+    case 'project_manager': return 'Project Manager'
+    case 'director': return 'Director'
+    default: return 'Employee'
+  }
+}
+
+function Avatar({ name, photo, size = 'md' }: { name: string; photo?: string | null; size?: 'sm' | 'md' | 'lg' | 'xl' }) {
+  const s = size === 'sm' ? 'w-8 h-8 text-xs' : size === 'lg' ? 'w-14 h-14 text-lg' : size === 'xl' ? 'w-16 h-16 text-xl' : 'w-10 h-10 text-sm'
+  const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+  if (photo) return <img src={photo} alt={name} className={`${s} rounded-full object-cover ring-2 ring-white/10`} />
+  return (
+    <div className={`${s} rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center font-bold text-white ring-2 ring-white/10`}>
+      {initials}
+    </div>
+  )
+}
+
+function formatTime(iso: string | null): string {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+}
+
+function formatDuration(mins: number): string {
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return `${h}h ${m}m`
+}
+
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  return `${Math.floor(hrs / 24)}d ago`
+}
+
+const POST_TYPE_META = {
+  update: { icon: MessageSquare, label: 'Update', color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
+  achievement: { icon: Trophy, label: 'Achievement', color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/20' },
+  praise: { icon: Star, label: 'Praise', color: 'text-purple-400', bg: 'bg-purple-500/10 border-purple-500/20' },
+}
+
+// ── Team Hierarchy Visualization ──────────────────────────────────────
+function HierarchyNode({ member, isLast, navigate }: { member: TeamMember; isLast: boolean; navigate: (p: string) => void }) {
+  const isSelf = member.is_self
+  return (
+    <div className="flex flex-col items-center">
+      <div
+        onClick={() => isSelf && navigate('/profile')}
+        className={`flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl transition cursor-default w-full max-w-[130px] ${
+          isSelf
+            ? 'bg-gradient-to-b from-[#F47B35]/20 to-[#E8561E]/10 border border-[#F47B35]/40 cursor-pointer hover:border-[#F47B35]/70'
+            : 'bg-[#0f172a] border border-white/[0.07]'
+        }`}
+      >
+        <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="md" />
+        <div className="text-center">
+          <p className={`text-xs font-bold leading-tight ${isSelf ? 'text-[#F47B35]' : 'text-white'}`}>
+            {member.first_name} {member.last_name}
+          </p>
+          {member.designation && (
+            <p className="text-[9px] text-gray-500 mt-0.5 leading-tight">{member.designation}</p>
+          )}
+          {isSelf && <span className="text-[8px] text-[#F47B35]/70 font-semibold">YOU</span>}
+        </div>
+      </div>
+      {!isLast && (
+        <div className="flex flex-col items-center my-1">
+          <div className="w-px h-3 bg-white/10" />
+          <ArrowUp size={10} className="text-white/20 -rotate-180" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function DashboardPage() {
+  const navigate = useNavigate()
+
+  const [user, setUser] = useState<IUser | null>(null)
+  const [profile, setProfile] = useState<EmployeeProfile | null>(null)
+  const [attendance, setAttendance] = useState<AttendanceRecord | null>(null)
+  const [onLeave, setOnLeave] = useState<EmployeeOnLeave[]>([])
+  const [birthdays, setBirthdays] = useState<EmployeeBirthday[]>([])
+  const [posts, setPosts] = useState<WallPost[]>([])
+  const [hierarchy, setHierarchy] = useState<HierarchyResponse | null>(null)
+
+  const [punchLoading, setPunchLoading] = useState(false)
+  const [punchError, setPunchError] = useState('')
+  const [postContent, setPostContent] = useState('')
+  const [postType, setPostType] = useState<'update' | 'achievement' | 'praise'>('update')
+  const [postLoading, setPostLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [u, p, att, leave, bday, wallPosts, hier] = await Promise.all([
+        api.get<IUser>('/auth/me'),
+        api.get<EmployeeProfile>('/profile/me').catch(() => null),
+        api.get<AttendanceRecord>('/attendance/today').catch(() => null),
+        api.get<EmployeeOnLeave[]>('/dashboard/on-leave-today').catch(() => []),
+        api.get<EmployeeBirthday[]>('/dashboard/birthdays-today').catch(() => []),
+        api.get<WallPost[]>('/wall/posts').catch(() => []),
+        api.get<HierarchyResponse>('/team/hierarchy').catch(() => null),
+      ])
+      setUser(u); setProfile(p as EmployeeProfile | null)
+      setAttendance(att as AttendanceRecord | null)
+      setOnLeave(leave as EmployeeOnLeave[])
+      setBirthdays(bday as EmployeeBirthday[])
+      setPosts(wallPosts as WallPost[])
+      setHierarchy(hier as HierarchyResponse | null)
+    } catch {
+      clearToken(); navigate('/login')
+    } finally { setLoading(false) }
+  }, [navigate])
+
+  useEffect(() => {
+    if (!localStorage.getItem('access_token')) { navigate('/login'); return }
+    loadAll()
+  }, [loadAll, navigate])
+
+  async function handlePunchIn() {
+    setPunchLoading(true); setPunchError('')
+    try {
+      const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-in')
+      setAttendance(res.record)
+    } catch (e: unknown) { setPunchError(e instanceof Error ? e.message : 'Failed') }
+    finally { setPunchLoading(false) }
+  }
+
+  async function handlePunchOut() {
+    setPunchLoading(true); setPunchError('')
+    try {
+      const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-out')
+      setAttendance(res.record)
+    } catch (e: unknown) { setPunchError(e instanceof Error ? e.message : 'Failed') }
+    finally { setPunchLoading(false) }
+  }
+
+  async function handlePostSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!postContent.trim()) return
+    setPostLoading(true)
+    try {
+      const newPost = await api.post<WallPost>('/wall/posts', { content: postContent.trim(), post_type: postType })
+      setPosts(prev => [newPost, ...prev])
+      setPostContent('')
+    } catch { /* silent */ } finally { setPostLoading(false) }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0f172a] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+      </div>
+    )
+  }
+
+  const fullName = user ? `${user.first_name} ${user.last_name}` : ''
+  const hasPunchedIn = !!attendance?.punch_in
+  const hasPunchedOut = !!attendance?.punch_out
+
+  const statusColors = {
+    absent: 'text-red-400 bg-red-500/10 border-red-500/30',
+    partial: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30',
+    in_progress: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
+    present: 'text-green-400 bg-green-500/10 border-green-500/30',
+  }
+  const statusLabel = { absent: 'Absent', partial: 'Partial Day', in_progress: 'In Progress', present: 'Present' }
+  const attStatus = attendance?.status ?? 'absent'
+
+  return (
+    <AppLayout title="Dashboard">
+      <div className="max-w-7xl mx-auto px-4 md:px-8 py-8 grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        {/* ════ LEFT (2/3) ════ */}
+        <div className="lg:col-span-2 flex flex-col gap-6">
+
+          {/* Welcome */}
+          <div className="rounded-2xl border border-white/[0.07] p-6 flex items-center gap-4"
+            style={{ background: 'linear-gradient(135deg, #1a1500 0%, #1e2d40 100%)' }}>
+            <button onClick={() => navigate('/profile')}>
+              <Avatar name={fullName} photo={profile?.photo_url} size="xl" />
+            </button>
+            <div>
+              <p className="text-gray-400 text-sm">
+                Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'},
+              </p>
+              <h1 className="text-2xl font-bold text-white">{fullName} 👋</h1>
+              <p className="text-gray-500 text-xs mt-1">
+                {profile?.department ?? 'Artelus'} · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+              </p>
+            </div>
+          </div>
+
+          {/* ── ATTENDANCE ── */}
+          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-6">
+            <div className="flex items-center justify-between mb-5">
+              <div className="flex items-center gap-2">
+                <Clock size={16} className="text-[#F47B35]" />
+                <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Time &amp; Attendance</h2>
+              </div>
+              <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${statusColors[attStatus]}`}>
+                {statusLabel[attStatus]}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 mb-5">
+              <div className="rounded-xl bg-[#0f172a] border border-white/[0.06] p-3 text-center">
+                <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch In</p>
+                <p className={`text-base font-bold ${hasPunchedIn ? 'text-green-400' : 'text-gray-600'}`}>
+                  {formatTime(attendance?.punch_in ?? null)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#0f172a] border border-white/[0.06] p-3 text-center">
+                <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch Out</p>
+                <p className={`text-base font-bold ${hasPunchedOut ? 'text-red-400' : 'text-gray-600'}`}>
+                  {formatTime(attendance?.punch_out ?? null)}
+                </p>
+              </div>
+              <div className="rounded-xl bg-[#0f172a] border border-white/[0.06] p-3 text-center">
+                <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Work Hours</p>
+                <p className={`text-base font-bold ${
+                  attendance?.effective_hours == null ? 'text-gray-600'
+                  : attendance.effective_hours >= 8 ? 'text-green-400'
+                  : attendance.effective_hours >= 5 ? 'text-yellow-400' : 'text-red-400'
+                }`}>
+                  {attendance?.effective_hours != null ? `${attendance.effective_hours}h` : '—'}
+                </p>
+              </div>
+            </div>
+
+            {/* Time progress bar */}
+            {attendance?.effective_hours != null && (
+              <div className="mb-4">
+                <div className="flex justify-between text-[10px] text-gray-500 mb-1">
+                  <span>0h</span>
+                  <span className="text-gray-400">
+                    {attendance.total_minutes != null ? formatDuration(attendance.total_minutes) : ''}
+                    {attendance.punch_out ? ' (lunch deducted)' : ''}
+                  </span>
+                  <span>8h</span>
+                </div>
+                <div className="h-2 bg-[#0f172a] rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      attendance.effective_hours >= 8 ? 'bg-gradient-to-r from-green-500 to-green-400'
+                      : attendance.effective_hours >= 5 ? 'bg-gradient-to-r from-yellow-500 to-yellow-400'
+                      : 'bg-gradient-to-r from-red-500 to-red-400'
+                    }`}
+                    style={{ width: `${Math.min(100, (attendance.effective_hours / 8) * 100)}%` }}
+                  />
+                </div>
+                {attendance.effective_hours < 8 && attendance.punch_out && (
+                  <p className="text-[10px] text-red-400/80 mt-1.5">
+                    ⚠ Less than 8 hours worked — marked as {attStatus === 'partial' ? 'Partial Day' : 'Absent'}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {punchError && <p className="text-red-400 text-xs mb-3">{punchError}</p>}
+            <div className="flex gap-3">
+              {!hasPunchedIn && (
+                <button onClick={handlePunchIn} disabled={punchLoading}
+                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold text-sm transition disabled:opacity-50">
+                  {punchLoading ? '...' : '▶ Punch In'}
+                </button>
+              )}
+              {hasPunchedIn && !hasPunchedOut && (
+                <button onClick={handlePunchOut} disabled={punchLoading}
+                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-bold text-sm transition disabled:opacity-50">
+                  {punchLoading ? '...' : '⏹ Punch Out'}
+                </button>
+              )}
+              {hasPunchedIn && hasPunchedOut && (
+                <div className="flex-1 py-3 rounded-xl bg-white/[0.04] border border-white/[0.07] text-center text-gray-500 text-sm">
+                  Attendance marked for today ✓
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ── COMPANY WALL ── */}
+          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <MessageSquare size={16} className="text-[#F47B35]" />
+              <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Company Wall</h2>
+            </div>
+
+            <form onSubmit={handlePostSubmit} className="mb-6">
+              <div className="flex gap-2 mb-3">
+                {(['update', 'achievement', 'praise'] as const).map(type => {
+                  const meta = POST_TYPE_META[type]
+                  const Icon = meta.icon
+                  return (
+                    <button key={type} type="button" onClick={() => setPostType(type)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
+                        postType === type ? `${meta.bg} ${meta.color} border-current` : 'bg-white/[0.04] text-gray-500 border-white/[0.07] hover:border-white/20'
+                      }`}>
+                      <Icon size={12} /> {meta.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="flex gap-2">
+                <textarea rows={2} value={postContent} onChange={e => setPostContent(e.target.value)}
+                  placeholder={postType === 'praise' ? 'Praise a colleague…' : postType === 'achievement' ? 'Share an achievement…' : 'Share an update…'}
+                  className="flex-1 bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition resize-none"
+                />
+                <button type="submit" disabled={postLoading || !postContent.trim()}
+                  className="px-4 rounded-xl bg-gradient-to-b from-[#F47B35] to-[#E8561E] text-white hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-40 self-stretch">
+                  <Send size={16} />
+                </button>
+              </div>
+            </form>
+
+            <div className="flex flex-col gap-3 max-h-96 overflow-y-auto pr-1">
+              {posts.length === 0 ? (
+                <p className="text-gray-600 text-sm text-center py-6">No posts yet. Be the first to share!</p>
+              ) : posts.map(post => {
+                const meta = POST_TYPE_META[post.post_type] ?? POST_TYPE_META.update
+                const Icon = meta.icon
+                return (
+                  <div key={post.id} className={`rounded-xl border p-4 ${meta.bg}`}>
+                    <div className="flex items-start gap-3">
+                      <Avatar name={`${post.author.first_name} ${post.author.last_name}`} size="sm" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1 flex-wrap">
+                          <span className="font-semibold text-sm text-white">{post.author.first_name} {post.author.last_name}</span>
+                          {post.target_employee && (
+                            <><Award size={12} className="text-gray-500" />
+                              <span className="text-gray-400 text-xs">{post.target_employee.first_name} {post.target_employee.last_name}</span></>
+                          )}
+                          <span className={`ml-auto flex items-center gap-1 text-[10px] font-semibold ${meta.color}`}>
+                            <Icon size={10} /> {meta.label}
+                          </span>
+                        </div>
+                        <p className="text-gray-300 text-sm leading-relaxed">{post.content}</p>
+                        <p className="text-gray-600 text-[10px] mt-2">{timeAgo(post.created_at)}</p>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* ════ RIGHT (1/3) ════ */}
+        <div className="flex flex-col gap-6">
+
+          {/* ── PROFILE CARD ── */}
+          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+            <div className="flex flex-col items-center text-center">
+              <div className="ring-4 ring-[#F47B35]/20 rounded-full">
+                <Avatar name={fullName} photo={profile?.photo_url} size="xl" />
+              </div>
+              <h3 className="font-bold text-white mt-3 text-base leading-tight">{fullName}</h3>
+              <p className="text-[#F47B35] text-xs font-semibold mt-1">
+                {getRoleDescription(user?.role, profile?.designation)}
+              </p>
+              {profile?.department && (
+                <span className="mt-2 px-2.5 py-0.5 rounded-full bg-[#F47B35]/10 text-[#F47B35] text-[10px] font-semibold border border-[#F47B35]/20">
+                  {profile.department}
+                </span>
+              )}
+              {user?.email && (
+                <div className="flex items-center justify-center gap-1.5 text-gray-400 text-xs mt-3 max-w-full">
+                  <Mail size={11} className="text-gray-600 flex-shrink-0" />
+                  <span className="truncate">{user.email}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* ── ON LEAVE TODAY ── */}
+          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <Users size={14} className="text-[#F47B35]" />
+              <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C] text-sm">On Leave Today</h2>
+              <span className="ml-auto text-[10px] bg-white/[0.07] px-2 py-0.5 rounded-full text-gray-400">{onLeave.length}</span>
+            </div>
+            {onLeave.length === 0 ? (
+              <p className="text-gray-600 text-xs text-center py-3">Everyone is in today!</p>
+            ) : (
+              <div className="space-y-2">
+                {onLeave.map(emp => (
+                  <div key={emp.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                    <Avatar name={`${emp.first_name} ${emp.last_name}`} photo={emp.photo_url} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white truncate">{emp.first_name} {emp.last_name}</p>
+                      <p className="text-[10px] text-gray-500">{emp.leave_type} · till {new Date(emp.end_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ── BIRTHDAYS ── */}
+          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <Cake size={14} className="text-pink-400" />
+              <h2 className="font-bold text-sm" style={{ background: 'linear-gradient(90deg,#f472b6,#c084fc)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>Birthdays Today</h2>
+              <span className="ml-auto text-[10px] bg-white/[0.07] px-2 py-0.5 rounded-full text-gray-400">{birthdays.length}</span>
+            </div>
+            {birthdays.length === 0 ? (
+              <p className="text-gray-600 text-xs text-center py-3">No birthdays today.</p>
+            ) : (
+              <div className="space-y-2">
+                {birthdays.map(emp => (
+                  <div key={emp.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-gradient-to-r from-pink-500/10 to-purple-500/10 border border-pink-500/20">
+                    <Avatar name={`${emp.first_name} ${emp.last_name}`} photo={emp.photo_url} size="sm" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white truncate">{emp.first_name} {emp.last_name}</p>
+                      <p className="text-[10px] text-pink-400">{emp.designation ?? 'Employee'} 🎂</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* ── TEAM HIERARCHY ── */}
+          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+            <div className="flex items-center gap-2 mb-4">
+              <Crown size={14} className="text-[#F47B35]" />
+              <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C] text-sm">Team Details</h2>
+            </div>
+
+            {!hierarchy || hierarchy.chain.length <= 1 && hierarchy.direct_reports.length === 0 ? (
+              <div className="text-center py-4">
+                <p className="text-gray-600 text-xs">No hierarchy configured.</p>
+                <button onClick={() => navigate('/profile')}
+                  className="mt-2 text-[10px] text-[#F47B35]/70 hover:text-[#F47B35] transition">
+                  Set manager in profile →
+                </button>
+              </div>
+            ) : (
+              <div>
+                {/* Chain: top→bottom, topmost manager first */}
+                {hierarchy.chain.length > 0 && (
+                  <div>
+                    <p className="text-[9px] text-gray-600 uppercase tracking-widest mb-2">Reporting Chain</p>
+                    <div className="flex flex-col items-center gap-0">
+                      {hierarchy.chain.map((member, idx) => (
+                        <HierarchyNode
+                          key={member.id}
+                          member={member}
+                          isLast={idx === hierarchy.chain.length - 1}
+                          navigate={navigate}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Direct reports */}
+                {hierarchy.direct_reports.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-white/[0.06]">
+                    <p className="text-[9px] text-gray-600 uppercase tracking-widest mb-2 flex items-center gap-1">
+                      <Users size={9} /> Direct Reports ({hierarchy.direct_reports.length})
+                    </p>
+                    <div className="space-y-2">
+                      {hierarchy.direct_reports.map(member => (
+                        <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-lg bg-[#0f172a] border border-white/[0.05]">
+                          <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="sm" />
+                          <div>
+                            <p className="text-xs font-semibold text-white">{member.first_name} {member.last_name}</p>
+                            {member.designation && <p className="text-[9px] text-gray-500">{member.designation}</p>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+        </div>
+      </div>
+    </AppLayout>
+  )
+}

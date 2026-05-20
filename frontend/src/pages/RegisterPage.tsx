@@ -1,7 +1,16 @@
 import { useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Eye, EyeOff, Mail, User, Lock, RefreshCw, X, ArrowLeft } from 'lucide-react'
+import { Eye, EyeOff, Mail, User, Lock, RefreshCw, ChevronDown, KeyRound, Briefcase } from 'lucide-react'
 import ArtelusLogo from '../components/ArtelusLogo'
+
+type Designation = 'employee' | 'hr' | 'product_owner' | 'project_manager'
+
+const DESIGNATIONS: { value: Designation; label: string; requiresToken: boolean }[] = [
+  { value: 'employee', label: 'Employee', requiresToken: false },
+  { value: 'hr', label: 'HR', requiresToken: true },
+  { value: 'product_owner', label: 'Product Owner', requiresToken: true },
+  { value: 'project_manager', label: 'Project Manager', requiresToken: true },
+]
 
 interface FormValues {
   email: string
@@ -10,6 +19,8 @@ interface FormValues {
   password: string
   confirmPassword: string
   captchaInput: string
+  designation: Designation
+  accessToken: string
 }
 
 interface FormErrors {
@@ -19,6 +30,9 @@ interface FormErrors {
   password?: string
   confirmPassword?: string
   captchaInput?: string
+  designation?: string
+  accessToken?: string
+  api?: string
 }
 
 function generateCaptcha() {
@@ -28,12 +42,9 @@ function generateCaptcha() {
 }
 
 const INITIAL_VALUES: FormValues = {
-  email: '',
-  firstName: '',
-  lastName: '',
-  password: '',
-  confirmPassword: '',
-  captchaInput: '',
+  email: '', firstName: '', lastName: '',
+  password: '', confirmPassword: '', captchaInput: '',
+  designation: 'employee' as Designation, accessToken: '',
 }
 
 export default function RegisterPage() {
@@ -42,6 +53,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<FormErrors>({})
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
+  const [showToken, setShowToken] = useState(false)
   const [captcha, setCaptcha] = useState(generateCaptcha)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
@@ -59,171 +71,236 @@ export default function RegisterPage() {
     }
   }
 
+  function setDesignation(val: Designation) {
+    setValues(v => ({ ...v, designation: val, accessToken: '' }))
+    setErrors(prev => ({ ...prev, designation: undefined, accessToken: undefined }))
+  }
+
+  const selectedDesig = DESIGNATIONS.find(d => d.value === values.designation)!
+
   function validate(): FormErrors {
     const errs: FormErrors = {}
     const emailRx = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
     if (!values.email.trim()) errs.email = 'Email is required'
     else if (!emailRx.test(values.email)) errs.email = 'Enter a valid email address'
-
     if (!values.firstName.trim()) errs.firstName = 'First name is required'
     if (!values.lastName.trim()) errs.lastName = 'Last name is required'
-
-    if (!values.password) {
-      errs.password = 'Password is required'
-    } else if (values.password.length < 8) {
-      errs.password = 'Password must be at least 8 characters'
-    } else if (!/[A-Z]/.test(values.password)) {
-      errs.password = 'Password must contain at least one uppercase letter'
-    } else if (!/[0-9]/.test(values.password)) {
-      errs.password = 'Password must contain at least one number'
+    if (!values.password) errs.password = 'Password is required'
+    else if (values.password.length < 8) errs.password = 'At least 8 characters'
+    else if (!/[A-Z]/.test(values.password)) errs.password = 'Must contain an uppercase letter'
+    else if (!/[0-9]/.test(values.password)) errs.password = 'Must contain a number'
+    if (!values.confirmPassword) errs.confirmPassword = 'Please confirm your password'
+    else if (values.confirmPassword !== values.password) errs.confirmPassword = 'Passwords do not match'
+    if (selectedDesig.requiresToken && !values.accessToken.trim()) {
+      errs.accessToken = `Access token is required for ${selectedDesig.label} registration`
     }
-
-    if (!values.confirmPassword) {
-      errs.confirmPassword = 'Please confirm your password'
-    } else if (values.confirmPassword !== values.password) {
-      errs.confirmPassword = 'Passwords do not match'
-    }
-
-    if (!values.captchaInput.trim()) {
-      errs.captchaInput = 'Please solve the captcha'
-    } else if (parseInt(values.captchaInput, 10) !== captcha.answer) {
+    if (!values.captchaInput.trim()) errs.captchaInput = 'Please solve the captcha'
+    else if (parseInt(values.captchaInput, 10) !== captcha.answer) {
       errs.captchaInput = 'Incorrect answer – try again'
       refreshCaptcha()
     }
-
     return errs
   }
 
-  function handleReset() {
-    setValues(INITIAL_VALUES)
-    setErrors({})
-    refreshCaptcha()
-  }
+  function handleReset() { setValues(INITIAL_VALUES); setErrors({}); refreshCaptcha() }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const errs = validate()
-    if (Object.keys(errs).length) {
-      setErrors(errs)
-      return
-    }
+    if (Object.keys(errs).length) { setErrors(errs); return }
     setLoading(true)
-    // Placeholder – wire to backend later
-    setTimeout(() => {
-      setLoading(false)
+    setErrors({})
+    try {
+      const body: Record<string, string> = {
+        email: values.email,
+        first_name: values.firstName,
+        last_name: values.lastName,
+        password: values.password,
+        role: values.designation,
+      }
+      if (selectedDesig.requiresToken && values.accessToken.trim()) {
+        body.access_token = values.accessToken.trim()
+      }
+      const res = await fetch('/api/v1/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      const text = await res.text()
+      let data: { detail?: unknown } = {}
+      try { data = JSON.parse(text) } catch { /* non-JSON response */ }
+      if (!res.ok) {
+        const detail = data.detail
+        const msg = Array.isArray(detail)
+          ? detail.map((d: { msg: string }) => d.msg.replace(/^Value error, /, '')).join(', ')
+          : typeof detail === 'string' ? detail
+          : 'Server error. Make sure all Docker services are running.'
+        throw new Error(msg)
+      }
       setSuccess(true)
-    }, 900)
+    } catch (err: unknown) {
+      if (err instanceof TypeError) {
+        setErrors({ api: 'Cannot connect to server. Make sure the backend is running.' })
+        return
+      }
+      setErrors({ api: err instanceof Error ? err.message : 'Something went wrong' })
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (success) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="bg-white rounded-2xl shadow-lg p-10 text-center max-w-sm w-full mx-4">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="min-h-screen flex items-center justify-center px-4 bg-gradient-to-br from-[#FF9A5C] via-[#F47B35] to-[#E8561E]">
+        <div className="bg-[#111827] border border-white/5 rounded-2xl shadow-2xl p-10 text-center max-w-sm w-full">
+          <div className="w-16 h-16 bg-green-500/20 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h2 className="text-xl font-bold text-gray-800 mb-2">Account Created!</h2>
-          <p className="text-gray-500 text-sm mb-6">Your account has been registered successfully.</p>
-          <button
-            onClick={() => navigate('/login')}
-            className="w-full bg-artelus-orange hover:bg-artelus-orange-dark text-white font-semibold py-3 rounded-full text-sm transition"
-          >
-            Go to Login
-          </button>
+          <h2 className="text-xl font-bold text-white mb-2">Account Created!</h2>
+          <p className="text-gray-400 text-sm mb-6">
+            The {selectedDesig.label} account has been registered successfully.
+          </p>
+          <div className="flex flex-col gap-2">
+            <button
+              onClick={() => { setSuccess(false); handleReset() }}
+              className="w-full bg-gradient-to-r from-[#F47B35] to-[#E8561E] hover:from-[#FF9A5C] hover:to-[#F47B35] text-white font-bold py-3 rounded-xl text-sm transition shadow-lg shadow-orange-900/40"
+            >
+              Register Another Employee
+            </button>
+            <button
+              onClick={() => navigate(localStorage.getItem('access_token') ? '/dashboard' : '/login')}
+              className="w-full border border-white/10 text-gray-400 hover:text-white hover:border-white/20 font-bold py-3 rounded-xl text-sm transition"
+            >
+              {localStorage.getItem('access_token') ? 'Back to Dashboard' : 'Go to Login'}
+            </button>
+          </div>
         </div>
       </div>
     )
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
-      {/* ── Top bar with Cancel ── */}
-      <div className="w-full bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between shadow-sm">
-        <ArtelusLogo size="sm" />
-        <button
-          type="button"
-          onClick={() => navigate('/login')}
-          className="flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-red-500 transition"
-        >
-          <X size={16} />
-          Cancel
-        </button>
+    <div className="min-h-screen flex flex-col items-center justify-center px-4 py-8 relative overflow-hidden bg-gradient-to-br from-[#FF9A5C] via-[#F47B35] to-[#E8561E]">
+
+      {/* Decorative shapes */}
+      <div className="absolute -top-24 -right-24 w-96 h-96 bg-white/10 rounded-full blur-sm pointer-events-none" />
+      <div className="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-black/10 rounded-full pointer-events-none" />
+      <div className="absolute top-16 left-16 w-12 h-12 bg-white/15 rounded-full pointer-events-none" />
+      <div className="absolute bottom-20 right-20 w-16 h-16 bg-white/10 rounded-full pointer-events-none" />
+
+      {/* Logo pill */}
+      <div className="relative z-10 bg-white rounded-2xl px-10 py-5 shadow-2xl mb-7">
+        <ArtelusLogo size="md" />
       </div>
 
-      {/* ── Main content ── */}
-      <div className="flex-1 flex items-start justify-center py-8 px-4">
-        <div className="bg-white rounded-2xl shadow-lg w-full max-w-lg p-8">
-          {/* Heading */}
-          <div className="text-center mb-7">
-            <h1 className="text-2xl font-bold text-gray-800">Create an Account</h1>
-            <p className="text-sm text-gray-500 mt-1">ArtelusHRM Portal – Employee Registration</p>
-          </div>
+      {/* Dark card */}
+      <div className="relative z-10 w-full max-w-lg rounded-2xl overflow-hidden
+        bg-[#111827] border border-white/5
+        shadow-[0_0_60px_rgba(0,0,0,0.4),0_0_30px_rgba(232,86,30,0.15)]">
+
+        {/* Top accent bar */}
+        <div className="h-[3px] w-full bg-gradient-to-r from-[#FF9A5C] via-[#E8561E] to-[#FF9A5C]" />
+
+        <div className="px-8 py-7">
+
+          {errors.api && (
+            <div className="mb-5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+              {errors.api}
+            </div>
+          )}
 
           <form onSubmit={handleSubmit} noValidate>
+
             {/* Email */}
             <div className="mb-4">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-gray-600 mb-1.5">
-                <Mail size={14} />
-                Email Address <span className="text-red-500">*</span>
+              <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
+                <Mail size={12} /> Email Address <span className="text-red-500">*</span>
               </label>
-              <input
-                type="email"
-                placeholder="you@example.com"
-                value={values.email}
-                onChange={set('email')}
-                className={inputCls(!!errors.email)}
-              />
+              <input type="email" placeholder="you@example.com" value={values.email} onChange={set('email')} className={inputCls(!!errors.email)} />
               {errors.email && <FieldError msg={errors.email} />}
             </div>
 
             {/* First + Last name */}
             <div className="mb-4 grid grid-cols-2 gap-3">
               <div>
-                <label className="flex items-center gap-1.5 text-sm font-medium text-gray-600 mb-1.5">
-                  <User size={14} />
-                  First Name <span className="text-red-500">*</span>
+                <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
+                  <User size={12} /> First Name <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  placeholder="First name"
-                  value={values.firstName}
-                  onChange={set('firstName')}
-                  className={inputCls(!!errors.firstName)}
-                />
+                <input type="text" placeholder="First name" value={values.firstName} onChange={set('firstName')} className={inputCls(!!errors.firstName)} />
                 {errors.firstName && <FieldError msg={errors.firstName} />}
               </div>
               <div>
-                <label className="text-sm font-medium text-gray-600 mb-1.5 block">
+                <label className="block text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
                   Last Name <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  placeholder="Last name"
-                  value={values.lastName}
-                  onChange={set('lastName')}
-                  className={inputCls(!!errors.lastName)}
-                />
+                <input type="text" placeholder="Last name" value={values.lastName} onChange={set('lastName')} className={inputCls(!!errors.lastName)} />
                 {errors.lastName && <FieldError msg={errors.lastName} />}
               </div>
             </div>
 
-            {/* Password */}
+            {/* Designation dropdown */}
             <div className="mb-4">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-gray-600 mb-1.5">
-                <Lock size={14} />
-                Password <span className="text-red-500">*</span>
+              <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
+                <Briefcase size={12} /> Designation <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="Min 8 chars, 1 uppercase, 1 number"
-                  value={values.password}
-                  onChange={set('password')}
-                  className={inputCls(!!errors.password) + ' pr-11'}
-                />
+                <select
+                  value={values.designation}
+                  onChange={e => setDesignation(e.target.value as Designation)}
+                  className={`w-full appearance-none bg-[#1e293b] border rounded-xl px-4 py-3 text-sm text-white outline-none transition focus:ring-1 pr-10 ${
+                    errors.designation
+                      ? 'border-red-500/60 focus:border-red-500 focus:ring-red-500/20'
+                      : 'border-[#2d3f55] focus:border-[#F47B35] focus:ring-[#F47B35]/20'
+                  }`}
+                >
+                  {DESIGNATIONS.map(d => (
+                    <option key={d.value} value={d.value} className="bg-[#1e293b]">
+                      {d.label}{d.requiresToken ? ' (requires access token)' : ''}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={15} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+              </div>
+              {errors.designation && <FieldError msg={errors.designation} />}
+            </div>
+
+            {/* Access Token – shown only for roles that require it */}
+            {selectedDesig.requiresToken && (
+              <div className="mb-4 bg-amber-500/5 border border-amber-500/20 rounded-xl p-4">
+                <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-amber-400 mb-2">
+                  <KeyRound size={12} /> Access Token <span className="text-red-500">*</span>
+                </label>
+                <p className="text-xs text-gray-500 mb-3">
+                  {selectedDesig.label} registration requires an access token created by the administrator.
+                </p>
+                <div className="relative">
+                  <input
+                    type={showToken ? 'text' : 'password'}
+                    placeholder="Paste your access token here"
+                    value={values.accessToken}
+                    onChange={set('accessToken')}
+                    className={`w-full bg-[#111827] border rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none transition focus:ring-1 pr-11 ${
+                      errors.accessToken
+                        ? 'border-red-500/60 focus:border-red-500 focus:ring-red-500/20'
+                        : 'border-[#2d3f55] focus:border-[#F47B35] focus:ring-[#F47B35]/20'
+                    }`}
+                  />
+                  <ToggleEye show={showToken} onToggle={() => setShowToken(v => !v)} />
+                </div>
+                {errors.accessToken && <FieldError msg={errors.accessToken} />}
+              </div>
+            )}
+
+            {/* Password */}
+            <div className="mb-4">
+              <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
+                <Lock size={12} /> Password <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <input type={showPassword ? 'text' : 'password'} placeholder="Min 8 chars, 1 uppercase, 1 number"
+                  value={values.password} onChange={set('password')} className={inputCls(!!errors.password) + ' pr-11'} />
                 <ToggleEye show={showPassword} onToggle={() => setShowPassword(v => !v)} />
               </div>
               {errors.password && <FieldError msg={errors.password} />}
@@ -231,79 +308,56 @@ export default function RegisterPage() {
 
             {/* Confirm Password */}
             <div className="mb-5">
-              <label className="flex items-center gap-1.5 text-sm font-medium text-gray-600 mb-1.5">
-                <Lock size={14} />
-                Confirm Password <span className="text-red-500">*</span>
+              <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
+                <Lock size={12} /> Confirm Password <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <input
-                  type={showConfirm ? 'text' : 'password'}
-                  placeholder="Re-enter your password"
-                  value={values.confirmPassword}
-                  onChange={set('confirmPassword')}
-                  className={inputCls(!!errors.confirmPassword) + ' pr-11'}
-                />
+                <input type={showConfirm ? 'text' : 'password'} placeholder="Re-enter your password"
+                  value={values.confirmPassword} onChange={set('confirmPassword')} className={inputCls(!!errors.confirmPassword) + ' pr-11'} />
                 <ToggleEye show={showConfirm} onToggle={() => setShowConfirm(v => !v)} />
               </div>
               {errors.confirmPassword && <FieldError msg={errors.confirmPassword} />}
             </div>
 
             {/* Captcha */}
-            <div className="mb-6 bg-gray-50 border border-gray-200 rounded-xl p-4">
-              <p className="text-sm font-medium text-gray-600 mb-3">
+            <div className="mb-6 bg-[#1e293b] border border-[#2d3f55] rounded-xl p-4">
+              <p className="text-xs font-bold tracking-wider uppercase text-gray-400 mb-3">
                 Security Verification <span className="text-red-500">*</span>
               </p>
               <div className="flex items-center gap-3">
-                <div className="bg-artelus-blue text-white font-mono font-bold text-lg px-5 py-2.5 rounded-lg tracking-widest select-none">
+                <div className="bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-mono font-bold text-lg px-5 py-2.5 rounded-lg tracking-widest select-none shadow-md">
                   {captcha.a} + {captcha.b} = ?
                 </div>
-                <button
-                  type="button"
-                  onClick={refreshCaptcha}
-                  title="Refresh captcha"
-                  className="p-2 text-gray-400 hover:text-artelus-orange transition"
-                >
-                  <RefreshCw size={18} />
+                <button type="button" onClick={refreshCaptcha} title="Refresh"
+                  className="p-2 text-gray-500 hover:text-[#F47B35] transition">
+                  <RefreshCw size={17} />
                 </button>
-                <input
-                  type="number"
-                  placeholder="Answer"
-                  value={values.captchaInput}
-                  onChange={set('captchaInput')}
-                  className={`w-28 border rounded-lg px-3 py-2.5 text-sm outline-none transition focus:ring-2 focus:ring-artelus-blue
-                    ${errors.captchaInput ? 'border-red-400' : 'border-gray-300 focus:border-artelus-blue'}`}
+                <input type="number" placeholder="Answer" value={values.captchaInput} onChange={set('captchaInput')}
+                  className={`w-28 bg-[#111827] border rounded-lg px-3 py-2.5 text-sm text-white outline-none transition focus:ring-1
+                    ${errors.captchaInput ? 'border-red-500/60 focus:ring-red-500/20' : 'border-[#2d3f55] focus:border-[#F47B35] focus:ring-[#F47B35]/20'}`}
                 />
               </div>
               {errors.captchaInput && <FieldError msg={errors.captchaInput} />}
             </div>
 
-            {/* Action buttons */}
+            {/* Buttons */}
             <div className="flex gap-3">
-              <button
-                type="submit"
-                disabled={loading}
-                className="flex-1 bg-artelus-orange hover:bg-artelus-orange-dark text-white font-semibold py-3 rounded-full text-sm transition disabled:opacity-60"
-              >
+              <button type="submit" disabled={loading}
+                className="flex-1 bg-gradient-to-r from-[#F47B35] to-[#E8561E] hover:from-[#FF9A5C] hover:to-[#F47B35]
+                  text-white font-bold py-3 rounded-xl text-sm transition-all
+                  shadow-[0_4px_20px_rgba(232,86,30,0.4)] disabled:opacity-60 active:scale-[0.98]">
                 {loading ? 'Registering…' : 'Register'}
               </button>
-              <button
-                type="button"
-                onClick={handleReset}
-                className="flex-1 border-2 border-gray-300 hover:border-artelus-orange text-gray-600 hover:text-artelus-orange font-semibold py-3 rounded-full text-sm transition"
-              >
+              <button type="button" onClick={handleReset}
+                className="flex-1 border border-[#2d3f55] hover:border-[#F47B35] text-gray-400 hover:text-[#F47B35] font-bold py-3 rounded-xl text-sm transition">
                 Reset
               </button>
             </div>
 
-            {/* Back to login */}
             <div className="mt-5 text-center">
-              <button
-                type="button"
-                onClick={() => navigate('/login')}
-                className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-artelus-orange transition font-medium"
-              >
-                <ArrowLeft size={14} />
-                Already have an account? Sign in
+              <button type="button" onClick={() => navigate('/login')}
+                className="inline-flex items-center gap-1.5 text-sm text-gray-500 hover:text-[#F47B35] transition font-medium">
+                ← Already have an account? Sign in
               </button>
             </div>
           </form>
@@ -311,35 +365,30 @@ export default function RegisterPage() {
       </div>
 
       {/* Footer */}
-      <p className="text-center text-xs text-gray-400 py-4">
-        ArtelusHRM Portal &copy; 2005 – 2026{' '}
-        <span className="font-medium text-gray-500">Artelus</span>. All rights reserved.
+      <p className="relative z-10 text-white/40 text-xs mt-7 text-center">
+        ArtelusHRM Portal &copy; 2005–2026 Artelus. All rights reserved.
       </p>
     </div>
   )
 }
 
-/* ── Shared sub-components ── */
-
 function inputCls(hasError: boolean) {
-  return `w-full border rounded-lg px-4 py-3 text-sm outline-none transition focus:ring-2 focus:ring-artelus-blue placeholder-gray-400 ${
-    hasError ? 'border-red-400 focus:ring-red-300' : 'border-gray-300 focus:border-artelus-blue'
+  return `w-full bg-[#1e293b] border rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none transition focus:ring-1 ${
+    hasError
+      ? 'border-red-500/60 focus:border-red-500 focus:ring-red-500/20'
+      : 'border-[#2d3f55] focus:border-[#F47B35] focus:ring-[#F47B35]/20'
   }`
 }
 
 function FieldError({ msg }: { msg: string }) {
-  return <p className="text-red-500 text-xs mt-1">{msg}</p>
+  return <p className="text-red-400 text-xs mt-1">{msg}</p>
 }
 
 function ToggleEye({ show, onToggle }: { show: boolean; onToggle: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onToggle}
-      tabIndex={-1}
-      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-    >
-      {show ? <EyeOff size={18} /> : <Eye size={18} />}
+    <button type="button" onClick={onToggle} tabIndex={-1}
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition">
+      {show ? <EyeOff size={17} /> : <Eye size={17} />}
     </button>
   )
 }
