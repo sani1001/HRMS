@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, attendance, dashboard, wall, profile, identity, team, upload, admin
+from app.api.v1.endpoints import auth, attendance, dashboard, wall, profile, identity, team, upload, admin, resignation
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
@@ -11,3 +11,4 @@ api_router.include_router(identity.router, prefix="/identity-docs", tags=["ident
 api_router.include_router(team.router, prefix="/team", tags=["team"])
 api_router.include_router(upload.router, prefix="/upload", tags=["upload"])
 api_router.include_router(admin.router, prefix="/admin/dev", tags=["admin-developer"])
+api_router.include_router(resignation.router, prefix="/resignation", tags=["resignation"])

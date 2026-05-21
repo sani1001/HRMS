@@ -13,5 +13,7 @@ class Attendance(Base):
     punch_in = Column(DateTime(timezone=True), nullable=True)
     punch_out = Column(DateTime(timezone=True), nullable=True)
     notes = Column(String, nullable=True)
+    ip_address = Column(String, nullable=True)
+    location = Column(String, nullable=True)
 
     user = relationship("User", back_populates="attendance_records")

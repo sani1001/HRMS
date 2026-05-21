@@ -92,7 +92,7 @@ export default function ITTicketPage() {
                   <select
                     value={form.category}
                     onChange={e => setForm(f => ({ ...f, category: e.target.value as TicketCategory }))}
-                    className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
                   >
                     {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.emoji} {c.label}</option>)}
                   </select>
@@ -102,7 +102,7 @@ export default function ITTicketPage() {
                   <select
                     value={form.priority}
                     onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}
-                    className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
                   >
                     <option value="low">Low</option>
                     <option value="medium">Medium</option>
@@ -117,7 +117,7 @@ export default function ITTicketPage() {
                   value={form.subject}
                   onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
                   placeholder="Brief description of the issue"
-                  className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition"
+                  className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition"
                 />
               </div>
               <div>
@@ -127,7 +127,7 @@ export default function ITTicketPage() {
                   value={form.description}
                   onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
                   placeholder="Provide details — what happened, what you were trying to do, any error messages..."
-                  className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none"
+                  className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none"
                 />
               </div>
               <button
@@ -152,7 +152,7 @@ export default function ITTicketPage() {
               {MOCK_TICKETS.map(ticket => {
                 const cat = CATEGORIES.find(c => c.value === ticket.category)
                 return (
-                  <div key={ticket.id} className="flex items-center gap-4 p-3.5 rounded-xl bg-[#0f172a] border border-white/[0.05] hover:border-white/10 transition cursor-pointer">
+                  <div key={ticket.id} className="flex items-center gap-4 p-3.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-white/20 transition cursor-pointer">
                     <div className="text-xl flex-shrink-0">{cat?.emoji ?? '🛠'}</div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">

@@ -12,6 +12,17 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: List[str] = []
     DEBUG: bool = False
 
+    ADMIN_EMAIL: str = "admin@artelus.com"
+    ADMIN_USERNAME: str = "admin"
+    ADMIN_PASSWORD: str = "Admin@2026"
+
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_FROM: str = "noreply@artelus.com"
+    SMTP_TLS: bool = True
+
     MINIO_ENDPOINT: str = "minio:9000"
     MINIO_ACCESS_KEY: str = "hrm_minio"
     MINIO_SECRET_KEY: str = "hrm_minio_secret"

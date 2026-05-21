@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Clock, Users, Cake, Star, MessageSquare, Trophy,
-  Send, Award, ArrowUp, Crown, Mail,
+  Send, Award, ArrowUp, Crown, Mail, MapPin, Wifi,
+  LogIn, LogOut, CheckCircle2,
 } from 'lucide-react'
 import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
@@ -55,6 +56,19 @@ function timeAgo(iso: string): string {
   return `${Math.floor(hrs / 24)}d ago`
 }
 
+function localToday(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+function greeting(): string {
+  const h = new Date().getHours()
+  if (h >= 5 && h < 12) return 'morning'
+  if (h >= 12 && h < 17) return 'afternoon'
+  if (h >= 17 && h < 21) return 'evening'
+  return 'night'
+}
+
 const POST_TYPE_META = {
   update: { icon: MessageSquare, label: 'Update', color: 'text-blue-400', bg: 'bg-blue-500/10 border-blue-500/20' },
   achievement: { icon: Trophy, label: 'Achievement', color: 'text-yellow-400', bg: 'bg-yellow-500/10 border-yellow-500/20' },
@@ -71,7 +85,7 @@ function HierarchyNode({ member, isLast, navigate }: { member: TeamMember; isLas
         className={`flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl transition cursor-default w-full max-w-[130px] ${
           isSelf
             ? 'bg-gradient-to-b from-[#F47B35]/20 to-[#E8561E]/10 border border-[#F47B35]/40 cursor-pointer hover:border-[#F47B35]/70'
-            : 'bg-[#0f172a] border border-white/[0.07]'
+            : 'bg-white/[0.04] border border-white/10'
         }`}
       >
         <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="md" />
@@ -108,6 +122,8 @@ export default function DashboardPage() {
 
   const [punchLoading, setPunchLoading] = useState(false)
   const [punchError, setPunchError] = useState('')
+  const [elapsed, setElapsed] = useState('')
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [postContent, setPostContent] = useState('')
   const [postType, setPostType] = useState<'update' | 'achievement' | 'praise'>('update')
   const [postLoading, setPostLoading] = useState(false)
@@ -120,7 +136,7 @@ export default function DashboardPage() {
         api.get<EmployeeProfile>('/profile/me').catch(() => null),
         api.get<AttendanceRecord>('/attendance/today').catch(() => null),
         api.get<EmployeeOnLeave[]>('/dashboard/on-leave-today').catch(() => []),
-        api.get<EmployeeBirthday[]>('/dashboard/birthdays-today').catch(() => []),
+        api.get<EmployeeBirthday[]>(`/dashboard/birthdays-today?local_date=${localToday()}`).catch(() => []),
         api.get<WallPost[]>('/wall/posts').catch(() => []),
         api.get<HierarchyResponse>('/team/hierarchy').catch(() => null),
       ])
@@ -140,10 +156,46 @@ export default function DashboardPage() {
     loadAll()
   }, [loadAll, navigate])
 
+  // Live elapsed timer
+  useEffect(() => {
+    if (timerRef.current) clearInterval(timerRef.current)
+    if (!attendance?.punch_in || attendance?.punch_out) { setElapsed(''); return }
+    const tick = () => {
+      const diff = Date.now() - new Date(attendance.punch_in!).getTime()
+      const h = Math.floor(diff / 3600000)
+      const m = Math.floor((diff % 3600000) / 60000)
+      const s = Math.floor((diff % 60000) / 1000)
+      setElapsed(`${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`)
+    }
+    tick()
+    timerRef.current = setInterval(tick, 1000)
+    return () => { if (timerRef.current) clearInterval(timerRef.current) }
+  }, [attendance?.punch_in, attendance?.punch_out])
+
+  async function getClientIP(): Promise<string | null> {
+    try {
+      const res = await fetch('https://api.ipify.org?format=json')
+      const data = await res.json()
+      return data.ip ?? null
+    } catch { return null }
+  }
+
+  async function getLocation(): Promise<string | null> {
+    return new Promise(resolve => {
+      if (!navigator.geolocation) { resolve(null); return }
+      navigator.geolocation.getCurrentPosition(
+        pos => resolve(`${pos.coords.latitude.toFixed(5)},${pos.coords.longitude.toFixed(5)}`),
+        () => resolve(null),
+        { timeout: 8000 },
+      )
+    })
+  }
+
   async function handlePunchIn() {
     setPunchLoading(true); setPunchError('')
     try {
-      const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-in')
+      const [ip, location] = await Promise.all([getClientIP(), getLocation()])
+      const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-in', { ip_address: ip, location })
       setAttendance(res.record)
     } catch (e: unknown) { setPunchError(e instanceof Error ? e.message : 'Failed') }
     finally { setPunchLoading(false) }
@@ -204,8 +256,8 @@ export default function DashboardPage() {
               <Avatar name={fullName} photo={profile?.photo_url} size="xl" />
             </button>
             <div>
-              <p className="text-gray-400 text-sm">
-                Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'},
+              <p className="text-gray-400 text-sm capitalize">
+                Good {greeting()},
               </p>
               <h1 className="text-2xl font-bold text-white">{fullName} 👋</h1>
               <p className="text-gray-500 text-xs mt-1">
@@ -227,19 +279,19 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid grid-cols-3 gap-3 mb-5">
-              <div className="rounded-xl bg-[#0f172a] border border-white/[0.06] p-3 text-center">
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
                 <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch In</p>
                 <p className={`text-base font-bold ${hasPunchedIn ? 'text-green-400' : 'text-gray-600'}`}>
                   {formatTime(attendance?.punch_in ?? null)}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#0f172a] border border-white/[0.06] p-3 text-center">
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
                 <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch Out</p>
                 <p className={`text-base font-bold ${hasPunchedOut ? 'text-red-400' : 'text-gray-600'}`}>
                   {formatTime(attendance?.punch_out ?? null)}
                 </p>
               </div>
-              <div className="rounded-xl bg-[#0f172a] border border-white/[0.06] p-3 text-center">
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
                 <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Work Hours</p>
                 <p className={`text-base font-bold ${
                   attendance?.effective_hours == null ? 'text-gray-600'
@@ -262,7 +314,7 @@ export default function DashboardPage() {
                   </span>
                   <span>8h</span>
                 </div>
-                <div className="h-2 bg-[#0f172a] rounded-full overflow-hidden">
+                <div className="h-2 bg-white/[0.08] rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all ${
                       attendance.effective_hours >= 8 ? 'bg-gradient-to-r from-green-500 to-green-400'
@@ -280,23 +332,60 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {/* Live elapsed timer */}
+            {hasPunchedIn && !hasPunchedOut && elapsed && (
+              <div className="mb-4 flex items-center justify-center gap-3 py-3 rounded-xl bg-blue-500/10 border border-blue-500/20">
+                <Clock size={14} className="text-blue-400 animate-pulse" />
+                <span className="font-mono text-xl font-bold text-blue-300 tracking-widest">{elapsed}</span>
+                <span className="text-xs text-blue-400/70">elapsed</span>
+              </div>
+            )}
+
+            {/* Location & IP info — always shown when punched in */}
+            {hasPunchedIn && (
+              <div className="mb-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10">
+                  <Wifi size={12} className="text-[#F47B35] flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[9px] text-gray-500 uppercase tracking-widest">Punch-in IP</p>
+                    <p className="text-xs font-mono text-gray-300 truncate">
+                      {attendance?.ip_address ?? <span className="text-gray-600">Not captured</span>}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-white/[0.04] border border-white/10">
+                  <MapPin size={12} className="text-[#F47B35] flex-shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[9px] text-gray-500 uppercase tracking-widest">Punch-in Location</p>
+                    <p className="text-xs font-mono text-gray-300 truncate">
+                      {attendance?.location ?? <span className="text-gray-600">Permission denied</span>}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {punchError && <p className="text-red-400 text-xs mb-3">{punchError}</p>}
             <div className="flex gap-3">
               {!hasPunchedIn && (
                 <button onClick={handlePunchIn} disabled={punchLoading}
-                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold text-sm transition disabled:opacity-50">
-                  {punchLoading ? '...' : '▶ Punch In'}
+                  className="flex-1 flex items-center justify-center gap-3 py-3.5 rounded-xl bg-gradient-to-r from-green-600 to-green-500 hover:from-green-500 hover:to-green-400 text-white font-bold text-sm transition disabled:opacity-50 shadow-[0_4px_16px_rgba(34,197,94,0.3)]">
+                  {punchLoading
+                    ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Getting location…</>
+                    : <><LogIn size={18} strokeWidth={2.5} /> Punch In — Start Shift</>}
                 </button>
               )}
               {hasPunchedIn && !hasPunchedOut && (
                 <button onClick={handlePunchOut} disabled={punchLoading}
-                  className="flex-1 py-3 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-bold text-sm transition disabled:opacity-50">
-                  {punchLoading ? '...' : '⏹ Punch Out'}
+                  className="flex-1 flex items-center justify-center gap-3 py-3.5 rounded-xl bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-bold text-sm transition disabled:opacity-50 shadow-[0_4px_16px_rgba(239,68,68,0.3)]">
+                  {punchLoading
+                    ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Please wait…</>
+                    : <><LogOut size={18} strokeWidth={2.5} /> Punch Out — End Shift</>}
                 </button>
               )}
               {hasPunchedIn && hasPunchedOut && (
-                <div className="flex-1 py-3 rounded-xl bg-white/[0.04] border border-white/[0.07] text-center text-gray-500 text-sm">
-                  Attendance marked for today ✓
+                <div className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-xl bg-green-500/10 border border-green-500/20 text-green-400 text-sm font-semibold">
+                  <CheckCircle2 size={16} /> Attendance marked for today
                 </div>
               )}
             </div>
@@ -327,7 +416,7 @@ export default function DashboardPage() {
               <div className="flex gap-2">
                 <textarea rows={2} value={postContent} onChange={e => setPostContent(e.target.value)}
                   placeholder={postType === 'praise' ? 'Praise a colleague…' : postType === 'achievement' ? 'Share an achievement…' : 'Share an update…'}
-                  className="flex-1 bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition resize-none"
+                  className="flex-1 bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition resize-none"
                 />
                 <button type="submit" disabled={postLoading || !postContent.trim()}
                   className="px-4 rounded-xl bg-gradient-to-b from-[#F47B35] to-[#E8561E] text-white hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-40 self-stretch">
@@ -407,7 +496,7 @@ export default function DashboardPage() {
             ) : (
               <div className="space-y-2">
                 {onLeave.map(emp => (
-                  <div key={emp.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                  <div key={emp.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <Avatar name={`${emp.first_name} ${emp.last_name}`} photo={emp.photo_url} size="sm" />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-white truncate">{emp.first_name} {emp.last_name}</p>
@@ -485,7 +574,7 @@ export default function DashboardPage() {
                     </p>
                     <div className="space-y-2">
                       {hierarchy.direct_reports.map(member => (
-                        <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-lg bg-[#0f172a] border border-white/[0.05]">
+                        <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-lg bg-white/[0.04] border border-white/10">
                           <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="sm" />
                           <div>
                             <p className="text-xs font-semibold text-white">{member.first_name} {member.last_name}</p>

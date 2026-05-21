@@ -24,6 +24,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       const json = JSON.parse(text)
       detail = json.detail ?? text
     } catch { /* ignore */ }
+    if (res.status === 403 && detail === 'account_on_hold') {
+      clearToken()
+      window.location.href = '/account-locked'
+      throw new Error('account_on_hold')
+    }
     throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail))
   }
   return res.json() as Promise<T>

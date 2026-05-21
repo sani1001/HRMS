@@ -61,7 +61,7 @@ export default function FinancePage() {
                 { label: 'Travel Expense', amount: '₹0', status: 'pending' },
                 { label: 'Meal Allowance', amount: '₹0', status: 'approved' },
               ].map((item, i) => (
-                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
                   <Receipt size={13} className="text-gray-500 flex-shrink-0" />
                   <span className="flex-1 text-sm text-white">{item.label}</span>
                   <span className="text-sm font-bold text-white">{item.amount}</span>
@@ -89,7 +89,7 @@ export default function FinancePage() {
                 { label: 'Form 16 FY 2025-26', status: 'Pending', color: 'yellow' },
                 { label: 'Form 16 FY 2024-25', status: 'Available', color: 'green' },
               ].map((item, i) => (
-                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
                   <FileText size={14} className="text-gray-500 flex-shrink-0" />
                   <span className="flex-1 text-sm text-white">{item.label}</span>
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
@@ -117,7 +117,7 @@ export default function FinancePage() {
                 { label: 'Dental Cover', status: 'Not Enrolled', emoji: '🦷' },
                 { label: 'Vision Care', status: 'Not Enrolled', emoji: '👁' },
               ].map((item, i) => (
-                <div key={i} className="rounded-xl bg-[#0f172a] border border-white/[0.05] p-4 text-center">
+                <div key={i} className="rounded-xl bg-white/[0.04] border border-white/10 p-4 text-center">
                   <div className="text-2xl mb-2">{item.emoji}</div>
                   <p className="text-xs font-semibold text-white mb-1">{item.label}</p>
                   <p className="text-[10px] text-gray-500">{item.status}</p>

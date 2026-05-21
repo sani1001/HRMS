@@ -16,6 +16,7 @@ class User(Base):
     role = Column(String, default="employee", server_default="employee", nullable=False)
     is_active = Column(Boolean, default=True)
     is_system = Column(Boolean, default=False, server_default="false")
+    account_status = Column(String, default="active", server_default="active", nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     profile = relationship("EmployeeProfile", back_populates="user", uselist=False, cascade="all, delete-orphan", foreign_keys="[EmployeeProfile.user_id]")

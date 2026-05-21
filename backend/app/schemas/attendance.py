@@ -7,12 +7,19 @@ LUNCH_BREAK_HOURS = 1.0
 LUNCH_DEDUCTION_THRESHOLD_HOURS = 5.0
 
 
+class PunchInRequest(BaseModel):
+    ip_address: Optional[str] = None
+    location: Optional[str] = None
+
+
 class AttendanceResponse(BaseModel):
     id: int
     user_id: int
     date: date
     punch_in: Optional[datetime] = None
     punch_out: Optional[datetime] = None
+    ip_address: Optional[str] = None
+    location: Optional[str] = None
 
     @computed_field
     @property

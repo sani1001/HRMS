@@ -187,7 +187,7 @@ export default function ProfileViewPage() {
             {docs.length > 0 ? (
               <div className="space-y-2">
                 {docs.map(doc => (
-                  <div key={doc.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                  <div key={doc.id} className="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <div className="w-8 h-8 rounded-lg bg-[#F47B35]/10 flex items-center justify-center flex-shrink-0">
                       <ShieldCheck size={14} className="text-[#F47B35]" />
                     </div>

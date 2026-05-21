@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus, Trash2, Copy, Check, Code2, KeyRound, RefreshCw, ArrowLeft } from 'lucide-react'
+import { Plus, Trash2, Copy, Check, Code2, KeyRound, RefreshCw, UserPlus, LogOut } from 'lucide-react'
 import { api } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -27,7 +27,12 @@ const ROLE_BADGE: Record<string, string> = {
 
 export default function DeveloperPage() {
   const navigate = useNavigate()
-  const { isAdmin } = useAuth()
+  const { isAdmin, user, logout } = useAuth()
+
+  function handleLogout() {
+    logout()
+    navigate('/login')
+  }
 
   const [tokens, setTokens] = useState<RegToken[]>([])
   const [loading, setLoading] = useState(true)
@@ -52,7 +57,7 @@ export default function DeveloperPage() {
   }, [])
 
   useEffect(() => {
-    if (!isAdmin) { navigate('/dashboard', { replace: true }); return }
+    if (!isAdmin) { navigate('/login', { replace: true }); return }
     fetchTokens()
   }, [isAdmin, navigate, fetchTokens])
 
@@ -100,31 +105,59 @@ export default function DeveloperPage() {
     <div className="min-h-screen bg-[#0f172a] text-white">
       {/* Header */}
       <div className="border-b border-white/5 bg-[#111827]">
-        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="p-2 rounded-lg text-gray-500 hover:text-white hover:bg-white/5 transition"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-gradient-to-br from-[#F47B35] to-[#E8561E] rounded-lg flex items-center justify-center">
-                <Code2 size={16} />
-              </div>
-              <div>
-                <h1 className="text-base font-bold text-white">Developer Panel</h1>
-                <p className="text-xs text-gray-500">Admin-only · Registration token management</p>
-              </div>
+        <div className="max-w-4xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
+          {/* Left: logo + title */}
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 bg-gradient-to-br from-[#F47B35] to-[#E8561E] rounded-lg flex items-center justify-center flex-shrink-0">
+              <Code2 size={16} />
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-white">Developer Panel</h1>
+              <p className="text-xs text-gray-500">Admin-only · Registration token management</p>
             </div>
           </div>
-          <button
-            onClick={fetchTokens}
-            className="p-2 text-gray-500 hover:text-[#F47B35] transition"
-            title="Refresh"
-          >
-            <RefreshCw size={16} />
-          </button>
+
+          {/* Right: user info + actions */}
+          <div className="flex items-center gap-2">
+            {/* User pill */}
+            {user && (
+              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/5">
+                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0">
+                  {`${user.first_name[0]}${user.last_name[0]}`.toUpperCase()}
+                </div>
+                <div className="leading-tight">
+                  <p className="text-xs font-semibold text-white">{user.first_name} {user.last_name}</p>
+                  <p className="text-[10px] text-gray-500">{user.email}</p>
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={fetchTokens}
+              className="p-2 rounded-lg text-gray-500 hover:text-[#F47B35] hover:bg-white/5 transition"
+              title="Refresh tokens"
+            >
+              <RefreshCw size={16} />
+            </button>
+
+            <button
+              onClick={() => navigate('/register')}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 border border-white/10 text-sm font-semibold text-white hover:bg-white/10 transition"
+              title="Add Employee"
+            >
+              <UserPlus size={15} />
+              <span className="hidden sm:inline">Add Employee</span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-red-500/20 text-red-400 hover:bg-red-500/10 text-sm font-semibold transition"
+              title="Logout"
+            >
+              <LogOut size={15} />
+              <span className="hidden sm:inline">Logout</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -219,7 +252,7 @@ export default function DeveloperPage() {
                       )}
                       {t.label && <span className="text-xs text-gray-500 truncate">{t.label}</span>}
                     </div>
-                    <div className="font-mono text-xs text-gray-400 truncate bg-[#0f172a] px-3 py-1.5 rounded-lg border border-white/5">
+                    <div className="font-mono text-xs text-gray-400 truncate bg-white/[0.04] px-3 py-1.5 rounded-lg border border-white/10">
                       {t.token}
                     </div>
                     <p className="text-[10px] text-gray-600 mt-1">Created: {formatDate(t.created_at)}</p>

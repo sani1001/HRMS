@@ -12,14 +12,15 @@ import app.models.leave  # noqa: F401
 import app.models.wall_post  # noqa: F401
 import app.models.identity_document  # noqa: F401
 import app.models.registration_token  # noqa: F401
+import app.models.resignation  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-ADMIN_EMAIL = "admin@artelus.com"
-ADMIN_USERNAME = "admin"
-ADMIN_PASSWORD = "Admin@2026"
+ADMIN_EMAIL = settings.ADMIN_EMAIL
+ADMIN_USERNAME = settings.ADMIN_USERNAME
+ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 
 
 def _migrate_db() -> None:
@@ -27,6 +28,9 @@ def _migrate_db() -> None:
     migrations = [
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'employee'",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_system BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR NOT NULL DEFAULT 'active'",
+        "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS ip_address VARCHAR",
+        "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS location VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

@@ -38,7 +38,7 @@ function Field({
       <input
         type={type} value={value} placeholder={placeholder}
         onChange={e => onChange(name, e.target.value)}
-        className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 focus:ring-1 focus:ring-[#F47B35]/20 transition"
+        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 focus:ring-1 focus:ring-[#F47B35]/20 transition"
       />
     </div>
   )
@@ -398,7 +398,7 @@ export default function ProfilePage() {
                   <div key={doc.id}>
                     {editingDoc?.id === doc.id ? (
                       /* ── Inline edit form ── */
-                      <div className="rounded-xl border border-[#F47B35]/30 bg-[#0f172a] p-4">
+                      <div className="rounded-xl border border-[#F47B35]/30 bg-white/[0.04] p-4">
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                           <div>
                             <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Document Type</label>
@@ -438,7 +438,7 @@ export default function ProfilePage() {
                       </div>
                     ) : (
                       /* ── Display row ── */
-                      <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[#0f172a] border border-white/[0.07] group">
+                      <div className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10 group">
                         <div className="flex-1 min-w-0">
                           <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest">{docLabel(doc)}</p>
                           <p className="text-white font-mono text-sm mt-0.5">{doc.doc_number}</p>
@@ -461,7 +461,7 @@ export default function ProfilePage() {
 
               {/* Add Document form */}
               {showAddDoc ? (
-                <div className="rounded-xl border border-dashed border-[#F47B35]/40 bg-[#0f172a] p-4">
+                <div className="rounded-xl border border-dashed border-[#F47B35]/40 bg-white/[0.04] p-4">
                   <p className="text-xs font-bold text-[#F47B35] mb-3">Add New Document</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
                     <div>

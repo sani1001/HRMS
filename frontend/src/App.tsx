@@ -9,7 +9,36 @@ import LeavePage from './pages/employee/LeavePage'
 import FinancePage from './pages/employee/FinancePage'
 import TimePage from './pages/employee/TimePage'
 import ITTicketPage from './pages/employee/ITTicketPage'
+import WelfarePage from './pages/employee/WelfarePage'
+import ExitPage from './pages/employee/ExitPage'
 import DeveloperPage from './pages/DeveloperPage'
+import { DoorOpen } from 'lucide-react'
+
+function AccountLockedPage() {
+  const { logout } = useAuth()
+  return (
+    <div className="min-h-screen bg-[#0f172a] flex items-center justify-center px-4">
+      <div className="max-w-md w-full text-center space-y-6">
+        <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto">
+          <DoorOpen size={28} className="text-red-400" />
+        </div>
+        <div>
+          <h1 className="text-2xl font-bold text-white">Account On Hold</h1>
+          <p className="text-gray-400 text-sm mt-2">
+            Your notice period has ended and your account has been placed on hold.
+            Please contact HR for further assistance.
+          </p>
+        </div>
+        <button
+          onClick={() => { logout(); window.location.href = '/login' }}
+          className="px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition hover:from-[#FF9A5C] hover:to-[#F47B35]"
+        >
+          Back to Login
+        </button>
+      </div>
+    </div>
+  )
+}
 
 const Spinner = () => (
   <div className="min-h-screen bg-[#0f172a] flex items-center justify-center">
@@ -40,28 +69,47 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-function RequireGuest({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
+function RequireEmployee({ children }: { children: React.ReactNode }) {
+  const { user, loading, isAdmin } = useAuth()
   if (loading) return <Spinner />
-  if (user) return <Navigate to="/dashboard" replace />
+  if (!user) return <Navigate to="/login" replace />
+  if (isAdmin) return <Navigate to="/developer" replace />
+  if (user.account_status === 'on_hold') return <Navigate to="/account-locked" replace />
   return <>{children}</>
+}
+
+function RequireGuest({ children }: { children: React.ReactNode }) {
+  const { user, loading, isAdmin } = useAuth()
+  if (loading) return <Spinner />
+  if (user) return <Navigate to={isAdmin ? '/developer' : '/dashboard'} replace />
+  return <>{children}</>
+}
+
+function AdminAwareRedirect() {
+  const { user, loading, isAdmin } = useAuth()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" replace />
+  return <Navigate to={isAdmin ? '/developer' : '/dashboard'} replace />
 }
 
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
+      <Route path="/" element={<AdminAwareRedirect />} />
       <Route path="/login" element={<RequireGuest><LoginPage /></RequireGuest>} />
       <Route path="/register" element={<RequireAdminAccess><RegisterPage /></RequireAdminAccess>} />
-      <Route path="/dashboard" element={<RequireAuth><DashboardPage /></RequireAuth>} />
-      <Route path="/profile" element={<RequireAuth><ProfileViewPage /></RequireAuth>} />
-      <Route path="/profile/edit" element={<RequireAuth><ProfilePage /></RequireAuth>} />
-      <Route path="/leave" element={<RequireAuth><LeavePage /></RequireAuth>} />
-      <Route path="/finance" element={<RequireAuth><FinancePage /></RequireAuth>} />
-      <Route path="/time" element={<RequireAuth><TimePage /></RequireAuth>} />
-      <Route path="/it-support" element={<RequireAuth><ITTicketPage /></RequireAuth>} />
+      <Route path="/dashboard" element={<RequireEmployee><DashboardPage /></RequireEmployee>} />
+      <Route path="/profile" element={<RequireEmployee><ProfileViewPage /></RequireEmployee>} />
+      <Route path="/profile/edit" element={<RequireEmployee><ProfilePage /></RequireEmployee>} />
+      <Route path="/leave" element={<RequireEmployee><LeavePage /></RequireEmployee>} />
+      <Route path="/finance" element={<RequireEmployee><FinancePage /></RequireEmployee>} />
+      <Route path="/time" element={<RequireEmployee><TimePage /></RequireEmployee>} />
+      <Route path="/it-support" element={<RequireEmployee><ITTicketPage /></RequireEmployee>} />
+      <Route path="/welfare" element={<RequireEmployee><WelfarePage /></RequireEmployee>} />
+      <Route path="/exit" element={<RequireEmployee><ExitPage /></RequireEmployee>} />
       <Route path="/developer" element={<RequireAdmin><DeveloperPage /></RequireAdmin>} />
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/account-locked" element={<AccountLockedPage />} />
+      <Route path="*" element={<AdminAwareRedirect />} />
     </Routes>
   )
 }

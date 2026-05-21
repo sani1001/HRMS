@@ -78,7 +78,7 @@ export default function LeavePage() {
                 <select
                   value={applyForm.type}
                   onChange={e => setApplyForm(f => ({ ...f, type: e.target.value }))}
-                  className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
+                  className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
                 >
                   {LEAVE_BALANCES.map(l => <option key={l.type}>{l.type}</option>)}
                 </select>
@@ -88,20 +88,20 @@ export default function LeavePage() {
                 <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">From Date</label>
                 <input type="date" value={applyForm.from}
                   onChange={e => setApplyForm(f => ({ ...f, from: e.target.value }))}
-                  className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition" />
+                  className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition" />
               </div>
               <div>
                 <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">To Date</label>
                 <input type="date" value={applyForm.to}
                   onChange={e => setApplyForm(f => ({ ...f, to: e.target.value }))}
-                  className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition" />
+                  className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition" />
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Reason</label>
                 <textarea rows={2} value={applyForm.reason}
                   onChange={e => setApplyForm(f => ({ ...f, reason: e.target.value }))}
                   placeholder="Brief reason for leave..."
-                  className="w-full bg-[#0f172a] border border-white/[0.08] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none" />
+                  className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none" />
               </div>
             </div>
             <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs mb-4">
@@ -125,7 +125,7 @@ export default function LeavePage() {
             </h3>
             <div className="space-y-2">
               {LEAVE_HISTORY.map((leave, i) => (
-                <div key={i} className="flex items-center gap-3 p-3.5 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                <div key={i} className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
                   <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
                     leave.status === 'approved' ? 'bg-green-400' : leave.status === 'rejected' ? 'bg-red-400' : 'bg-yellow-400'
                   }`} />
@@ -148,7 +148,7 @@ export default function LeavePage() {
             </h3>
             <div className="space-y-2">
               {HOLIDAYS.map((h, i) => (
-                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-[#0f172a] border border-white/[0.05]">
+                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
                   <div className="w-12 text-center flex-shrink-0">
                     <p className="text-[9px] text-gray-600 uppercase">
                       {new Date(h.date).toLocaleString('default', { month: 'short' })}

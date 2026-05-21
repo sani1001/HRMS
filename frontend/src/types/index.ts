@@ -8,6 +8,7 @@ export interface User {
   last_name: string
   is_active: boolean
   role?: UserRole
+  account_status?: 'active' | 'notice_period' | 'on_hold'
 }
 
 export interface EmployeeProfile {
@@ -48,6 +49,20 @@ export interface AttendanceRecord {
   effective_hours: number | null
   is_absent: boolean
   status: 'absent' | 'in_progress' | 'partial' | 'present'
+  ip_address: string | null
+  location: string | null
+}
+
+export interface Resignation {
+  id: number
+  user_id: number
+  status: 'pending' | 'accepted' | 'withdrawn'
+  reason: string | null
+  notice_days: number
+  submitted_at: string | null
+  accepted_at: string | null
+  notice_end_date: string | null
+  withdrawn_at: string | null
 }
 
 export interface IdentityDocument {

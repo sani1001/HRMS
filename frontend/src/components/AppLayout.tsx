@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
-  Home, User, Calendar, DollarSign, Clock, HelpCircle,
-  Users, CreditCard, BarChart2, UserPlus, Code2,
+  Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
+  Users, CreditCard, BarChart2, UserPlus, Code2, DoorOpen,
   ChevronLeft, Menu, X, LogOut,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -21,6 +21,14 @@ const EMPLOYEE_NAV: NavItem[] = [
   { path: '/finance', icon: DollarSign, label: 'Finance' },
   { path: '/time', icon: Clock, label: 'My Attendance' },
   { path: '/it-support', icon: HelpCircle, label: 'IT Support' },
+]
+
+const WELFARE_NAV: NavItem[] = [
+  { path: '/welfare', icon: Heart, label: 'Employee Welfare' },
+]
+
+const EXIT_NAV: NavItem[] = [
+  { path: '/exit', icon: DoorOpen, label: 'Exit Formality' },
 ]
 
 const ADMIN_NAV: NavItem[] = [
@@ -66,7 +74,7 @@ function NavLinkItem({
 function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate: (p: string) => void }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, canAccessAdmin, isAdmin, logout } = useAuth()
+  const { user, canAccessAdmin, isAdmin, userRole, logout } = useAuth()
 
   const fullName = user ? `${user.first_name} ${user.last_name}` : ''
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
@@ -106,6 +114,22 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
             {EMPLOYEE_NAV.map(item => (
               <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
             ))}
+            {userRole === 'employee' && WELFARE_NAV.map(item => (
+              <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+            ))}
+
+            {/* Exit Formality — visible to all non-admin employees */}
+            <div className="pt-3">
+              {!isCollapsed && (
+                <p className="text-[9px] font-bold tracking-[0.2em] text-gray-600 uppercase px-3 pb-1.5">
+                  Exit
+                </p>
+              )}
+              {isCollapsed && <div className="h-px bg-white/[0.07] mx-2 mb-2" />}
+              {EXIT_NAV.map(item => (
+                <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+              ))}
+            </div>
 
             {canAccessAdmin && (
               <div className="pt-3">
