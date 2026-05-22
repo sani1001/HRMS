@@ -46,12 +46,6 @@ const Spinner = () => (
   </div>
 )
 
-function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
-  if (loading) return <Spinner />
-  if (!user) return <Navigate to="/login" replace />
-  return <>{children}</>
-}
 
 function RequireAdminAccess({ children }: { children: React.ReactNode }) {
   const { user, loading, canAccessAdmin } = useAuth()
