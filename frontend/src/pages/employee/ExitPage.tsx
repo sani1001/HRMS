@@ -135,7 +135,7 @@ export default function ExitPage() {
                 <select
                   value={noticeDays}
                   onChange={e => setNoticeDays(Number(e.target.value))}
-                  className="w-full bg-white/[0.04] border border-white/[0.15] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35] transition"
+                  className="w-full bg-[#1e293b] border border-white/[0.15] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35] transition [color-scheme:dark]"
                 >
                   <option value={15}>15 days</option>
                   <option value={30}>30 days</option>

@@ -9,7 +9,7 @@ import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type {
   User as IUser, AttendanceRecord, EmployeeOnLeave,
-  EmployeeBirthday, WallPost, EmployeeProfile, HierarchyResponse, TeamMember,
+  EmployeeBirthday, WallPost, WallComment, EmployeeProfile, HierarchyResponse, TeamMember,
 } from '../types'
 
 function getRoleDescription(role?: string, designation?: string | null): string {
@@ -130,6 +130,12 @@ export default function DashboardPage() {
   const [postLoading, setPostLoading] = useState(false)
   const [loading, setLoading] = useState(true)
 
+  // Comments state
+  const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set())
+  const [postComments, setPostComments] = useState<Record<number, WallComment[]>>({})
+  const [commentTexts, setCommentTexts] = useState<Record<number, string>>({})
+  const [commentLoading, setCommentLoading] = useState<Record<number, boolean>>({})
+
   const loadAll = useCallback(async () => {
     try {
       const [u, p, att, leave, bday, wallPosts, hier] = await Promise.all([
@@ -227,6 +233,34 @@ export default function DashboardPage() {
       setPosts(prev => [newPost, ...prev])
       setPostContent('')
     } catch { /* silent */ } finally { setPostLoading(false) }
+  }
+
+  async function toggleComments(postId: number) {
+    if (expandedComments.has(postId)) {
+      setExpandedComments(prev => { const s = new Set(prev); s.delete(postId); return s })
+      return
+    }
+    setExpandedComments(prev => new Set([...prev, postId]))
+    if (!postComments[postId]) {
+      setCommentLoading(prev => ({ ...prev, [postId]: true }))
+      try {
+        const comments = await api.get<WallComment[]>(`/wall/posts/${postId}/comments`)
+        setPostComments(prev => ({ ...prev, [postId]: comments }))
+      } finally {
+        setCommentLoading(prev => ({ ...prev, [postId]: false }))
+      }
+    }
+  }
+
+  async function handleCommentSubmit(postId: number) {
+    const text = commentTexts[postId]?.trim()
+    if (!text) return
+    try {
+      const comment = await api.post<WallComment>(`/wall/posts/${postId}/comments`, { content: text })
+      setPostComments(prev => ({ ...prev, [postId]: [...(prev[postId] ?? []), comment] }))
+      setCommentTexts(prev => ({ ...prev, [postId]: '' }))
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, comment_count: p.comment_count + 1 } : p))
+    } catch { /* silent */ }
   }
 
   if (loading) {
@@ -464,9 +498,62 @@ export default function DashboardPage() {
                           </span>
                         </div>
                         <p className="text-gray-300 text-sm leading-relaxed">{post.content}</p>
-                        <p className="text-gray-600 text-[10px] mt-2">{timeAgo(post.created_at)}</p>
+                        <div className="flex items-center gap-3 mt-2">
+                          <p className="text-gray-600 text-[10px]">{timeAgo(post.created_at)}</p>
+                          <button
+                            onClick={() => toggleComments(post.id)}
+                            className={`flex items-center gap-1 text-[10px] font-semibold transition ${expandedComments.has(post.id) ? 'text-[#F47B35]' : 'text-gray-500 hover:text-gray-300'}`}
+                          >
+                            <MessageSquare size={11} />
+                            {post.comment_count > 0 ? `${post.comment_count} comment${post.comment_count !== 1 ? 's' : ''}` : 'Comment'}
+                          </button>
+                        </div>
                       </div>
                     </div>
+
+                    {/* Comments section */}
+                    {expandedComments.has(post.id) && (
+                      <div className="mt-3 pt-3 border-t border-white/[0.06] space-y-2">
+                        {commentLoading[post.id] ? (
+                          <div className="flex justify-center py-2">
+                            <div className="w-4 h-4 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+                          </div>
+                        ) : (
+                          <>
+                            {(postComments[post.id] ?? []).length === 0 && (
+                              <p className="text-[10px] text-gray-600 text-center py-1">No comments yet. Be the first!</p>
+                            )}
+                            {(postComments[post.id] ?? []).map(c => (
+                              <div key={c.id} className="flex items-start gap-2">
+                                <Avatar name={`${c.author.first_name} ${c.author.last_name}`} size="sm" />
+                                <div className="flex-1 bg-white/[0.04] rounded-xl px-3 py-2">
+                                  <span className="text-xs font-semibold text-white">{c.author.first_name} {c.author.last_name}</span>
+                                  <span className="text-xs text-gray-300 ml-2">{c.content}</span>
+                                  <p className="text-[9px] text-gray-600 mt-0.5">{timeAgo(c.created_at)}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </>
+                        )}
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={commentTexts[post.id] ?? ''}
+                            onChange={e => setCommentTexts(prev => ({ ...prev, [post.id]: e.target.value }))}
+                            onKeyDown={e => { if (e.key === 'Enter') handleCommentSubmit(post.id) }}
+                            placeholder="Write a comment…"
+                            className="flex-1 bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-1.5 text-xs text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition"
+                          />
+                          <button
+                            onClick={() => handleCommentSubmit(post.id)}
+                            disabled={!commentTexts[post.id]?.trim()}
+                            className="p-1.5 rounded-lg bg-[#F47B35]/20 text-[#F47B35] hover:bg-[#F47B35]/30 transition disabled:opacity-30"
+                          >
+                            <Send size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )
               })}

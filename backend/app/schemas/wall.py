@@ -25,5 +25,21 @@ class WallPostResponse(BaseModel):
     created_at: datetime
     author: WallPostAuthor
     target_employee: Optional[WallPostAuthor] = None
+    comment_count: int = 0
+
+    model_config = {"from_attributes": True}
+
+
+class WallCommentCreate(BaseModel):
+    content: str
+
+
+class WallCommentResponse(BaseModel):
+    id: int
+    post_id: int
+    author_id: int
+    content: str
+    created_at: datetime
+    author: WallPostAuthor
 
     model_config = {"from_attributes": True}

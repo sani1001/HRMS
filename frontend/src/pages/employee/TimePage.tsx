@@ -243,7 +243,7 @@ export default function TimePage() {
           </div>
 
           {/* Bar chart */}
-          <div className="flex gap-3 items-end" style={{ height: `${MAX_BAR_PX + 40}px` }}>
+          <div className="flex gap-3 items-end">
             {weekData.map((d, i) => {
               const barH = d.hours > 0 ? Math.max(6, (d.hours / MAX_HOURS) * MAX_BAR_PX) : (d.hasRecord ? 6 : 4)
               const barColor = d.isToday
@@ -255,17 +255,20 @@ export default function TimePage() {
                 : d.hours > 0 ? 'bg-gradient-to-t from-blue-600 to-blue-400'
                 : 'bg-white/[0.06]'
               return (
-                <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                  <span className={`text-xs font-semibold ${d.isToday ? 'text-[#F47B35]' : 'text-gray-300'}`}>
-                    {d.hours > 0 ? `${d.hours.toFixed(1)}h` : ''}
-                  </span>
+                <div key={i} className="flex-1 flex flex-col items-center">
+                  {/* Bar */}
                   <div className="w-full flex items-end justify-center" style={{ height: `${MAX_BAR_PX}px` }}>
                     <div
                       className={`w-full rounded-t-lg transition-all ${barColor}`}
                       style={{ height: `${barH}px` }}
                     />
                   </div>
-                  <span className={`text-xs font-bold ${d.isToday ? 'text-[#F47B35]' : 'text-gray-400'}`}>
+                  {/* Hours label — below bar, always visible */}
+                  <span className={`text-[10px] font-semibold mt-1.5 h-4 text-center ${d.isToday ? 'text-[#F47B35]' : 'text-gray-300'}`}>
+                    {d.hours > 0 ? `${d.hours.toFixed(1)}h` : ''}
+                  </span>
+                  {/* Day label */}
+                  <span className={`text-xs font-bold mt-0.5 ${d.isToday ? 'text-[#F47B35]' : 'text-gray-400'}`}>
                     {d.day}
                   </span>
                 </div>

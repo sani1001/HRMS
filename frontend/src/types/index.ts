@@ -120,4 +120,14 @@ export interface WallPost {
   created_at: string
   author: { id: number; first_name: string; last_name: string }
   target_employee: { id: number; first_name: string; last_name: string } | null
+  comment_count: number
+}
+
+export interface WallComment {
+  id: number
+  post_id: number
+  author_id: number
+  content: string
+  created_at: string
+  author: { id: number; first_name: string; last_name: string }
 }
