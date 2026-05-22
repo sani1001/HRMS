@@ -122,6 +122,7 @@ export default function DashboardPage() {
 
   const [punchLoading, setPunchLoading] = useState(false)
   const [punchError, setPunchError] = useState('')
+  const [autoClosedWarning, setAutoClosedWarning] = useState(false)
   const [elapsed, setElapsed] = useState('')
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const [postContent, setPostContent] = useState('')
@@ -197,6 +198,13 @@ export default function DashboardPage() {
       const [ip, location] = await Promise.all([getClientIP(), getLocation()])
       const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-in', { ip_address: ip, location })
       setAttendance(res.record)
+      // Check if an old shift was auto-closed just now
+      const hist = await api.get<AttendanceRecord[]>('/attendance/history').catch(() => [] as AttendanceRecord[])
+      const d = new Date(); d.setDate(d.getDate() - 1)
+      const yStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+      if ((hist as AttendanceRecord[]).some(r => r.date === yStr && r.notes === 'auto_closed')) {
+        setAutoClosedWarning(true)
+      }
     } catch (e: unknown) { setPunchError(e instanceof Error ? e.message : 'Failed') }
     finally { setPunchLoading(false) }
   }
@@ -365,6 +373,15 @@ export default function DashboardPage() {
               </div>
             )}
 
+            {autoClosedWarning && (
+              <div className="mb-3 flex items-start gap-2 px-3 py-2.5 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-300 text-xs">
+                <span className="text-base leading-none">⚠</span>
+                <div className="flex-1">
+                  <span className="font-semibold">Previous shift auto-closed.</span> Your unclosed shift from yesterday was automatically ended at 10:30 AM and HR has been notified.
+                </div>
+                <button onClick={() => setAutoClosedWarning(false)} className="text-yellow-400/60 hover:text-yellow-300 ml-1 flex-shrink-0">✕</button>
+              </div>
+            )}
             {punchError && <p className="text-red-400 text-xs mb-3">{punchError}</p>}
             <div className="flex gap-3">
               {!hasPunchedIn && (

@@ -31,6 +31,7 @@ def _migrate_db() -> None:
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR NOT NULL DEFAULT 'active'",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS ip_address VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS location VARCHAR",
+        "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS notes VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

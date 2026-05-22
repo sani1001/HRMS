@@ -51,6 +51,7 @@ export interface AttendanceRecord {
   status: 'absent' | 'in_progress' | 'partial' | 'present'
   ip_address: string | null
   location: string | null
+  notes: string | null
 }
 
 export interface Resignation {

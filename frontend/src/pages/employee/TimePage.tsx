@@ -415,9 +415,21 @@ export default function TimePage() {
                       <p className="text-[10px] text-gray-500">
                         {new Date(r.date).toLocaleDateString('en-IN', { weekday: 'long' })}
                       </p>
+                      {r.notes === 'auto_closed' && (
+                        <span className="inline-flex items-center gap-1 mt-0.5 text-[9px] font-bold px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-400 border border-yellow-500/30">
+                          ⚠ Auto-closed
+                        </span>
+                      )}
                     </div>
                     <p className="col-span-2 text-xs font-mono text-green-400 self-center">{formatTime(r.punch_in)}</p>
-                    <p className="col-span-2 text-xs font-mono text-red-400 self-center">{formatTime(r.punch_out)}</p>
+                    <div className="col-span-2 self-center">
+                      <p className={`text-xs font-mono ${r.notes === 'auto_closed' ? 'text-yellow-400' : 'text-red-400'}`}>
+                        {formatTime(r.punch_out)}
+                      </p>
+                      {r.notes === 'auto_closed' && (
+                        <p className="text-[9px] text-yellow-500/70">10:30 AM auto</p>
+                      )}
+                    </div>
                     <p className={`col-span-1 text-xs font-bold self-center ${
                       r.effective_hours == null ? 'text-gray-600'
                       : r.effective_hours >= 8 ? 'text-green-400'

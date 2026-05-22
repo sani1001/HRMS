@@ -1,14 +1,19 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from datetime import date, datetime, timezone, timedelta
-from calendar import monthrange
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
 from app.models.user import User
 from app.models.attendance import Attendance
 from app.schemas.attendance import AttendanceResponse, PunchResponse, PunchInRequest
+from app.utils.email import send_missed_punchout_alert
 
 router = APIRouter()
+
+# 10:30 AM IST = 05:00 AM UTC
+_AUTO_CLOSE_HOUR_UTC = 5
+_AUTO_CLOSE_MINUTE_UTC = 0
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _get_or_create_today(user: User, db: Session) -> Attendance:
@@ -26,19 +31,64 @@ def _get_or_create_today(user: User, db: Session) -> Attendance:
 
 
 def _find_open_record(user: User, db: Session) -> Attendance | None:
-    """Return the most recent record that has punch_in but no punch_out, within the last 36 hours."""
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=36)
+    """Return the most recent open record (punch_in set, punch_out missing)."""
     return (
         db.query(Attendance)
         .filter(
             Attendance.user_id == user.id,
             Attendance.punch_in.isnot(None),
             Attendance.punch_out.is_(None),
-            Attendance.punch_in >= cutoff,
         )
         .order_by(Attendance.punch_in.desc())
         .first()
     )
+
+
+def _auto_close_expired_shifts(user: User, db: Session) -> list[Attendance]:
+    """
+    Auto-close any open shift whose deadline has passed.
+    Deadline = 10:30 AM IST (05:00 UTC) on the calendar day after punch_in date.
+    Returns all records that were auto-closed in this call.
+    """
+    now_utc = datetime.now(timezone.utc)
+    open_records = (
+        db.query(Attendance)
+        .filter(
+            Attendance.user_id == user.id,
+            Attendance.punch_in.isnot(None),
+            Attendance.punch_out.is_(None),
+        )
+        .all()
+    )
+    auto_closed = []
+    for record in open_records:
+        punch_in_utc = record.punch_in
+        if punch_in_utc.tzinfo is None:
+            punch_in_utc = punch_in_utc.replace(tzinfo=timezone.utc)
+        punch_in_ist_date = punch_in_utc.astimezone(_IST).date()
+        next_day = punch_in_ist_date + timedelta(days=1)
+        auto_close_utc = datetime(
+            next_day.year, next_day.month, next_day.day,
+            _AUTO_CLOSE_HOUR_UTC, _AUTO_CLOSE_MINUTE_UTC, 0,
+            tzinfo=timezone.utc,
+        )
+        if now_utc >= auto_close_utc:
+            record.punch_out = auto_close_utc
+            record.notes = "auto_closed"
+            auto_closed.append(record)
+    if auto_closed:
+        db.commit()
+        for r in auto_closed:
+            db.refresh(r)
+    return auto_closed
+
+
+def _get_hr_emails(db: Session) -> list[str]:
+    return [
+        u.email for u in db.query(User).filter(
+            User.role == "hr", User.is_active == True
+        ).all()
+    ]
 
 
 @router.post("/punch-in", response_model=PunchResponse)
@@ -48,11 +98,43 @@ def punch_in(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # Block punch-in if there's still an open record from the last 36 hours
+    # Step 1: Auto-close any expired open shifts and alert HR
+    auto_closed = _auto_close_expired_shifts(current_user, db)
+    if auto_closed:
+        hr_emails = _get_hr_emails(db)
+        employee_name = f"{current_user.first_name} {current_user.last_name}"
+        for r in auto_closed:
+            pi_utc = r.punch_in
+            if pi_utc.tzinfo is None:
+                pi_utc = pi_utc.replace(tzinfo=timezone.utc)
+            po_utc = r.punch_out
+            if po_utc.tzinfo is None:
+                po_utc = po_utc.replace(tzinfo=timezone.utc)
+            punch_in_ist = pi_utc.astimezone(_IST).strftime("%d %b %Y %I:%M %p IST")
+            auto_close_ist = po_utc.astimezone(_IST).strftime("%d %b %Y %I:%M %p IST")
+            raw_hours = (po_utc - pi_utc).total_seconds() / 3600
+            send_missed_punchout_alert(
+                employee_name, current_user.email,
+                punch_in_ist, auto_close_ist, raw_hours, hr_emails,
+            )
+
+    # Step 2: Check for remaining open records (not yet past auto-close deadline)
     open_record = _find_open_record(current_user, db)
     if open_record:
-        raise HTTPException(status_code=400, detail="You still have an open shift — please punch out first")
+        punch_in_utc = open_record.punch_in
+        if punch_in_utc.tzinfo is None:
+            punch_in_utc = punch_in_utc.replace(tzinfo=timezone.utc)
+        punch_in_ist_date = punch_in_utc.astimezone(_IST).date()
+        today_ist = datetime.now(_IST).date()
+        if punch_in_ist_date < today_ist:
+            # Previous calendar day, but 10:30 AM cutoff hasn't arrived yet
+            raise HTTPException(
+                status_code=400,
+                detail="Your previous shift is still open. It will auto-close at 10:30 AM. Please wait or punch out manually.",
+            )
+        raise HTTPException(status_code=400, detail="Already punched in today")
 
+    # Step 3: Create/fetch today's record and set punch_in
     record = _get_or_create_today(current_user, db)
     if record.punch_in:
         raise HTTPException(status_code=400, detail="Already punched in today")
@@ -73,7 +155,6 @@ def punch_out(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    # First look for any open record in the last 36 hours (handles cross-midnight)
     record = _find_open_record(current_user, db)
     if not record:
         raise HTTPException(status_code=400, detail="You haven't punched in yet")
@@ -99,7 +180,6 @@ def get_week(
     db: Session = Depends(get_db),
 ):
     today = date.today()
-    # Monday of current week
     monday = today - timedelta(days=today.weekday())
     sunday = monday + timedelta(days=6)
     records = (
@@ -122,7 +202,6 @@ def get_monthly_summary(
 ):
     today = date.today()
     first_day = today.replace(day=1)
-
     records = (
         db.query(Attendance)
         .filter(
@@ -132,20 +211,18 @@ def get_monthly_summary(
         )
         .all()
     )
-
-    # Count only weekdays elapsed so far this month (including today)
     working_days_elapsed = sum(
         1 for d in range(1, today.day + 1)
         if date(today.year, today.month, d).weekday() < 5
     )
-
     days_present = sum(1 for r in records if r.punch_in is not None)
     absent_days = max(0, working_days_elapsed - days_present)
-
-    worked_hours = [r.punch_out and (r.punch_out - r.punch_in).total_seconds() / 3600 for r in records if r.punch_in]
-    worked_hours_clean = [h for h in worked_hours if h]
-    avg_hours = round(sum(worked_hours_clean) / len(worked_hours_clean), 2) if worked_hours_clean else 0.0
-
+    worked_hours = [
+        (r.punch_out - r.punch_in).total_seconds() / 3600
+        for r in records
+        if r.punch_in and r.punch_out
+    ]
+    avg_hours = round(sum(worked_hours) / len(worked_hours), 2) if worked_hours else 0.0
     return {
         "working_days_elapsed": working_days_elapsed,
         "days_present": days_present,

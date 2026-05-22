@@ -20,6 +20,7 @@ class AttendanceResponse(BaseModel):
     punch_out: Optional[datetime] = None
     ip_address: Optional[str] = None
     location: Optional[str] = None
+    notes: Optional[str] = None
 
     @computed_field
     @property

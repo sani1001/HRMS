@@ -30,6 +30,34 @@ def send_email(to: list[str], subject: str, html_body: str) -> None:
         logger.error("Failed to send email: %s", exc)
 
 
+def send_missed_punchout_alert(
+    employee_name: str,
+    employee_email: str,
+    punch_in_time: str,
+    auto_close_time: str,
+    hours_worked: float,
+    recipient_emails: list[str],
+) -> None:
+    if not recipient_emails:
+        return
+    subject = f"Missed Punch-Out — {employee_name}"
+    body = f"""
+    <div style="font-family:sans-serif;max-width:600px;margin:auto;padding:24px;background:#f9f9f9;border-radius:8px;">
+      <h2 style="color:#E8561E;">&#9888; Missed Punch-Out Detected</h2>
+      <p><strong>{employee_name}</strong> ({employee_email}) did not punch out from their shift.</p>
+      <table style="width:100%;border-collapse:collapse;margin:16px 0;">
+        <tr><td style="padding:6px 0;color:#555;">Punch In</td><td style="padding:6px 0;font-weight:bold;">{punch_in_time}</td></tr>
+        <tr><td style="padding:6px 0;color:#555;">Auto-Closed At</td><td style="padding:6px 0;font-weight:bold;">{auto_close_time} (10:30 AM IST)</td></tr>
+        <tr><td style="padding:6px 0;color:#555;">Hours Recorded</td><td style="padding:6px 0;font-weight:bold;">{hours_worked:.2f} hrs</td></tr>
+      </table>
+      <p>The attendance record has been automatically closed. Please review in the HRMS Portal.</p>
+      <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
+      <p style="color:#888;font-size:12px;">ArtelusHRM Portal &#8212; automated notification</p>
+    </div>
+    """
+    send_email(recipient_emails, subject, body)
+
+
 def send_resignation_notification(employee_name: str, employee_email: str, reason: str | None, recipient_emails: list[str]) -> None:
     reason_text = reason or "No reason provided."
     subject = f"Resignation Submitted — {employee_name}"
