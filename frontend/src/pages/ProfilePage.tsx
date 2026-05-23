@@ -61,7 +61,7 @@ function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
     permanent_pincode: p?.permanent_pincode ?? '', permanent_country: p?.permanent_country ?? '',
     bank_name: p?.bank_name ?? '', account_number: p?.account_number ?? '',
     ifsc_code: p?.ifsc_code ?? '', account_holder_name: p?.account_holder_name ?? '',
-    branch_name: p?.branch_name ?? '',
+    branch_name: p?.branch_name ?? '', upi_id: p?.upi_id ?? '',
   }
 }
 
