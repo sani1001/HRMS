@@ -42,5 +42,6 @@ class EmployeeProfile(Base):
     ifsc_code = Column(String, nullable=True)
     account_holder_name = Column(String, nullable=True)
     branch_name = Column(String, nullable=True)
+    upi_id = Column(String, nullable=True)
 
     user = relationship("User", back_populates="profile", foreign_keys=[user_id])

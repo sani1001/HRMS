@@ -30,6 +30,7 @@ class ProfileUpdate(BaseModel):
     ifsc_code: Optional[str] = None
     account_holder_name: Optional[str] = None
     branch_name: Optional[str] = None
+    upi_id: Optional[str] = None
 
 class ProfileResponse(ProfileUpdate):
     id: int

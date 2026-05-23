@@ -1,9 +1,15 @@
+import secrets
+from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, EmailStr
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password, create_access_token
+from app.core.config import settings
+from app.core.email import send_email, welcome_email_html, reset_password_email_html
 from app.models.user import User
 from app.models.registration_token import RegistrationToken
+from app.models.password_reset_token import PasswordResetToken
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserResponse
 from app.api.dependencies.auth import get_current_user
 
@@ -55,6 +61,13 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.add(user)
     db.commit()
     db.refresh(user)
+
+    send_email(
+        user.email,
+        "Welcome to Artelus HRM Portal",
+        welcome_email_html(user.first_name, user.email),
+    )
+
     return user
 
 
@@ -76,3 +89,77 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 @router.get("/me", response_model=UserResponse)
 def me(current_user: User = Depends(get_current_user)):
     return current_user
+
+
+# ── Forgot / Reset password ────────────────────────────────────────────
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+
+@router.post("/forgot-password", status_code=200)
+def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    # Always return 200 to prevent email enumeration
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user:
+        return {"message": "If that email is registered, a reset link has been sent."}
+
+    # Invalidate any existing unused tokens for this user
+    db.query(PasswordResetToken).filter(
+        PasswordResetToken.user_id == user.id,
+        PasswordResetToken.is_used == False,  # noqa: E712
+    ).update({"is_used": True})
+    db.commit()
+
+    token = secrets.token_urlsafe(32)
+    reset_token = PasswordResetToken(
+        user_id=user.id,
+        token=token,
+        expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
+    )
+    db.add(reset_token)
+    db.commit()
+
+    reset_link = f"{settings.FRONTEND_URL}/reset-password?token={token}"
+    send_email(
+        user.email,
+        "Reset your Artelus HRM password",
+        reset_password_email_html(user.first_name, reset_link),
+    )
+
+    return {"message": "If that email is registered, a reset link has been sent."}
+
+
+@router.post("/reset-password", status_code=200)
+def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    if len(payload.new_password) < 8:
+        raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
+
+    reset_token = (
+        db.query(PasswordResetToken)
+        .filter(
+            PasswordResetToken.token == payload.token,
+            PasswordResetToken.is_used == False,  # noqa: E712
+        )
+        .first()
+    )
+    if not reset_token:
+        raise HTTPException(status_code=400, detail="Invalid or already used reset link")
+
+    if reset_token.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Reset link has expired. Please request a new one.")
+
+    user = db.query(User).filter(User.id == reset_token.user_id).first()
+    if not user:
+        raise HTTPException(status_code=400, detail="User not found")
+
+    user.hashed_password = hash_password(payload.new_password)
+    reset_token.is_used = True
+    db.commit()
+
+    return {"message": "Password reset successfully. You can now sign in."}

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
@@ -6,6 +6,7 @@ import {
   ChevronLeft, Menu, X, LogOut,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { api } from '../utils/api'
 import ArtelusLogo from './ArtelusLogo'
 
 interface NavItem {
@@ -75,6 +76,14 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
   const location = useLocation()
   const navigate = useNavigate()
   const { user, canAccessAdmin, isAdmin, userRole, logout } = useAuth()
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!user) return
+    api.get<{ photo_url: string | null }>('/profile/me')
+      .then(p => setPhotoUrl(p.photo_url ?? null))
+      .catch(() => {})
+  }, [user?.id])
 
   const fullName = user ? `${user.first_name} ${user.last_name}` : ''
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
@@ -154,9 +163,13 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
       <div className="border-t border-white/[0.07] p-2 flex-shrink-0">
         {isCollapsed ? (
           <div className="flex flex-col items-center gap-2 py-1">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center text-xs font-bold text-white">
-              {initials}
-            </div>
+            {photoUrl ? (
+              <img src={photoUrl} alt={fullName} className="w-8 h-8 rounded-full object-cover" />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center text-xs font-bold text-white">
+                {initials}
+              </div>
+            )}
             <button onClick={handleLogout} title="Logout"
               className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition">
               <LogOut size={15} />
@@ -164,9 +177,13 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
           </div>
         ) : (
           <div className="flex items-center gap-2.5 px-2 py-1.5 rounded-xl">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
-              {initials}
-            </div>
+            {photoUrl ? (
+              <img src={photoUrl} alt={fullName} className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center text-xs font-bold text-white flex-shrink-0">
+                {initials}
+              </div>
+            )}
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-white truncate">{fullName}</p>
               <p className="text-[10px] text-gray-500 capitalize">{user?.role ?? 'employee'}</p>

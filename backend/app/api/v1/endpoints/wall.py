@@ -7,7 +7,13 @@ from app.api.dependencies.auth import get_current_user
 from app.models.user import User
 from app.models.wall_post import WallPost
 from app.models.wall_comment import WallComment
+from app.models.employee_profile import EmployeeProfile
 from app.schemas.wall import WallPostCreate, WallPostResponse, WallCommentCreate, WallCommentResponse
+
+
+def _author_dict(user: User) -> dict:
+    photo = user.profile.photo_url if user.profile else None
+    return {"id": user.id, "first_name": user.first_name, "last_name": user.last_name, "photo_url": photo}
 
 router = APIRouter()
 
@@ -21,7 +27,10 @@ def get_posts(
 ):
     posts = (
         db.query(WallPost)
-        .options(joinedload(WallPost.author), joinedload(WallPost.target_employee))
+        .options(
+            joinedload(WallPost.author).joinedload(User.profile),
+            joinedload(WallPost.target_employee).joinedload(User.profile),
+        )
         .order_by(WallPost.created_at.desc())
         .offset(skip)
         .limit(limit)
@@ -49,8 +58,8 @@ def get_posts(
             content=p.content,
             post_type=p.post_type,
             created_at=p.created_at,
-            author={"id": a.id, "first_name": a.first_name, "last_name": a.last_name},
-            target_employee={"id": te.id, "first_name": te.first_name, "last_name": te.last_name} if te else None,
+            author=_author_dict(a),
+            target_employee=_author_dict(te) if te else None,
             comment_count=counts.get(p.id, 0),
         ))
     return result
@@ -73,7 +82,10 @@ def create_post(
     db.refresh(post)
     post = (
         db.query(WallPost)
-        .options(joinedload(WallPost.author), joinedload(WallPost.target_employee))
+        .options(
+            joinedload(WallPost.author).joinedload(User.profile),
+            joinedload(WallPost.target_employee).joinedload(User.profile),
+        )
         .filter(WallPost.id == post.id)
         .first()
     )
@@ -86,8 +98,8 @@ def create_post(
         content=post.content,
         post_type=post.post_type,
         created_at=post.created_at,
-        author={"id": a.id, "first_name": a.first_name, "last_name": a.last_name},
-        target_employee={"id": te.id, "first_name": te.first_name, "last_name": te.last_name} if te else None,
+        author=_author_dict(a),
+        target_employee=_author_dict(te) if te else None,
         comment_count=0,
     )
 
@@ -100,7 +112,7 @@ def get_comments(
 ):
     return (
         db.query(WallComment)
-        .options(joinedload(WallComment.author))
+        .options(joinedload(WallComment.author).joinedload(User.profile))
         .filter(WallComment.post_id == post_id)
         .order_by(WallComment.created_at)
         .all()
@@ -129,7 +141,7 @@ def add_comment(
     db.refresh(comment)
     return (
         db.query(WallComment)
-        .options(joinedload(WallComment.author))
+        .options(joinedload(WallComment.author).joinedload(User.profile))
         .filter(WallComment.id == comment.id)
         .first()
     )

@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: orange_hrm_db
+    container_name: artelus_hrm_db
     restart: unless-stopped
     env_file: .env
     environment:
@@ -25,7 +25,7 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: orange_hrm_minio
+    container_name: artelus_hrm_minio
     restart: unless-stopped
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-hrm_minio}
@@ -51,7 +51,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: orange_hrm_backend
+    container_name: artelus_hrm_backend
     restart: unless-stopped
     env_file: .env
     ports:
@@ -74,7 +74,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: orange_hrm_frontend
+    container_name: artelus_hrm_frontend
     restart: unless-stopped
     ports:
       - "5173:5173"

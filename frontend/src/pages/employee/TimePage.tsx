@@ -245,7 +245,7 @@ export default function TimePage() {
           {/* Bar chart */}
           <div className="flex gap-3 items-end">
             {weekData.map((d, i) => {
-              const barH = d.hours > 0 ? Math.max(6, (d.hours / MAX_HOURS) * MAX_BAR_PX) : (d.hasRecord ? 6 : 4)
+              const barH = d.hours > 0 ? Math.min(MAX_BAR_PX, Math.max(6, (d.hours / MAX_HOURS) * MAX_BAR_PX)) : (d.hasRecord ? 6 : 4)
               const barColor = d.isToday
                 ? 'bg-gradient-to-t from-[#F47B35] to-[#FF9A5C]'
                 : d.isWeekend
@@ -257,7 +257,7 @@ export default function TimePage() {
               return (
                 <div key={i} className="flex-1 flex flex-col items-center">
                   {/* Bar */}
-                  <div className="w-full flex items-end justify-center" style={{ height: `${MAX_BAR_PX}px` }}>
+                  <div className="w-full flex items-end justify-center overflow-hidden" style={{ height: `${MAX_BAR_PX}px` }}>
                     <div
                       className={`w-full rounded-t-lg transition-all ${barColor}`}
                       style={{ height: `${barH}px` }}

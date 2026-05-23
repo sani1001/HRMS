@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = "noreply@artelus.com"
     SMTP_TLS: bool = True
+    FRONTEND_URL: str = "http://localhost:5173"
 
     MINIO_ENDPOINT: str = "minio:9000"
     MINIO_ACCESS_KEY: str = "hrm_minio"

@@ -1,19 +1,18 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
-  User, Building2, MapPin, CreditCard, ShieldCheck,
+  User, Building2, MapPin, ShieldCheck,
   Save, RefreshCw, CheckCircle, Camera, Plus, Trash2, Pencil, X,
 } from 'lucide-react'
 import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type { User as IUser, EmployeeProfile, IdentityDocument } from '../types'
 
-type Tab = 'personal' | 'address' | 'bank' | 'identity'
+type Tab = 'personal' | 'address' | 'identity'
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'personal', label: 'Personal Info', icon: User },
   { id: 'address', label: 'Address', icon: MapPin },
-  { id: 'bank', label: 'Bank Details', icon: CreditCard },
   { id: 'identity', label: 'Identity Proof', icon: ShieldCheck },
 ]
 
@@ -169,9 +168,6 @@ export default function ProfilePage() {
         permanent_address_line2: nullify(form.permanent_address_line2),
         permanent_city: nullify(form.permanent_city), permanent_state: nullify(form.permanent_state),
         permanent_pincode: nullify(form.permanent_pincode), permanent_country: nullify(form.permanent_country),
-        bank_name: nullify(form.bank_name), account_number: nullify(form.account_number),
-        ifsc_code: nullify(form.ifsc_code), account_holder_name: nullify(form.account_holder_name),
-        branch_name: nullify(form.branch_name),
       })
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
@@ -361,26 +357,6 @@ export default function ProfilePage() {
             </div>
           )}
 
-          {/* Bank Details */}
-          {activeTab === 'bank' && (
-            <div>
-              <div className="flex items-center gap-2 mb-5">
-                <CreditCard size={16} className="text-[#F47B35]" />
-                <h3 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Bank Details for Salary</h3>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2"><Field label="Account Holder Name" name="account_holder_name" value={form.account_holder_name ?? ''} onChange={handleChange} placeholder="As per bank records" /></div>
-                <Field label="Bank Name" name="bank_name" value={form.bank_name ?? ''} onChange={handleChange} placeholder="e.g. HDFC Bank" />
-                <Field label="Branch Name" name="branch_name" value={form.branch_name ?? ''} onChange={handleChange} placeholder="e.g. Andheri West" />
-                <Field label="Account Number" name="account_number" value={form.account_number ?? ''} onChange={handleChange} placeholder="Enter account number" />
-                <Field label="IFSC Code" name="ifsc_code" value={form.ifsc_code ?? ''} onChange={handleChange} placeholder="e.g. HDFC0001234" />
-              </div>
-              <div className="mt-4 p-3 rounded-xl bg-yellow-500/10 border border-yellow-500/20 text-yellow-400 text-xs">
-                Bank details are used for salary processing. Ensure the information is accurate.
-              </div>
-            </div>
-          )}
-
           {/* Identity Proof — dynamic docs */}
           {activeTab === 'identity' && (
             <div>
@@ -519,7 +495,7 @@ export default function ProfilePage() {
           <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
         )}
 
-        {activeTab !== 'identity' && (
+        {(activeTab === 'personal' || activeTab === 'address') && (
           <div className="mt-5 flex flex-wrap gap-3">
             <button onClick={handleSave} disabled={saving}
               className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] hover:from-[#FF9A5C] hover:to-[#F47B35] text-white font-bold text-sm transition disabled:opacity-50 shadow-[0_4px_20px_rgba(232,86,30,0.3)]">

@@ -36,7 +36,21 @@ export interface EmployeeProfile {
   ifsc_code: string | null
   account_holder_name: string | null
   branch_name: string | null
+  upi_id: string | null
   manager_id: number | null
+}
+
+export interface Reimbursement {
+  id: number
+  user_id: number
+  claim_type: string
+  amount: number
+  claim_date: string
+  description: string | null
+  bill_url: string | null
+  status: 'submitted' | 'manager_approved' | 'finance_approved' | 'paid'
+  submitted_at: string
+  updated_at: string | null
 }
 
 export interface AttendanceRecord {
@@ -111,6 +125,13 @@ export interface EmployeeBirthday {
   date_of_birth: string
 }
 
+export interface WallAuthor {
+  id: number
+  first_name: string
+  last_name: string
+  photo_url: string | null
+}
+
 export interface WallPost {
   id: number
   author_id: number
@@ -118,8 +139,8 @@ export interface WallPost {
   content: string
   post_type: 'update' | 'achievement' | 'praise'
   created_at: string
-  author: { id: number; first_name: string; last_name: string }
-  target_employee: { id: number; first_name: string; last_name: string } | null
+  author: WallAuthor
+  target_employee: WallAuthor | null
   comment_count: number
 }
 
@@ -129,5 +150,5 @@ export interface WallComment {
   author_id: number
   content: string
   created_at: string
-  author: { id: number; first_name: string; last_name: string }
+  author: WallAuthor
 }

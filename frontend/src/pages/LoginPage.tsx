@@ -122,7 +122,7 @@ export default function LoginPage() {
                 <label className="block text-[11px] font-bold tracking-[0.18em] uppercase text-gray-400">
                   Password
                 </label>
-                <button type="button" className="text-[#F47B35] text-xs font-semibold hover:text-[#FF9A5C] transition">
+                <button type="button" onClick={() => navigate('/forgot-password')} className="text-[#F47B35] text-xs font-semibold hover:text-[#FF9A5C] transition">
                   Forgot password?
                 </button>
               </div>

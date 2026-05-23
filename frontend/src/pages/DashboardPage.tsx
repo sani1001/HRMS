@@ -129,6 +129,7 @@ export default function DashboardPage() {
   const [postType, setPostType] = useState<'update' | 'achievement' | 'praise'>('update')
   const [postLoading, setPostLoading] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [locationModal, setLocationModal] = useState<'location' | 'ip' | null>(null)
 
   // Comments state
   const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set())
@@ -202,9 +203,18 @@ export default function DashboardPage() {
     setPunchLoading(true); setPunchError('')
     try {
       const [ip, location] = await Promise.all([getClientIP(), getLocation()])
+
+      if (!location) {
+        setLocationModal('location')
+        return
+      }
+      if (!ip) {
+        setLocationModal('ip')
+        return
+      }
+
       const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-in', { ip_address: ip, location })
       setAttendance(res.record)
-      // Check if an old shift was auto-closed just now
       const hist = await api.get<AttendanceRecord[]>('/attendance/history').catch(() => [] as AttendanceRecord[])
       const d = new Date(); d.setDate(d.getDate() - 1)
       const yStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -485,7 +495,7 @@ export default function DashboardPage() {
                 return (
                   <div key={post.id} className={`rounded-xl border p-4 ${meta.bg}`}>
                     <div className="flex items-start gap-3">
-                      <Avatar name={`${post.author.first_name} ${post.author.last_name}`} size="sm" />
+                      <Avatar name={`${post.author.first_name} ${post.author.last_name}`} photo={post.author.photo_url} size="sm" />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-1 flex-wrap">
                           <span className="font-semibold text-sm text-white">{post.author.first_name} {post.author.last_name}</span>
@@ -525,7 +535,7 @@ export default function DashboardPage() {
                             )}
                             {(postComments[post.id] ?? []).map(c => (
                               <div key={c.id} className="flex items-start gap-2">
-                                <Avatar name={`${c.author.first_name} ${c.author.last_name}`} size="sm" />
+                                <Avatar name={`${c.author.first_name} ${c.author.last_name}`} photo={c.author.photo_url} size="sm" />
                                 <div className="flex-1 bg-white/[0.04] rounded-xl px-3 py-2">
                                   <span className="text-xs font-semibold text-white">{c.author.first_name} {c.author.last_name}</span>
                                   <span className="text-xs text-gray-300 ml-2">{c.content}</span>
@@ -695,6 +705,75 @@ export default function DashboardPage() {
 
         </div>
       </div>
+
+      {/* ── LOCATION / IP BLOCKED MODAL ── */}
+      {locationModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
+          <div className="bg-[#111827] border border-white/10 rounded-2xl p-6 max-w-sm w-full space-y-5 shadow-2xl">
+
+            {/* Icon */}
+            <div className="flex justify-center">
+              <div className="w-16 h-16 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center">
+                <MapPin size={28} className="text-red-400" />
+              </div>
+            </div>
+
+            {/* Title & message */}
+            <div className="text-center space-y-2">
+              <h3 className="text-lg font-bold text-white">
+                {locationModal === 'location' ? 'Location Access Required' : 'Network Error'}
+              </h3>
+              <p className="text-sm text-gray-400">
+                {locationModal === 'location'
+                  ? 'Punch-in requires your GPS location to record attendance. Your location access is currently blocked or denied.'
+                  : 'Could not detect your IP address. Please check your internet connection and try again.'}
+              </p>
+            </div>
+
+            {/* How to fix */}
+            {locationModal === 'location' && (
+              <div className="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-2">
+                <p className="text-xs font-bold text-gray-300 uppercase tracking-wider">How to enable location:</p>
+                <div className="space-y-1.5 text-xs text-gray-400">
+                  <div className="flex items-start gap-2">
+                    <span className="text-[#F47B35] font-bold flex-shrink-0">Chrome:</span>
+                    <span>Click the lock icon 🔒 in the address bar → Site settings → Location → Allow</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-[#F47B35] font-bold flex-shrink-0">Firefox:</span>
+                    <span>Click the shield icon in address bar → Permissions → Access Your Location → Allow</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-[#F47B35] font-bold flex-shrink-0">Safari:</span>
+                    <span>Settings → Safari → Location → Allow</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-[#F47B35] font-bold flex-shrink-0">Edge:</span>
+                    <span>Click the lock icon → Permissions for this site → Location → Allow</span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Buttons */}
+            <div className="flex gap-3">
+              <button
+                onClick={() => setLocationModal(null)}
+                className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 hover:text-white text-sm transition"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => { setLocationModal(null); handlePunchIn() }}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition hover:from-[#FF9A5C] hover:to-[#F47B35]"
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </AppLayout>
   )
 }

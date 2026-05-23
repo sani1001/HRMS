@@ -2,6 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import DashboardPage from './pages/DashboardPage'
 import ProfileViewPage from './pages/ProfileViewPage'
 import ProfilePage from './pages/ProfilePage'
@@ -92,6 +94,8 @@ function AppRoutes() {
       <Route path="/" element={<AdminAwareRedirect />} />
       <Route path="/login" element={<RequireGuest><LoginPage /></RequireGuest>} />
       <Route path="/register" element={<RequireAdminAccess><RegisterPage /></RequireAdminAccess>} />
+      <Route path="/forgot-password" element={<RequireGuest><ForgotPasswordPage /></RequireGuest>} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/dashboard" element={<RequireEmployee><DashboardPage /></RequireEmployee>} />
       <Route path="/profile" element={<RequireEmployee><ProfileViewPage /></RequireEmployee>} />
       <Route path="/profile/edit" element={<RequireEmployee><ProfilePage /></RequireEmployee>} />

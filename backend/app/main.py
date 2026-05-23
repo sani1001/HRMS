@@ -14,6 +14,9 @@ import app.models.identity_document  # noqa: F401
 import app.models.registration_token  # noqa: F401
 import app.models.resignation  # noqa: F401
 import app.models.wall_comment  # noqa: F401
+import app.models.salary_slip  # noqa: F401
+import app.models.reimbursement  # noqa: F401
+import app.models.password_reset_token  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -33,6 +36,7 @@ def _migrate_db() -> None:
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS ip_address VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS location VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS notes VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS upi_id VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:
@@ -87,7 +91,7 @@ _migrate_db()
 _seed_admin()
 
 app = FastAPI(
-    title="Orange HRM API",
+    title="Artelus HRM API",
     version="1.0.0",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
 )

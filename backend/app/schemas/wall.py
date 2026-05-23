@@ -13,6 +13,7 @@ class WallPostAuthor(BaseModel):
     id: int
     first_name: str
     last_name: str
+    photo_url: Optional[str] = None
     model_config = {"from_attributes": True}
 
 
