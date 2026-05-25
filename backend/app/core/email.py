@@ -22,7 +22,8 @@ def send_email(to: str, subject: str, html_body: str) -> bool:
             if settings.SMTP_TLS:
                 smtp.starttls()
             smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            smtp.sendmail(settings.SMTP_FROM, [to], msg.as_string())
+            # Use SMTP_USER as envelope sender (required by Gmail); SMTP_FROM shows in the display header
+            smtp.sendmail(settings.SMTP_USER, [to], msg.as_string())
         logger.info("Email sent to %s: %s", to, subject)
         return True
     except Exception as exc:

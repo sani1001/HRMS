@@ -14,7 +14,8 @@ def send_email(to: list[str], subject: str, html_body: str) -> None:
     try:
         msg = MIMEMultipart("alternative")
         msg["Subject"] = subject
-        msg["From"] = settings.SMTP_FROM
+        # Display "Artelus IT Support <support@artelus.com>" to the recipient
+        msg["From"] = f"Artelus IT Support <{settings.SMTP_FROM}>"
         msg["To"] = ", ".join(to)
         msg.attach(MIMEText(html_body, "html"))
 
@@ -24,7 +25,8 @@ def send_email(to: list[str], subject: str, html_body: str) -> None:
                 server.starttls()
             if settings.SMTP_USER and settings.SMTP_PASSWORD:
                 server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            server.sendmail(settings.SMTP_FROM, to, msg.as_string())
+            # Envelope sender must be the authenticated Gmail account
+            server.sendmail(settings.SMTP_USER, to, msg.as_string())
         logger.info("Email sent to %s: %s", to, subject)
     except Exception as exc:
         logger.error("Failed to send email: %s", exc)
@@ -100,3 +102,300 @@ def send_resignation_withdrawn(employee_name: str, employee_email: str, recipien
     </div>
     """
     send_email([employee_email] + recipient_emails, subject, body)
+
+
+_CATEGORY_META: dict[str, tuple[str, str]] = {
+    "software": ("💾", "Software Install"),
+    "hardware": ("🖥️", "Hardware Issue"),
+    "network": ("🌐", "Network / VPN"),
+    "access": ("🔑", "Access / Permissions"),
+    "other": ("🛠️", "Other IT Support"),
+}
+
+_PRIORITY_META: dict[str, tuple[str, str, str]] = {
+    # priority → (banner_bg, text_color, icon)
+    "high":   ("#fff1f0", "#c0392b", "🔴"),
+    "medium": ("#fffbe6", "#d97706", "🟡"),
+    "low":    ("#f0fdf4", "#16a34a", "🟢"),
+}
+
+
+def send_it_ticket_notification(
+    ticket_number: str,
+    employee_name: str,
+    employee_email: str,
+    category: str,
+    priority: str,
+    subject: str,
+    description: str,
+    submitted_at: str,
+    it_team_email: str,
+) -> None:
+    cat_emoji, cat_label = _CATEGORY_META.get(category, ("🛠️", category.title()))
+    banner_bg, pri_color, pri_icon = _PRIORITY_META.get(priority, ("#f8f9fa", "#555", "⚪"))
+
+    description_block = ""
+    if description.strip():
+        description_block = f"""
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+          <tr>
+            <td style="padding-bottom:8px;">
+              <p style="margin:0;color:#888;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;border-bottom:1px solid #eee;padding-bottom:8px;">DESCRIPTION</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#fafafa;border-radius:8px;padding:16px 20px;color:#333;font-size:13px;line-height:1.7;white-space:pre-wrap;">{description}</td>
+          </tr>
+        </table>"""
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:40px 20px;">
+  <tr><td align="center">
+    <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);max-width:600px;">
+
+      <!-- ── HEADER ── -->
+      <tr>
+        <td style="background:linear-gradient(135deg,#F47B35 0%,#E8561E 100%);padding:32px 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="vertical-align:top;">
+                <p style="margin:0;color:rgba(255,255,255,0.75);font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">ARTELUS HRMS PORTAL</p>
+                <h1 style="margin:8px 0 4px;color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:0.5px;">IT Support Request</h1>
+                <p style="margin:0;color:rgba(255,255,255,0.80);font-size:13px;">A new support ticket has been raised and requires attention.</p>
+              </td>
+              <td align="right" style="vertical-align:top;padding-left:24px;">
+                <div style="background:rgba(255,255,255,0.18);border-radius:12px;padding:12px 18px;text-align:center;white-space:nowrap;">
+                  <p style="margin:0;color:rgba(255,255,255,0.75);font-size:9px;letter-spacing:2px;text-transform:uppercase;">TICKET NO.</p>
+                  <p style="margin:6px 0 0;color:#ffffff;font-size:20px;font-weight:bold;font-family:monospace;letter-spacing:1px;">{ticket_number}</p>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- ── PRIORITY BANNER ── -->
+      <tr>
+        <td style="background:{banner_bg};padding:10px 40px;border-bottom:1px solid #eee;">
+          <p style="margin:0;color:{pri_color};font-size:12px;font-weight:bold;letter-spacing:1px;">
+            {pri_icon}&nbsp;&nbsp;PRIORITY: {priority.upper()}
+          </p>
+        </td>
+      </tr>
+
+      <!-- ── BODY ── -->
+      <tr>
+        <td style="padding:36px 40px 28px;">
+
+          <!-- Category + Subject block -->
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+            <tr>
+              <td style="background:#fff8f4;border-left:4px solid #F47B35;border-radius:0 8px 8px 0;padding:16px 20px;">
+                <p style="margin:0 0 6px;color:#F47B35;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">{cat_emoji}&nbsp; {cat_label}</p>
+                <p style="margin:0;color:#1a1a1a;font-size:17px;font-weight:bold;line-height:1.4;">{subject}</p>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Description (only if present) -->
+          {description_block}
+
+          <!-- Ticket details table -->
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+            <tr>
+              <td colspan="2" style="padding-bottom:10px;">
+                <p style="margin:0;color:#888;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;border-bottom:1px solid #eeeeee;padding-bottom:8px;">TICKET DETAILS</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:9px 0;color:#777;font-size:13px;width:150px;vertical-align:top;">Raised By</td>
+              <td style="padding:9px 0;color:#1a1a1a;font-size:13px;font-weight:bold;">{employee_name}</td>
+            </tr>
+            <tr>
+              <td style="padding:9px 0;color:#777;font-size:13px;border-top:1px solid #f5f5f5;vertical-align:top;">Employee Email</td>
+              <td style="padding:9px 0;font-size:13px;border-top:1px solid #f5f5f5;"><a href="mailto:{employee_email}" style="color:#F47B35;text-decoration:none;font-weight:bold;">{employee_email}</a></td>
+            </tr>
+            <tr>
+              <td style="padding:9px 0;color:#777;font-size:13px;border-top:1px solid #f5f5f5;vertical-align:top;">Category</td>
+              <td style="padding:9px 0;color:#1a1a1a;font-size:13px;border-top:1px solid #f5f5f5;">{cat_emoji}&nbsp; {cat_label}</td>
+            </tr>
+            <tr>
+              <td style="padding:9px 0;color:#777;font-size:13px;border-top:1px solid #f5f5f5;vertical-align:top;">Priority</td>
+              <td style="padding:9px 0;font-size:13px;font-weight:bold;color:{pri_color};border-top:1px solid #f5f5f5;">{priority.upper()}</td>
+            </tr>
+            <tr>
+              <td style="padding:9px 0;color:#777;font-size:13px;border-top:1px solid #f5f5f5;vertical-align:top;">Submitted At</td>
+              <td style="padding:9px 0;color:#1a1a1a;font-size:13px;border-top:1px solid #f5f5f5;">{submitted_at}</td>
+            </tr>
+          </table>
+
+          <!-- Action note -->
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="background:#f8f9fa;border-radius:8px;border-left:3px solid #F47B35;padding:14px 18px;">
+                <p style="margin:0;color:#555;font-size:13px;line-height:1.6;">
+                  Please log in to the <strong>Artelus HRMS Portal</strong> to review, assign, and update this ticket.
+                  The employee will be notified of any status changes.
+                </p>
+              </td>
+            </tr>
+          </table>
+
+        </td>
+      </tr>
+
+      <!-- ── FOOTER ── -->
+      <tr>
+        <td style="background:#f8f9fa;border-top:1px solid #eeeeee;padding:18px 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td>
+                <p style="margin:0;color:#aaa;font-size:11px;line-height:1.6;">
+                  This is an automated notification from <strong style="color:#888;">Artelus HRMS Portal</strong>.<br>
+                  &copy; 2025&ndash;2026 Artelus. All rights reserved.
+                </p>
+              </td>
+              <td align="right" style="white-space:nowrap;">
+                <p style="margin:0;color:#F47B35;font-size:11px;font-weight:bold;letter-spacing:1px;">IT DEPARTMENT</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>"""
+
+    send_email([it_team_email], f"[{ticket_number}] New IT Ticket — {subject}", html)
+
+
+def send_it_ticket_comment_notification(
+    ticket_number: str,
+    ticket_subject: str,
+    category: str,
+    commenter_name: str,
+    comment_content: str,
+    employee_name: str,
+    employee_email: str,
+) -> None:
+    cat_emoji, cat_label = _CATEGORY_META.get(category, ("🛠️", category.title()))
+
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:40px 20px;">
+  <tr><td align="center">
+    <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);max-width:600px;">
+
+      <!-- HEADER -->
+      <tr>
+        <td style="background:linear-gradient(135deg,#F47B35 0%,#E8561E 100%);padding:32px 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="vertical-align:top;">
+                <p style="margin:0;color:rgba(255,255,255,0.75);font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">ARTELUS HRMS PORTAL</p>
+                <h1 style="margin:8px 0 4px;color:#ffffff;font-size:22px;font-weight:bold;">Ticket Update</h1>
+                <p style="margin:0;color:rgba(255,255,255,0.80);font-size:13px;">The IT team has posted an update on your support ticket.</p>
+              </td>
+              <td align="right" style="vertical-align:top;padding-left:24px;">
+                <div style="background:rgba(255,255,255,0.18);border-radius:12px;padding:12px 18px;text-align:center;white-space:nowrap;">
+                  <p style="margin:0;color:rgba(255,255,255,0.75);font-size:9px;letter-spacing:2px;text-transform:uppercase;">TICKET NO.</p>
+                  <p style="margin:6px 0 0;color:#ffffff;font-size:20px;font-weight:bold;font-family:monospace;letter-spacing:1px;">{ticket_number}</p>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- BODY -->
+      <tr>
+        <td style="padding:36px 40px 28px;">
+
+          <p style="margin:0 0 24px;color:#444;font-size:14px;line-height:1.6;">
+            Hi <strong>{employee_name}</strong>,<br>
+            <strong>{commenter_name}</strong> from the IT team has posted an update on your ticket.
+          </p>
+
+          <!-- Ticket reference -->
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:24px;">
+            <tr>
+              <td style="background:#fff8f4;border-left:4px solid #F47B35;border-radius:0 8px 8px 0;padding:14px 18px;">
+                <p style="margin:0 0 4px;color:#F47B35;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">{cat_emoji}&nbsp; {cat_label}</p>
+                <p style="margin:0;color:#1a1a1a;font-size:16px;font-weight:bold;">{ticket_subject}</p>
+              </td>
+            </tr>
+          </table>
+
+          <!-- IT team comment -->
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+            <tr>
+              <td style="padding-bottom:10px;">
+                <p style="margin:0;color:#888;font-size:11px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;border-bottom:1px solid #eee;padding-bottom:8px;">IT TEAM UPDATE</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="background:#f4f6f9;border-radius:8px;padding:18px 20px;">
+                <p style="margin:0 0 8px;color:#F47B35;font-size:12px;font-weight:bold;">{commenter_name} · IT Support</p>
+                <p style="margin:0;color:#333;font-size:14px;line-height:1.7;white-space:pre-wrap;">{comment_content}</p>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Action note -->
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td style="background:#f8f9fa;border-radius:8px;border-left:3px solid #F47B35;padding:14px 18px;">
+                <p style="margin:0;color:#555;font-size:13px;line-height:1.6;">
+                  Log in to the <strong>Artelus HRMS Portal</strong> to view the full thread and reply.
+                </p>
+              </td>
+            </tr>
+          </table>
+
+        </td>
+      </tr>
+
+      <!-- FOOTER -->
+      <tr>
+        <td style="background:#f8f9fa;border-top:1px solid #eeeeee;padding:18px 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td>
+                <p style="margin:0;color:#aaa;font-size:11px;line-height:1.6;">
+                  Automated notification from <strong style="color:#888;">Artelus HRMS Portal</strong>.<br>
+                  &copy; 2025&ndash;2026 Artelus. All rights reserved.
+                </p>
+              </td>
+              <td align="right" style="white-space:nowrap;">
+                <p style="margin:0;color:#F47B35;font-size:11px;font-weight:bold;letter-spacing:1px;">IT DEPARTMENT</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>"""
+
+    send_email(
+        [employee_email],
+        f"[{ticket_number}] IT Update: {ticket_subject}",
+        html,
+    )

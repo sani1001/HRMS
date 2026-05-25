@@ -143,6 +143,7 @@ export default function ProfilePage() {
       if (!res.ok) throw new Error('Upload failed')
       const { url } = await res.json()
       setForm(prev => prev ? { ...prev, photo_url: url } : prev)
+      await api.put('/profile/me', { photo_url: url })
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {

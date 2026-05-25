@@ -83,7 +83,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
     api.get<{ photo_url: string | null }>('/profile/me')
       .then(p => setPhotoUrl(p.photo_url ?? null))
       .catch(() => {})
-  }, [user?.id])
+  }, [user?.id, location.pathname])
 
   const fullName = user ? `${user.first_name} ${user.last_name}` : ''
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)

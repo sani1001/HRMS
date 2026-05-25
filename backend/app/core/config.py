@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     SMTP_TLS: bool = True
     FRONTEND_URL: str = "http://localhost:5173"
 
+    IT_TEAM_EMAIL: str = ""  # e.g. it-support@artelus.com
+
     MINIO_ENDPOINT: str = "minio:9000"
     MINIO_ACCESS_KEY: str = "hrm_minio"
     MINIO_SECRET_KEY: str = "hrm_minio_secret"
