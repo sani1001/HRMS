@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, FormEvent, ChangeEvent, KeyboardEvent } from 'react'
-import { HelpCircle, Send, ChevronDown, ChevronUp, MessageSquare, CheckCircle2 } from 'lucide-react'
+import { HelpCircle, Send, ChevronDown, ChevronUp, MessageSquare, CheckCircle2, X } from 'lucide-react'
 import { api } from '../../utils/api'
 import AppLayout from '../../components/AppLayout'
 
@@ -209,85 +209,98 @@ export default function ITTicketPage() {
           </p>
         )}
 
-        {/* ── Ticket Form ── */}
+        {/* ── Ticket Form Modal ── */}
         {showForm && activeCatMeta && (
-          <div className="rounded-2xl bg-[#111827] border border-[#F47B35]/30 p-6 mb-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-bold text-white flex items-center gap-2">
-                <HelpCircle size={16} className="text-[#F47B35]" />
-                Raise IT Support Ticket
-                <span className="text-[#F47B35] text-sm font-normal">
-                  — {activeCatMeta.emoji} {activeCatMeta.label}
-                </span>
-              </h3>
-              <button
-                onClick={() => { setShowForm(false); setFormError('') }}
-                className="text-gray-500 hover:text-white text-xs transition"
-              >
-                Cancel
-              </button>
-            </div>
-
-            {submitted ? (
-              <div className="flex items-center gap-3 py-4 text-green-400">
-                <CheckCircle2 size={20} />
-                <span className="font-semibold">Ticket raised! IT team has been notified via email.</span>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="w-1/2">
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Priority</label>
-                  <select
-                    value={form.priority}
-                    onChange={(e: ChangeEvent<HTMLSelectElement>) =>
-                      setForm((f: FormState) => ({ ...f, priority: e.target.value }))
-                    }
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition"
-                  >
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Subject</label>
-                  <input
-                    type="text"
-                    value={form.subject}
-                    onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                      setForm((f: FormState) => ({ ...f, subject: e.target.value }))
-                    }
-                    placeholder="Brief description of the issue"
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Description</label>
-                  <textarea
-                    rows={3}
-                    value={form.description}
-                    onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
-                      setForm((f: FormState) => ({ ...f, description: e.target.value }))
-                    }
-                    placeholder="Provide details — what happened, what you were trying to do, any error messages…"
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none"
-                  />
-                </div>
-
-                {formError && <p className="text-red-400 text-xs">{formError}</p>}
-
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
+                <h3 className="font-bold text-white flex items-center gap-2">
+                  <HelpCircle size={16} className="text-[#F47B35]" />
+                  Raise IT Support Ticket
+                  <span className="text-[#F47B35] text-sm font-normal">
+                    — {activeCatMeta.emoji} {activeCatMeta.label}
+                  </span>
+                </h3>
                 <button
-                  type="submit"
-                  disabled={!form.subject.trim() || submitting}
-                  className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition disabled:opacity-50 hover:from-[#FF9A5C] hover:to-[#F47B35]"
+                  onClick={() => { setShowForm(false); setSelectedCat(null); setFormError('') }}
+                  className="text-gray-500 hover:text-white transition"
                 >
-                  <Send size={14} />
-                  {submitting ? 'Submitting…' : 'Submit Ticket'}
+                  <X size={18} />
                 </button>
-              </form>
-            )}
+              </div>
+
+              <div className="p-6">
+                {submitted ? (
+                  <div className="flex items-center gap-3 py-4 text-green-400">
+                    <CheckCircle2 size={20} />
+                    <span className="font-semibold">Ticket raised! IT team has been notified via email.</span>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="w-1/2">
+                      <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Priority</label>
+                      <select
+                        value={form.priority}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) =>
+                          setForm((f: FormState) => ({ ...f, priority: e.target.value }))
+                        }
+                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                      >
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Subject</label>
+                      <input
+                        type="text"
+                        value={form.subject}
+                        onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                          setForm((f: FormState) => ({ ...f, subject: e.target.value }))
+                        }
+                        placeholder="Brief description of the issue"
+                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Description</label>
+                      <textarea
+                        rows={3}
+                        value={form.description}
+                        onChange={(e: ChangeEvent<HTMLTextAreaElement>) =>
+                          setForm((f: FormState) => ({ ...f, description: e.target.value }))
+                        }
+                        placeholder="Provide details — what happened, what you were trying to do, any error messages…"
+                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none"
+                      />
+                    </div>
+
+                    {formError && <p className="text-red-400 text-xs">{formError}</p>}
+
+                    <div className="flex gap-2 pt-1">
+                      <button
+                        type="submit"
+                        disabled={!form.subject.trim() || submitting}
+                        className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition disabled:opacity-50 hover:from-[#FF9A5C] hover:to-[#F47B35]"
+                      >
+                        <Send size={14} />
+                        {submitting ? 'Submitting…' : 'Submit Ticket'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setShowForm(false); setSelectedCat(null); setFormError('') }}
+                        className="px-4 py-3 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            </div>
           </div>
         )}
 

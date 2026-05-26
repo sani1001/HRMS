@@ -10,7 +10,9 @@ interface AuthContextType {
   isHR: boolean
   isDirector: boolean
   isProductOwner: boolean
+  isProjectManager: boolean
   canAccessAdmin: boolean
+  canAccessHR: boolean
   refreshUser: () => Promise<void>
   logout: () => void
 }
@@ -49,10 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isHR = userRole === 'hr'
   const isDirector = userRole === 'director'
   const isProductOwner = userRole === 'product_owner'
-  const canAccessAdmin = isAdmin || isHR || isDirector || isProductOwner
+  const isProjectManager = userRole === 'project_manager'
+  const canAccessAdmin = isAdmin || isHR || isDirector || isProductOwner || isProjectManager
+  const canAccessHR = isHR || isProductOwner
 
   return (
-    <AuthContext.Provider value={{ user, loading, userRole, isAdmin, isHR, isDirector, isProductOwner, canAccessAdmin, refreshUser, logout }}>
+    <AuthContext.Provider value={{ user, loading, userRole, isAdmin, isHR, isDirector, isProductOwner, isProjectManager, canAccessAdmin, canAccessHR, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   )

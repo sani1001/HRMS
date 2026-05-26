@@ -14,6 +14,15 @@ import ITTicketPage from './pages/employee/ITTicketPage'
 import WelfarePage from './pages/employee/WelfarePage'
 import ExitPage from './pages/employee/ExitPage'
 import DeveloperPage from './pages/DeveloperPage'
+import HRDashboardPage from './pages/hr/HRDashboardPage'
+import HREmployeesPage from './pages/hr/HREmployeesPage'
+import HRLeavesPage from './pages/hr/HRLeavesPage'
+import HRSalaryPage from './pages/hr/HRSalaryPage'
+import HRClaimsPage from './pages/hr/HRClaimsPage'
+import HRAttendancePage from './pages/hr/HRAttendancePage'
+import HRExitPage from './pages/hr/HRExitPage'
+import HRRecruitmentPage from './pages/hr/HRRecruitmentPage'
+import HRVendorsPage from './pages/hr/HRVendorsPage'
 import { DoorOpen } from 'lucide-react'
 
 function AccountLockedPage() {
@@ -48,12 +57,9 @@ const Spinner = () => (
   </div>
 )
 
-
 function RequireAdminAccess({ children }: { children: React.ReactNode }) {
   const { user, loading, canAccessAdmin } = useAuth()
   if (loading) return <Spinner />
-  // Unauthenticated users can reach /register for initial admin bootstrap.
-  // Logged-in employees (non-admin/HR/director) are blocked.
   if (user && !canAccessAdmin) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
@@ -62,6 +68,14 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
   const { user, loading, isAdmin } = useAuth()
   if (loading) return <Spinner />
   if (!user || !isAdmin) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
+function RequireHR({ children }: { children: React.ReactNode }) {
+  const { user, loading, canAccessHR } = useAuth()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" replace />
+  if (!canAccessHR) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
@@ -106,6 +120,18 @@ function AppRoutes() {
       <Route path="/welfare" element={<RequireEmployee><WelfarePage /></RequireEmployee>} />
       <Route path="/exit" element={<RequireEmployee><ExitPage /></RequireEmployee>} />
       <Route path="/developer" element={<RequireAdmin><DeveloperPage /></RequireAdmin>} />
+
+      {/* HR Panel */}
+      <Route path="/hr" element={<RequireHR><HRDashboardPage /></RequireHR>} />
+      <Route path="/hr/employees" element={<RequireHR><HREmployeesPage /></RequireHR>} />
+      <Route path="/hr/leaves" element={<RequireHR><HRLeavesPage /></RequireHR>} />
+      <Route path="/hr/salary" element={<RequireHR><HRSalaryPage /></RequireHR>} />
+      <Route path="/hr/claims" element={<RequireHR><HRClaimsPage /></RequireHR>} />
+      <Route path="/hr/attendance" element={<RequireHR><HRAttendancePage /></RequireHR>} />
+      <Route path="/hr/exit" element={<RequireHR><HRExitPage /></RequireHR>} />
+      <Route path="/hr/recruitment" element={<RequireHR><HRRecruitmentPage /></RequireHR>} />
+      <Route path="/hr/vendors" element={<RequireHR><HRVendorsPage /></RequireHR>} />
+
       <Route path="/account-locked" element={<AccountLockedPage />} />
       <Route path="*" element={<AdminAwareRedirect />} />
     </Routes>

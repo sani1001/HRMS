@@ -26,10 +26,10 @@ const DOC_TYPE_OPTIONS = [
 ]
 
 function Field({
-  label, name, value, onChange, type = 'text', placeholder = '',
+  label, name, value, onChange, type = 'text', placeholder = '', disabled = false,
 }: {
   label: string; name: string; value: string
-  onChange: (name: string, val: string) => void; type?: string; placeholder?: string
+  onChange: (name: string, val: string) => void; type?: string; placeholder?: string; disabled?: boolean
 }) {
   return (
     <div>
@@ -37,7 +37,8 @@ function Field({
       <input
         type={type} value={value} placeholder={placeholder}
         onChange={e => onChange(name, e.target.value)}
-        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 focus:ring-1 focus:ring-[#F47B35]/20 transition"
+        disabled={disabled}
+        className={`w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm placeholder-gray-700 outline-none focus:border-[#F47B35]/60 focus:ring-1 focus:ring-[#F47B35]/20 transition ${disabled ? 'text-gray-500 cursor-not-allowed opacity-50' : 'text-white'}`}
       />
     </div>
   )
@@ -86,6 +87,7 @@ export default function ProfilePage() {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
   const [photoUploading, setPhotoUploading] = useState(false)
+  const [sameAsPersonal, setSameAsPersonal] = useState(false)
 
   // Identity doc editing state
   const [editingDoc, setEditingDoc] = useState<DocFormState | null>(null)
@@ -107,24 +109,56 @@ export default function ProfilePage() {
     .finally(() => setLoading(false))
   }, [navigate])
 
+  const PERSONAL_TO_PERMANENT: Record<string, string> = {
+    personal_address_line1: 'permanent_address_line1',
+    personal_address_line2: 'permanent_address_line2',
+    personal_city: 'permanent_city',
+    personal_state: 'permanent_state',
+    personal_pincode: 'permanent_pincode',
+    personal_country: 'permanent_country',
+  }
+
   function handleChange(name: string, value: string) {
-    setForm(prev => prev ? { ...prev, [name]: value } : prev)
+    setForm(prev => {
+      if (!prev) return prev
+      const updated: typeof prev = { ...prev, [name]: value }
+      if (sameAsPersonal && PERSONAL_TO_PERMANENT[name]) {
+        (updated as Record<string, unknown>)[PERSONAL_TO_PERMANENT[name]] = value
+      }
+      return updated
+    })
     setSaved(false); setError('')
   }
 
-  function copyPersonalToPermanent() {
-    setForm(prev => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        permanent_address_line1: prev.personal_address_line1,
-        permanent_address_line2: prev.personal_address_line2,
-        permanent_city: prev.personal_city,
-        permanent_state: prev.personal_state,
-        permanent_pincode: prev.personal_pincode,
-        permanent_country: prev.personal_country,
-      }
-    })
+  function handleSameAsPersonal(checked: boolean) {
+    setSameAsPersonal(checked)
+    if (checked) {
+      setForm(prev => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          permanent_address_line1: prev.personal_address_line1,
+          permanent_address_line2: prev.personal_address_line2,
+          permanent_city: prev.personal_city,
+          permanent_state: prev.personal_state,
+          permanent_pincode: prev.personal_pincode,
+          permanent_country: prev.personal_country,
+        }
+      })
+    } else {
+      setForm(prev => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          permanent_address_line1: '',
+          permanent_address_line2: '',
+          permanent_city: '',
+          permanent_state: '',
+          permanent_pincode: '',
+          permanent_country: '',
+        }
+      })
+    }
   }
 
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
@@ -342,18 +376,25 @@ export default function ProfilePage() {
               </div>
               <div className="flex items-center justify-between mb-3">
                 <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest">Permanent Address</p>
-                <button type="button" onClick={copyPersonalToPermanent}
-                  className="text-[10px] px-3 py-1 rounded-lg bg-[#F47B35]/10 border border-[#F47B35]/20 text-[#F47B35] hover:bg-[#F47B35]/20 transition font-semibold">
-                  Same as Personal
-                </button>
+                <label className="flex items-center gap-2 cursor-pointer group select-none">
+                  <input
+                    type="checkbox"
+                    checked={sameAsPersonal}
+                    onChange={e => handleSameAsPersonal(e.target.checked)}
+                    className="w-4 h-4 rounded cursor-pointer accent-[#F47B35]"
+                  />
+                  <span className="text-[11px] font-semibold text-gray-400 group-hover:text-white transition">
+                    Same as Personal
+                  </span>
+                </label>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="sm:col-span-2"><Field label="Address Line 1" name="permanent_address_line1" value={form.permanent_address_line1 ?? ''} onChange={handleChange} placeholder="Flat / House No., Building" /></div>
-                <div className="sm:col-span-2"><Field label="Address Line 2" name="permanent_address_line2" value={form.permanent_address_line2 ?? ''} onChange={handleChange} placeholder="Street, Area, Landmark" /></div>
-                <Field label="City" name="permanent_city" value={form.permanent_city ?? ''} onChange={handleChange} placeholder="City" />
-                <Field label="State" name="permanent_state" value={form.permanent_state ?? ''} onChange={handleChange} placeholder="State" />
-                <Field label="Pincode" name="permanent_pincode" value={form.permanent_pincode ?? ''} onChange={handleChange} placeholder="400001" />
-                <Field label="Country" name="permanent_country" value={form.permanent_country ?? ''} onChange={handleChange} placeholder="India" />
+                <div className="sm:col-span-2"><Field label="Address Line 1" name="permanent_address_line1" value={form.permanent_address_line1 ?? ''} onChange={handleChange} placeholder="Flat / House No., Building" disabled={sameAsPersonal} /></div>
+                <div className="sm:col-span-2"><Field label="Address Line 2" name="permanent_address_line2" value={form.permanent_address_line2 ?? ''} onChange={handleChange} placeholder="Street, Area, Landmark" disabled={sameAsPersonal} /></div>
+                <Field label="City" name="permanent_city" value={form.permanent_city ?? ''} onChange={handleChange} placeholder="City" disabled={sameAsPersonal} />
+                <Field label="State" name="permanent_state" value={form.permanent_state ?? ''} onChange={handleChange} placeholder="State" disabled={sameAsPersonal} />
+                <Field label="Pincode" name="permanent_pincode" value={form.permanent_pincode ?? ''} onChange={handleChange} placeholder="400001" disabled={sameAsPersonal} />
+                <Field label="Country" name="permanent_country" value={form.permanent_country ?? ''} onChange={handleChange} placeholder="India" disabled={sameAsPersonal} />
               </div>
             </div>
           )}

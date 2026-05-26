@@ -1,0 +1,880 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy.orm import Session
+from sqlalchemy import func, and_, or_
+from datetime import date, datetime, timezone, timedelta
+from typing import Optional
+from pydantic import BaseModel
+
+from app.core.database import get_db
+from app.api.dependencies.auth import get_current_user
+from app.models.user import User
+from app.models.employee_profile import EmployeeProfile
+from app.models.leave import Leave
+from app.models.attendance import Attendance
+from app.models.resignation import Resignation
+from app.models.reimbursement import Reimbursement
+from app.models.salary_slip import SalarySlip
+from app.models.support_ticket import SupportTicket
+from app.models.recruitment import JobOpening, Candidate
+from app.models.vendor import Vendor
+
+router = APIRouter()
+
+HR_ROLES = ("hr", "product_owner")
+
+
+def _hr_required(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in HR_ROLES:
+        raise HTTPException(status_code=403, detail="HR access required")
+    return current_user
+
+
+# ─────────────────────────────────────────────────────────────
+# HR DASHBOARD — KPIs
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/dashboard")
+def hr_dashboard(
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    today = date.today()
+    month_start = today.replace(day=1)
+    _IST = timezone(timedelta(hours=5, minutes=30))
+
+    total_employees = db.query(User).filter(
+        User.is_active == True,
+        User.role != "admin",
+        User.is_system == False,
+    ).count()
+
+    on_hold = db.query(User).filter(User.account_status == "on_hold").count()
+    on_notice = db.query(User).filter(User.account_status == "notice_period").count()
+
+    present_today = db.query(Attendance).filter(
+        Attendance.date == today,
+        Attendance.punch_in.isnot(None),
+    ).count()
+
+    on_leave_today = db.query(Leave).filter(
+        Leave.start_date <= today,
+        Leave.end_date >= today,
+        Leave.status == "approved",
+    ).count()
+
+    absent_today = max(0, total_employees - present_today - on_leave_today)
+
+    pending_leaves = db.query(Leave).filter(Leave.status == "pending").count()
+    pending_claims = db.query(Reimbursement).filter(Reimbursement.status == "submitted").count()
+    pending_resignations = db.query(Resignation).filter(Resignation.status == "pending").count()
+
+    new_hires = db.query(User).filter(
+        User.created_at >= datetime.combine(month_start, datetime.min.time()).replace(tzinfo=timezone.utc),
+        User.role != "admin",
+        User.is_system == False,
+    ).count()
+
+    open_tickets = db.query(SupportTicket).filter(
+        SupportTicket.status.in_(["open", "in_progress"])
+    ).count()
+
+    salary_published = db.query(SalarySlip).filter(
+        SalarySlip.year == today.year,
+        SalarySlip.month == today.month,
+        SalarySlip.is_published == True,
+    ).count()
+
+    open_jobs = db.query(JobOpening).filter(JobOpening.status == "open").count()
+    total_candidates = db.query(Candidate).count()
+
+    # Department distribution
+    dept_rows = (
+        db.query(EmployeeProfile.department, func.count(EmployeeProfile.id))
+        .join(User, User.id == EmployeeProfile.user_id)
+        .filter(User.is_active == True, User.role != "admin")
+        .group_by(EmployeeProfile.department)
+        .all()
+    )
+    dept_dist = [{"department": d or "Unassigned", "count": c} for d, c in dept_rows]
+
+    # Attendance trend last 7 days
+    trend = []
+    for i in range(6, -1, -1):
+        d = today - timedelta(days=i)
+        cnt = db.query(Attendance).filter(
+            Attendance.date == d,
+            Attendance.punch_in.isnot(None),
+        ).count()
+        trend.append({"date": d.isoformat(), "present": cnt})
+
+    # Role distribution
+    role_rows = (
+        db.query(User.role, func.count(User.id))
+        .filter(User.is_active == True, User.role != "admin", User.is_system == False)
+        .group_by(User.role)
+        .all()
+    )
+    role_dist = [{"role": r, "count": c} for r, c in role_rows]
+
+    # Avg hours worked this month
+    month_att = db.query(Attendance).filter(
+        Attendance.date >= month_start,
+        Attendance.punch_in.isnot(None),
+        Attendance.punch_out.isnot(None),
+    ).all()
+    avg_hours = 0.0
+    if month_att:
+        total_sec = sum(
+            (r.punch_out - r.punch_in).total_seconds()
+            for r in month_att
+            if r.punch_in and r.punch_out
+        )
+        avg_hours = round(total_sec / len(month_att) / 3600, 2)
+
+    # Claims summary
+    claims_by_status = {}
+    for status in ("submitted", "manager_approved", "finance_approved", "paid"):
+        claims_by_status[status] = db.query(Reimbursement).filter(
+            Reimbursement.status == status
+        ).count()
+
+    return {
+        "headcount": total_employees,
+        "on_hold": on_hold,
+        "on_notice": on_notice,
+        "present_today": present_today,
+        "on_leave_today": on_leave_today,
+        "absent_today": absent_today,
+        "attendance_rate": round((present_today / total_employees * 100), 1) if total_employees else 0,
+        "pending_leaves": pending_leaves,
+        "pending_claims": pending_claims,
+        "pending_resignations": pending_resignations,
+        "new_hires_this_month": new_hires,
+        "open_it_tickets": open_tickets,
+        "salary_published_this_month": salary_published,
+        "open_jobs": open_jobs,
+        "total_candidates": total_candidates,
+        "avg_hours_this_month": avg_hours,
+        "dept_distribution": dept_dist,
+        "attendance_trend": trend,
+        "role_distribution": role_dist,
+        "claims_by_status": claims_by_status,
+    }
+
+
+# ─────────────────────────────────────────────────────────────
+# EMPLOYEE MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/employees")
+def list_employees(
+    search: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    role: Optional[str] = Query(None),
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(User).filter(User.is_system == False, User.role != "admin")
+    if search:
+        like = f"%{search}%"
+        q = q.filter(or_(
+            User.first_name.ilike(like),
+            User.last_name.ilike(like),
+            User.email.ilike(like),
+        ))
+    if role:
+        q = q.filter(User.role == role)
+    if status == "active":
+        q = q.filter(User.account_status == "active")
+    elif status == "on_hold":
+        q = q.filter(User.account_status == "on_hold")
+    elif status == "notice_period":
+        q = q.filter(User.account_status == "notice_period")
+
+    users = q.order_by(User.first_name).all()
+    result = []
+    for u in users:
+        profile = u.profile
+        if department and (not profile or profile.department != department):
+            continue
+        result.append({
+            "id": u.id,
+            "email": u.email,
+            "first_name": u.first_name,
+            "last_name": u.last_name,
+            "role": u.role,
+            "is_active": u.is_active,
+            "account_status": u.account_status,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "department": profile.department if profile else None,
+            "designation": profile.designation if profile else None,
+            "phone": profile.phone if profile else None,
+            "photo_url": profile.photo_url if profile else None,
+            "date_of_birth": profile.date_of_birth.isoformat() if profile and profile.date_of_birth else None,
+        })
+    return result
+
+
+@router.get("/employees/{user_id}")
+def get_employee(
+    user_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    p = u.profile
+    return {
+        "id": u.id,
+        "email": u.email,
+        "first_name": u.first_name,
+        "last_name": u.last_name,
+        "role": u.role,
+        "account_status": u.account_status,
+        "is_active": u.is_active,
+        "created_at": u.created_at.isoformat() if u.created_at else None,
+        "department": p.department if p else None,
+        "designation": p.designation if p else None,
+        "phone": p.phone if p else None,
+        "photo_url": p.photo_url if p else None,
+        "date_of_birth": p.date_of_birth.isoformat() if p and p.date_of_birth else None,
+        "personal_address_line1": p.personal_address_line1 if p else None,
+        "personal_city": p.personal_city if p else None,
+        "personal_state": p.personal_state if p else None,
+        "bank_name": p.bank_name if p else None,
+        "account_number": p.account_number if p else None,
+        "ifsc_code": p.ifsc_code if p else None,
+        "manager_id": p.manager_id if p else None,
+    }
+
+
+class EmployeeUpdateRequest(BaseModel):
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
+    role: Optional[str] = None
+    department: Optional[str] = None
+    designation: Optional[str] = None
+    phone: Optional[str] = None
+    date_of_birth: Optional[str] = None
+    manager_id: Optional[int] = None
+
+
+@router.patch("/employees/{user_id}")
+def update_employee(
+    user_id: int,
+    data: EmployeeUpdateRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if data.first_name is not None:
+        u.first_name = data.first_name
+    if data.last_name is not None:
+        u.last_name = data.last_name
+    if data.role is not None:
+        u.role = data.role
+
+    p = u.profile
+    if not p:
+        p = EmployeeProfile(user_id=user_id)
+        db.add(p)
+    if data.department is not None:
+        p.department = data.department
+    if data.designation is not None:
+        p.designation = data.designation
+    if data.phone is not None:
+        p.phone = data.phone
+    if data.date_of_birth is not None:
+        try:
+            p.date_of_birth = date.fromisoformat(data.date_of_birth)
+        except ValueError:
+            pass
+    if data.manager_id is not None:
+        p.manager_id = data.manager_id
+
+    db.commit()
+    return {"status": "updated"}
+
+
+@router.post("/employees/{user_id}/toggle-hold")
+def toggle_hold(
+    user_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    u = db.query(User).filter(User.id == user_id).first()
+    if not u:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if u.is_system:
+        raise HTTPException(status_code=400, detail="Cannot hold system accounts")
+    if u.account_status == "on_hold":
+        u.account_status = "active"
+        u.is_active = True
+        msg = "Account activated"
+    else:
+        u.account_status = "on_hold"
+        u.is_active = False
+        msg = "Account placed on hold"
+    db.commit()
+    return {"status": msg, "account_status": u.account_status}
+
+
+# ─────────────────────────────────────────────────────────────
+# LEAVE MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/leaves")
+def list_leaves(
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Leave)
+    if status:
+        q = q.filter(Leave.status == status)
+    leaves = q.order_by(Leave.id.desc()).all()
+    result = []
+    for lv in leaves:
+        u = lv.user
+        result.append({
+            "id": lv.id,
+            "user_id": lv.user_id,
+            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+            "employee_email": u.email if u else None,
+            "leave_type": lv.leave_type,
+            "start_date": lv.start_date.isoformat(),
+            "end_date": lv.end_date.isoformat(),
+            "reason": lv.reason,
+            "status": lv.status,
+            "days": (lv.end_date - lv.start_date).days + 1,
+        })
+    return result
+
+
+@router.post("/leaves/{leave_id}/approve")
+def approve_leave(
+    leave_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    lv = db.query(Leave).filter(Leave.id == leave_id).first()
+    if not lv:
+        raise HTTPException(status_code=404, detail="Leave not found")
+    if lv.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
+    lv.status = "approved"
+    db.commit()
+    return {"status": "approved"}
+
+
+@router.post("/leaves/{leave_id}/reject")
+def reject_leave(
+    leave_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    lv = db.query(Leave).filter(Leave.id == leave_id).first()
+    if not lv:
+        raise HTTPException(status_code=404, detail="Leave not found")
+    if lv.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
+    lv.status = "rejected"
+    db.commit()
+    return {"status": "rejected"}
+
+
+# ─────────────────────────────────────────────────────────────
+# CLAIMS MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/claims")
+def list_claims(
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Reimbursement)
+    if status:
+        q = q.filter(Reimbursement.status == status)
+    claims = q.order_by(Reimbursement.submitted_at.desc()).all()
+    result = []
+    for c in claims:
+        u = c.user
+        result.append({
+            "id": c.id,
+            "user_id": c.user_id,
+            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+            "employee_email": u.email if u else None,
+            "claim_type": c.claim_type,
+            "amount": c.amount,
+            "claim_date": c.claim_date.isoformat(),
+            "description": c.description,
+            "bill_url": c.bill_url,
+            "status": c.status,
+            "submitted_at": c.submitted_at.isoformat() if c.submitted_at else None,
+        })
+    return result
+
+
+class ClaimStatusUpdate(BaseModel):
+    status: str
+    rejection_reason: Optional[str] = None
+
+
+@router.patch("/claims/{claim_id}/status")
+def update_claim_status(
+    claim_id: int,
+    data: ClaimStatusUpdate,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    valid = {"submitted", "manager_approved", "finance_approved", "paid", "rejected"}
+    if data.status not in valid:
+        raise HTTPException(status_code=400, detail=f"Invalid status")
+    c = db.query(Reimbursement).filter(Reimbursement.id == claim_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    c.status = data.status
+    db.commit()
+    return {"status": data.status}
+
+
+# ─────────────────────────────────────────────────────────────
+# EXIT FORMALITY
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/exit")
+def list_resignations(
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    rows = db.query(Resignation).order_by(Resignation.submitted_at.desc()).all()
+    result = []
+    for r in rows:
+        u = r.user
+        result.append({
+            "id": r.id,
+            "user_id": r.user_id,
+            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+            "employee_email": u.email if u else None,
+            "status": r.status,
+            "reason": r.reason,
+            "notice_days": r.notice_days,
+            "submitted_at": r.submitted_at.isoformat() if r.submitted_at else None,
+            "accepted_at": r.accepted_at.isoformat() if r.accepted_at else None,
+            "notice_end_date": r.notice_end_date.isoformat() if r.notice_end_date else None,
+            "account_status": u.account_status if u else None,
+        })
+    return result
+
+
+@router.post("/exit/{resignation_id}/reject")
+def reject_resignation(
+    resignation_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    r = db.query(Resignation).filter(Resignation.id == resignation_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="Resignation not found")
+    if r.status not in ("pending", "accepted"):
+        raise HTTPException(status_code=400, detail=f"Cannot reject a {r.status} resignation")
+    r.status = "rejected"
+    employee = db.query(User).filter(User.id == r.user_id).first()
+    if employee:
+        employee.account_status = "active"
+    db.commit()
+    return {"status": "rejected"}
+
+
+# ─────────────────────────────────────────────────────────────
+# ATTENDANCE REGULATION
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/attendance")
+def list_all_attendance(
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    user_id: Optional[int] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Attendance)
+    if user_id:
+        q = q.filter(Attendance.user_id == user_id)
+    if from_date:
+        try:
+            q = q.filter(Attendance.date >= date.fromisoformat(from_date))
+        except ValueError:
+            pass
+    if to_date:
+        try:
+            q = q.filter(Attendance.date <= date.fromisoformat(to_date))
+        except ValueError:
+            pass
+
+    records = q.order_by(Attendance.date.desc()).limit(500).all()
+    result = []
+    for r in records:
+        u = db.query(User).filter(User.id == r.user_id).first()
+        _IST = timezone(timedelta(hours=5, minutes=30))
+        pi_ist = r.punch_in.astimezone(_IST).strftime("%H:%M") if r.punch_in else None
+        po_ist = r.punch_out.astimezone(_IST).strftime("%H:%M") if r.punch_out else None
+        hours = None
+        if r.punch_in and r.punch_out:
+            hours = round((r.punch_out - r.punch_in).total_seconds() / 3600, 2)
+        result.append({
+            "id": r.id,
+            "user_id": r.user_id,
+            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+            "date": r.date.isoformat(),
+            "punch_in": pi_ist,
+            "punch_out": po_ist,
+            "hours": hours,
+            "notes": r.notes,
+            "location": r.location,
+        })
+    return result
+
+
+class AttendanceCorrection(BaseModel):
+    punch_in: Optional[str] = None   # ISO datetime string
+    punch_out: Optional[str] = None  # ISO datetime string
+    notes: Optional[str] = None
+
+
+@router.patch("/attendance/{record_id}")
+def correct_attendance(
+    record_id: int,
+    data: AttendanceCorrection,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    r = db.query(Attendance).filter(Attendance.id == record_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="Attendance record not found")
+    _IST = timezone(timedelta(hours=5, minutes=30))
+    if data.punch_in is not None:
+        try:
+            dt = datetime.fromisoformat(data.punch_in)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=_IST)
+            r.punch_in = dt.astimezone(timezone.utc)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid punch_in format")
+    if data.punch_out is not None:
+        try:
+            dt = datetime.fromisoformat(data.punch_out)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=_IST)
+            r.punch_out = dt.astimezone(timezone.utc)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid punch_out format")
+    if data.notes is not None:
+        r.notes = data.notes
+    db.commit()
+    return {"status": "updated"}
+
+
+# ─────────────────────────────────────────────────────────────
+# SALARY MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/salary/slips")
+def list_all_slips(
+    year: Optional[int] = Query(None),
+    month: Optional[int] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(SalarySlip)
+    if year:
+        q = q.filter(SalarySlip.year == year)
+    if month:
+        q = q.filter(SalarySlip.month == month)
+    slips = q.order_by(SalarySlip.year.desc(), SalarySlip.month.desc()).all()
+    result = []
+    for s in slips:
+        u = db.query(User).filter(User.id == s.user_id).first()
+        gross = s.basic + s.hra + s.food_allowance + s.lta + s.conveyance + s.special_allowance
+        ded = s.provident_fund + s.professional_tax + s.income_tax + s.advance_loan + s.other_deduction
+        result.append({
+            "id": s.id,
+            "user_id": s.user_id,
+            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+            "month": s.month,
+            "year": s.year,
+            "gross": gross,
+            "net": gross - ded,
+            "is_published": s.is_published,
+        })
+    return result
+
+
+@router.patch("/salary/slips/{slip_id}/publish")
+def toggle_publish(
+    slip_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    s = db.query(SalarySlip).filter(SalarySlip.id == slip_id).first()
+    if not s:
+        raise HTTPException(status_code=404, detail="Salary slip not found")
+    s.is_published = not s.is_published
+    db.commit()
+    return {"is_published": s.is_published}
+
+
+# ─────────────────────────────────────────────────────────────
+# RECRUITMENT
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/recruitment/jobs")
+def list_jobs(
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    jobs = db.query(JobOpening).order_by(JobOpening.created_at.desc()).all()
+    return [{
+        "id": j.id,
+        "title": j.title,
+        "department": j.department,
+        "location": j.location,
+        "job_type": j.job_type,
+        "status": j.status,
+        "positions": j.positions,
+        "description": j.description,
+        "requirements": j.requirements,
+        "created_at": j.created_at.isoformat() if j.created_at else None,
+        "candidate_count": len(j.candidates),
+    } for j in jobs]
+
+
+class JobOpeningRequest(BaseModel):
+    title: str
+    department: Optional[str] = None
+    location: Optional[str] = None
+    job_type: str = "full_time"
+    description: Optional[str] = None
+    requirements: Optional[str] = None
+    status: str = "open"
+    positions: int = 1
+
+
+@router.post("/recruitment/jobs")
+def create_job(
+    data: JobOpeningRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    job = JobOpening(**data.model_dump())
+    db.add(job)
+    db.commit()
+    db.refresh(job)
+    return {"id": job.id, "title": job.title, "status": job.status}
+
+
+@router.patch("/recruitment/jobs/{job_id}")
+def update_job(
+    job_id: int,
+    data: JobOpeningRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    job = db.query(JobOpening).filter(JobOpening.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(job, field, value)
+    db.commit()
+    return {"status": "updated"}
+
+
+@router.delete("/recruitment/jobs/{job_id}")
+def delete_job(
+    job_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    job = db.query(JobOpening).filter(JobOpening.id == job_id).first()
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    db.delete(job)
+    db.commit()
+    return {"status": "deleted"}
+
+
+@router.get("/recruitment/candidates")
+def list_candidates(
+    job_id: Optional[int] = Query(None),
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Candidate)
+    if job_id:
+        q = q.filter(Candidate.job_opening_id == job_id)
+    if status:
+        q = q.filter(Candidate.status == status)
+    candidates = q.order_by(Candidate.applied_at.desc()).all()
+    return [{
+        "id": c.id,
+        "job_opening_id": c.job_opening_id,
+        "job_title": c.job_opening.title if c.job_opening else None,
+        "name": c.name,
+        "email": c.email,
+        "phone": c.phone,
+        "resume_url": c.resume_url,
+        "status": c.status,
+        "source": c.source,
+        "notes": c.notes,
+        "applied_at": c.applied_at.isoformat() if c.applied_at else None,
+    } for c in candidates]
+
+
+class CandidateRequest(BaseModel):
+    job_opening_id: Optional[int] = None
+    name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    resume_url: Optional[str] = None
+    status: str = "applied"
+    source: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@router.post("/recruitment/candidates")
+def create_candidate(
+    data: CandidateRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    c = Candidate(**data.model_dump())
+    db.add(c)
+    db.commit()
+    db.refresh(c)
+    return {"id": c.id, "name": c.name, "status": c.status}
+
+
+@router.patch("/recruitment/candidates/{candidate_id}")
+def update_candidate(
+    candidate_id: int,
+    data: CandidateRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(c, field, value)
+    db.commit()
+    return {"status": "updated"}
+
+
+@router.delete("/recruitment/candidates/{candidate_id}")
+def delete_candidate(
+    candidate_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    db.delete(c)
+    db.commit()
+    return {"status": "deleted"}
+
+
+# ─────────────────────────────────────────────────────────────
+# VENDOR MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/vendors")
+def list_vendors(
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    q = db.query(Vendor)
+    if status:
+        q = q.filter(Vendor.status == status)
+    vendors = q.order_by(Vendor.name).all()
+    return [{
+        "id": v.id,
+        "name": v.name,
+        "category": v.category,
+        "contact_person": v.contact_person,
+        "email": v.email,
+        "phone": v.phone,
+        "gstin": v.gstin,
+        "address": v.address,
+        "contract_value": v.contract_value,
+        "contract_start": v.contract_start,
+        "contract_end": v.contract_end,
+        "status": v.status,
+        "notes": v.notes,
+        "created_at": v.created_at.isoformat() if v.created_at else None,
+    } for v in vendors]
+
+
+class VendorRequest(BaseModel):
+    name: str
+    category: Optional[str] = None
+    contact_person: Optional[str] = None
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    gstin: Optional[str] = None
+    address: Optional[str] = None
+    contract_value: int = 0
+    contract_start: Optional[str] = None
+    contract_end: Optional[str] = None
+    status: str = "active"
+    notes: Optional[str] = None
+
+
+@router.post("/vendors")
+def create_vendor(
+    data: VendorRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    v = Vendor(**data.model_dump())
+    db.add(v)
+    db.commit()
+    db.refresh(v)
+    return {"id": v.id, "name": v.name}
+
+
+@router.patch("/vendors/{vendor_id}")
+def update_vendor(
+    vendor_id: int,
+    data: VendorRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    v = db.query(Vendor).filter(Vendor.id == vendor_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+    for field, value in data.model_dump(exclude_unset=True).items():
+        setattr(v, field, value)
+    db.commit()
+    return {"status": "updated"}
+
+
+@router.delete("/vendors/{vendor_id}")
+def delete_vendor(
+    vendor_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    v = db.query(Vendor).filter(Vendor.id == vendor_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+    db.delete(v)
+    db.commit()
+    return {"status": "deleted"}

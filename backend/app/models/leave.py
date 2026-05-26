@@ -28,6 +28,6 @@ class Leave(Base):
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
     reason = Column(String, nullable=True)
-    status = Column(String, default="approved", nullable=False)
+    status = Column(String, default="pending", nullable=False)
 
     user = relationship("User", back_populates="leaves")

@@ -18,6 +18,8 @@ import app.models.salary_slip  # noqa: F401
 import app.models.reimbursement  # noqa: F401
 import app.models.password_reset_token  # noqa: F401
 import app.models.support_ticket  # noqa: F401
+import app.models.recruitment  # noqa: F401
+import app.models.vendor  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)

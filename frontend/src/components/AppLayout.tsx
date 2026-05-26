@@ -2,8 +2,9 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
-  Users, CreditCard, BarChart2, UserPlus, Code2, DoorOpen,
-  ChevronLeft, Menu, X, LogOut,
+  Users, CreditCard, UserPlus, Code2, DoorOpen,
+  ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
+  Building2, ClipboardList,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
@@ -32,16 +33,22 @@ const EXIT_NAV: NavItem[] = [
   { path: '/exit', icon: DoorOpen, label: 'Exit Formality' },
 ]
 
-const ADMIN_NAV: NavItem[] = [
-  { path: '/employees', icon: Users, label: 'Employees' },
-  { path: '/payroll', icon: CreditCard, label: 'Payroll' },
-  { path: '/reports', icon: BarChart2, label: 'Reports' },
-  { path: '/register', icon: UserPlus, label: 'Add Employee' },
-]
 
 const ADMIN_PANEL_NAV: NavItem[] = [
   { path: '/developer', icon: Code2, label: 'Access Tokens' },
   { path: '/register', icon: UserPlus, label: 'Add Employee' },
+]
+
+const HR_NAV: NavItem[] = [
+  { path: '/hr', icon: LayoutDashboard, label: 'HR Dashboard' },
+  { path: '/hr/employees', icon: Users, label: 'Employees' },
+  { path: '/hr/leaves', icon: Calendar, label: 'Leave Approval' },
+  { path: '/hr/salary', icon: CreditCard, label: 'Salary Release' },
+  { path: '/hr/claims', icon: Receipt, label: 'Claims' },
+  { path: '/hr/attendance', icon: ClipboardList, label: 'Attendance' },
+  { path: '/hr/exit', icon: DoorOpen, label: 'Exit Requests' },
+  { path: '/hr/recruitment', icon: UserPlus, label: 'Recruitment' },
+  { path: '/hr/vendors', icon: Building2, label: 'Vendors' },
 ]
 
 function NavLinkItem({
@@ -75,7 +82,7 @@ function NavLinkItem({
 function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate: (p: string) => void }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, canAccessAdmin, isAdmin, userRole, logout } = useAuth()
+  const { user, canAccessHR, isAdmin, userRole, logout } = useAuth()
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -127,7 +134,24 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
               <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
             ))}
 
-            {/* Exit Formality — visible to all non-admin employees */}
+            {canAccessHR && (
+              <div className="pt-3">
+                {!isCollapsed ? (
+                  <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                    HR Panel
+                  </p>
+                ) : (
+                  <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+                )}
+                <div className="space-y-0.5">
+                  {HR_NAV.map(item => (
+                    <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Exit Formality — always at the bottom */}
             <div className="pt-3">
               {!isCollapsed && (
                 <p className="text-[9px] font-bold tracking-[0.2em] text-gray-600 uppercase px-3 pb-1.5">
@@ -139,23 +163,6 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
                 <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
               ))}
             </div>
-
-            {canAccessAdmin && (
-              <div className="pt-3">
-                {!isCollapsed ? (
-                  <p className="text-[9px] font-bold tracking-[0.2em] text-gray-600 uppercase px-3 pb-1.5">
-                    Administration
-                  </p>
-                ) : (
-                  <div className="h-px bg-white/[0.07] mx-2 mb-2" />
-                )}
-                <div className="space-y-0.5">
-                  {ADMIN_NAV.map(item => (
-                    <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
-                  ))}
-                </div>
-              </div>
-            )}
           </>
         )}
       </nav>

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Mail, User, Lock, RefreshCw, ChevronDown, KeyRound, Briefcase } from 'lucide-react'
 import ArtelusLogo from '../components/ArtelusLogo'
@@ -35,10 +35,74 @@ interface FormErrors {
   api?: string
 }
 
-function generateCaptcha() {
-  const a = Math.floor(Math.random() * 12) + 1
-  const b = Math.floor(Math.random() * 12) + 1
-  return { a, b, answer: a + b }
+const CAPTCHA_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+
+function generateCaptchaText(): string {
+  let text = ''
+  for (let i = 0; i < 5; i++) {
+    text += CAPTCHA_CHARS[Math.floor(Math.random() * CAPTCHA_CHARS.length)]
+  }
+  return text
+}
+
+function drawCaptcha(canvas: HTMLCanvasElement, text: string) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  const W = canvas.width
+  const H = canvas.height
+
+  const bg = ctx.createLinearGradient(0, 0, W, H)
+  bg.addColorStop(0, '#1a2535')
+  bg.addColorStop(1, '#1e293b')
+  ctx.fillStyle = bg
+  ctx.fillRect(0, 0, W, H)
+
+  for (let i = 0; i < 120; i++) {
+    ctx.fillStyle = `rgba(255,255,255,${0.04 + Math.random() * 0.08})`
+    ctx.fillRect(Math.random() * W, Math.random() * H, 1, 1)
+  }
+
+  for (let i = 0; i < 5; i++) {
+    ctx.beginPath()
+    ctx.strokeStyle = `rgba(244,123,53,${0.12 + Math.random() * 0.18})`
+    ctx.lineWidth = 1 + Math.random()
+    ctx.moveTo(Math.random() * W, Math.random() * H)
+    ctx.bezierCurveTo(
+      Math.random() * W, Math.random() * H,
+      Math.random() * W, Math.random() * H,
+      Math.random() * W, Math.random() * H,
+    )
+    ctx.stroke()
+  }
+
+  const colors = ['#F47B35', '#FF9A5C', '#FFB347', '#FF8C69', '#FFA500']
+  const charW = (W - 20) / text.length
+  text.split('').forEach((char, i) => {
+    ctx.save()
+    ctx.translate(10 + charW * i + charW / 2, H / 2 + (Math.random() - 0.5) * 8)
+    ctx.rotate((Math.random() - 0.5) * 0.5)
+    ctx.fillStyle = colors[i % colors.length]
+    ctx.font = `bold ${22 + Math.floor(Math.random() * 7)}px 'Courier New', monospace`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText(char, 0, 0)
+    ctx.restore()
+  })
+}
+
+function CaptchaCanvas({ text }: { text: string }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    if (ref.current) drawCaptcha(ref.current, text)
+  }, [text])
+  return (
+    <canvas
+      ref={ref}
+      width={200}
+      height={60}
+      className="rounded-lg border border-[#2d3f55] select-none flex-shrink-0"
+    />
+  )
 }
 
 const INITIAL_VALUES: FormValues = {
@@ -54,12 +118,12 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [showToken, setShowToken] = useState(false)
-  const [captcha, setCaptcha] = useState(generateCaptcha)
+  const [captchaText, setCaptchaText] = useState(generateCaptchaText)
   const [loading, setLoading] = useState(false)
   const [success, setSuccess] = useState(false)
 
   const refreshCaptcha = useCallback(() => {
-    setCaptcha(generateCaptcha())
+    setCaptchaText(generateCaptchaText())
     setValues(v => ({ ...v, captchaInput: '' }))
     setErrors(prev => ({ ...prev, captchaInput: undefined }))
   }, [])
@@ -94,9 +158,9 @@ export default function RegisterPage() {
     if (selectedDesig.requiresToken && !values.accessToken.trim()) {
       errs.accessToken = `Access token is required for ${selectedDesig.label} registration`
     }
-    if (!values.captchaInput.trim()) errs.captchaInput = 'Please solve the captcha'
-    else if (parseInt(values.captchaInput, 10) !== captcha.answer) {
-      errs.captchaInput = 'Incorrect answer – try again'
+    if (!values.captchaInput.trim()) errs.captchaInput = 'Please enter the security code'
+    else if (values.captchaInput.trim().toUpperCase() !== captchaText) {
+      errs.captchaInput = 'Incorrect code – try again'
       refreshCaptcha()
     }
     return errs
@@ -324,16 +388,21 @@ export default function RegisterPage() {
               <p className="text-xs font-bold tracking-wider uppercase text-gray-400 mb-3">
                 Security Verification <span className="text-red-500">*</span>
               </p>
-              <div className="flex items-center gap-3">
-                <div className="bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-mono font-bold text-lg px-5 py-2.5 rounded-lg tracking-widest select-none shadow-md">
-                  {captcha.a} + {captcha.b} = ?
-                </div>
-                <button type="button" onClick={refreshCaptcha} title="Refresh"
-                  className="p-2 text-gray-500 hover:text-[#F47B35] transition">
+              <p className="text-[10px] text-gray-500 mb-3">Type the 5 characters shown in the image below</p>
+              <div className="flex items-center gap-3 flex-wrap">
+                <CaptchaCanvas text={captchaText} />
+                <button type="button" onClick={refreshCaptcha} title="New code"
+                  className="p-2 text-gray-500 hover:text-[#F47B35] transition flex-shrink-0">
                   <RefreshCw size={17} />
                 </button>
-                <input type="number" placeholder="Answer" value={values.captchaInput} onChange={set('captchaInput')}
-                  className={`w-28 bg-[#111827] border rounded-lg px-3 py-2.5 text-sm text-white outline-none transition focus:ring-1
+                <input
+                  type="text"
+                  placeholder="Enter code"
+                  value={values.captchaInput}
+                  onChange={set('captchaInput')}
+                  maxLength={5}
+                  autoComplete="off"
+                  className={`w-32 bg-[#111827] border rounded-lg px-3 py-2.5 text-sm text-white font-mono tracking-widest outline-none transition focus:ring-1 uppercase
                     ${errors.captchaInput ? 'border-red-500/60 focus:ring-red-500/20' : 'border-[#2d3f55] focus:border-[#F47B35] focus:ring-[#F47B35]/20'}`}
                 />
               </div>
