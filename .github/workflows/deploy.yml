@@ -7,32 +7,26 @@ on:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    runs-on: self-hosted        # runs directly on your VM — no SSH, no IP needed
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Deploy to VM via SSH
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VM_HOST }}
-          username: ${{ secrets.VM_USER }}
-          key: ${{ secrets.VM_SSH_KEY }}
-          port: 22
-          script: |
-            set -e
-            cd /opt/hrms/HRMS_Portal
+      - name: Deploy
+        run: |
+          set -e
+          cd /opt/hrms/HRMS_Portal
 
-            echo "--- Pulling latest code ---"
-            git pull origin main
+          echo "--- Pulling latest code ---"
+          git pull origin main
 
-            echo "--- Building and starting containers ---"
-            docker compose -f docker-compose.prod.yml build --no-cache
-            docker compose -f docker-compose.prod.yml up -d
+          echo "--- Building and starting containers ---"
+          docker compose -f docker-compose.prod.yml build --no-cache
+          docker compose -f docker-compose.prod.yml up -d
 
-            echo "--- Removing unused images ---"
-            docker image prune -f
+          echo "--- Removing unused images ---"
+          docker image prune -f
 
-            echo "--- Deployment complete ---"
-            docker compose -f docker-compose.prod.yml ps
+          echo "--- Deployment complete ---"
+          docker compose -f docker-compose.prod.yml ps
