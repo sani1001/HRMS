@@ -20,6 +20,10 @@ import app.models.password_reset_token  # noqa: F401
 import app.models.support_ticket  # noqa: F401
 import app.models.recruitment  # noqa: F401
 import app.models.vendor  # noqa: F401
+import app.models.pm_project  # noqa: F401
+import app.models.pm_team  # noqa: F401
+import app.models.pm_assignment  # noqa: F401
+import app.models.pm_task  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -51,7 +55,7 @@ def _migrate_db() -> None:
 
 
 def _seed_admin() -> None:
-    """Ensure the protected system admin account always exists with correct attributes."""
+    """Ensure the default product-owner account exists and has the correct role."""
     from app.core.security import hash_password
     from app.models.user import User
 
@@ -60,8 +64,12 @@ def _seed_admin() -> None:
         existing = db.query(User).filter(User.email == ADMIN_EMAIL).first()
         if existing:
             changed = False
-            if existing.role != "admin":
-                existing.role = "admin"
+            if existing.role not in ("product_owner", "admin"):
+                existing.role = "product_owner"
+                changed = True
+            elif existing.role == "admin":
+                # Migrate legacy admin account to product_owner
+                existing.role = "product_owner"
                 changed = True
             if not existing.is_system:
                 existing.is_system = True
@@ -71,20 +79,20 @@ def _seed_admin() -> None:
                 changed = True
             if changed:
                 db.commit()
-                logger.info("System admin account corrected: %s", ADMIN_EMAIL)
+                logger.info("Default owner account updated: %s", ADMIN_EMAIL)
             return
-        admin = User(
+        owner = User(
             email=ADMIN_EMAIL,
             username=ADMIN_USERNAME,
-            first_name="System",
-            last_name="Admin",
+            first_name="Product",
+            last_name="Owner",
             hashed_password=hash_password(ADMIN_PASSWORD),
-            role="admin",
+            role="product_owner",
             is_system=True,
         )
-        db.add(admin)
+        db.add(owner)
         db.commit()
-        logger.info("System admin account created: %s", ADMIN_EMAIL)
+        logger.info("Default owner account created: %s", ADMIN_EMAIL)
     finally:
         db.close()
 

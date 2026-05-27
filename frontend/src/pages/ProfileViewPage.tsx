@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import { User, MapPin, CreditCard, ShieldCheck, Pencil, Phone, Mail, Calendar, Building2, Briefcase } from 'lucide-react'
 import { api } from '../utils/api'
 import AppLayout from '../components/AppLayout'
@@ -46,11 +47,12 @@ export default function ProfileViewPage() {
     }).finally(() => setLoading(false))
   }, [])
 
+  const showLoading = useDelayedLoading(loading)
   if (loading || !user) {
     return (
       <AppLayout title="My Profile">
         <div className="flex items-center justify-center h-64">
-          <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+          {showLoading && <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />}
         </div>
       </AppLayout>
     )

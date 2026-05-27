@@ -109,6 +109,9 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
     if not user:
         return {"message": "If that email is registered, a reset link has been sent."}
 
+    if user.is_system:
+        raise HTTPException(status_code=400, detail="Password cannot be changed for this account.")
+
     # Invalidate any existing unused tokens for this user
     db.query(PasswordResetToken).filter(
         PasswordResetToken.user_id == user.id,
@@ -157,6 +160,9 @@ def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db))
     user = db.query(User).filter(User.id == reset_token.user_id).first()
     if not user:
         raise HTTPException(status_code=400, detail="User not found")
+
+    if user.is_system:
+        raise HTTPException(status_code=400, detail="Password cannot be changed for this account.")
 
     user.hashed_password = hash_password(payload.new_password)
     reset_token.is_used = True

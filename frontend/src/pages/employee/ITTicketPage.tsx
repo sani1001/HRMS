@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, FormEvent, ChangeEvent, KeyboardEvent
 import { HelpCircle, Send, ChevronDown, ChevronUp, MessageSquare, CheckCircle2, X } from 'lucide-react'
 import { api } from '../../utils/api'
 import AppLayout from '../../components/AppLayout'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -168,6 +169,7 @@ export default function ITTicketPage() {
   }
 
   const activeCatMeta = CATEGORIES.find(c => c.value === selectedCat)
+  const showLoading = useDelayedLoading(loading)
 
   return (
     <AppLayout title="IT Support">
@@ -325,7 +327,7 @@ export default function ITTicketPage() {
             )}
           </div>
 
-          {loading ? (
+          {showLoading ? (
             <p className="text-gray-600 text-xs text-center py-6">Loading…</p>
           ) : displayedTickets.length === 0 ? (
             <p className="text-gray-600 text-xs text-center py-6">

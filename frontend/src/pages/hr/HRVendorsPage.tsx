@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { Plus, Edit2, Trash2, X, ChevronDown } from 'lucide-react'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface Vendor {
   id: number
@@ -95,6 +96,7 @@ export default function HRVendorsPage() {
 
   const fmt = (n: number) => n > 0 ? `₹${n.toLocaleString('en-IN')}` : '—'
 
+  const showLoading = useDelayedLoading(loading)
   return (
     <AppLayout title="Vendor Management">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
@@ -117,7 +119,7 @@ export default function HRVendorsPage() {
         </div>
 
         <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
-          {loading ? (
+          {showLoading ? (
             <div className="flex items-center justify-center py-16">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>

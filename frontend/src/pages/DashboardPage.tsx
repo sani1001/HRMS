@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import {
   Clock, Users, Cake, Star, MessageSquare, Trophy,
   Send, Award, ArrowUp, Crown, Mail, MapPin, Wifi,
@@ -273,13 +274,17 @@ export default function DashboardPage() {
     } catch { /* silent */ }
   }
 
-  if (loading) {
+  const showLoading = useDelayedLoading(loading)
+  if (showLoading) {
     return (
-      <div className="min-h-screen bg-[#0f172a] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
-      </div>
+      <AppLayout title="Dashboard">
+        <div className="flex items-center justify-center h-[50vh]">
+          <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+        </div>
+      </AppLayout>
     )
   }
+  if (loading) return null
 
   const fullName = user ? `${user.first_name} ${user.last_name}` : ''
   const hasPunchedIn = !!attendance?.punch_in

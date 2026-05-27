@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { Search, Edit2, PauseCircle, PlayCircle, X, ChevronDown } from 'lucide-react'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface Employee {
   id: number
@@ -97,6 +98,7 @@ export default function HREmployeesPage() {
   const initials = (e: Employee) =>
     `${e.first_name[0] ?? ''}${e.last_name[0] ?? ''}`.toUpperCase()
 
+  const showLoading = useDelayedLoading(loading)
   return (
     <AppLayout title="Employee Management">
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-6">
@@ -134,7 +136,7 @@ export default function HREmployeesPage() {
 
         {/* Table */}
         <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
-          {loading ? (
+          {showLoading ? (
             <div className="flex items-center justify-center py-16">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>

@@ -4,7 +4,8 @@ import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
   Users, CreditCard, UserPlus, Code2, DoorOpen,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
-  Building2, ClipboardList,
+  Building2, ClipboardList, Briefcase, UserCheck, CheckSquare,
+  BarChart2, TrendingUp,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
@@ -33,6 +34,15 @@ const EXIT_NAV: NavItem[] = [
   { path: '/exit', icon: DoorOpen, label: 'Exit Formality' },
 ]
 
+
+const PM_NAV: NavItem[] = [
+  { path: '/pm/projects', icon: Briefcase, label: 'Projects' },
+  { path: '/pm/teams', icon: Users, label: 'Teams' },
+  { path: '/pm/assignment', icon: UserCheck, label: 'Assignments' },
+  { path: '/pm/tasks', icon: CheckSquare, label: 'Tasks' },
+  { path: '/pm/reports', icon: BarChart2, label: 'Reports' },
+  { path: '/pm/productivity', icon: TrendingUp, label: 'Productivity' },
+]
 
 const ADMIN_PANEL_NAV: NavItem[] = [
   { path: '/developer', icon: Code2, label: 'Access Tokens' },
@@ -82,7 +92,7 @@ function NavLinkItem({
 function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate: (p: string) => void }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, canAccessHR, isAdmin, userRole, logout } = useAuth()
+  const { user, canAccessHR, isProductOwner, canAccessPM, userRole, logout } = useAuth()
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -109,23 +119,59 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
       </div>
 
       <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
-        {/* Admin sees only the Admin Panel section */}
-        {isAdmin ? (
-          <div className="pt-1">
-            {!isCollapsed ? (
-              <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
-                Admin Panel
-              </p>
-            ) : (
-              <div className="h-px bg-white/[0.07] mx-2 mb-2" />
-            )}
-            <div className="space-y-0.5">
-              {ADMIN_PANEL_NAV.map(item => (
-                <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
-              ))}
+
+        {/* ── Product Owner: full management view, no employee items ── */}
+        {isProductOwner && (
+          <>
+            <div className="pt-1">
+              {!isCollapsed ? (
+                <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                  Owner Tools
+                </p>
+              ) : (
+                <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+              )}
+              <div className="space-y-0.5">
+                {ADMIN_PANEL_NAV.map(item => (
+                  <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                ))}
+              </div>
             </div>
-          </div>
-        ) : (
+
+            <div className="pt-3">
+              {!isCollapsed ? (
+                <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                  HR Panel
+                </p>
+              ) : (
+                <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+              )}
+              <div className="space-y-0.5">
+                {HR_NAV.map(item => (
+                  <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                ))}
+              </div>
+            </div>
+
+            <div className="pt-3">
+              {!isCollapsed ? (
+                <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                  PM Panel
+                </p>
+              ) : (
+                <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+              )}
+              <div className="space-y-0.5">
+                {PM_NAV.map(item => (
+                  <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* ── Regular employees / HR / PM roles ── */}
+        {!isProductOwner && (
           <>
             {EMPLOYEE_NAV.map(item => (
               <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
@@ -151,7 +197,24 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
               </div>
             )}
 
-            {/* Exit Formality — always at the bottom */}
+            {canAccessPM && (
+              <div className="pt-3">
+                {!isCollapsed ? (
+                  <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                    PM Panel
+                  </p>
+                ) : (
+                  <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+                )}
+                <div className="space-y-0.5">
+                  {PM_NAV.map(item => (
+                    <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Exit Formality */}
             <div className="pt-3">
               {!isCollapsed && (
                 <p className="text-[9px] font-bold tracking-[0.2em] text-gray-600 uppercase px-3 pb-1.5">
@@ -165,6 +228,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
             </div>
           </>
         )}
+
       </nav>
 
       <div className="border-t border-white/[0.07] p-2 flex-shrink-0">

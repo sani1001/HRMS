@@ -23,6 +23,12 @@ import HRAttendancePage from './pages/hr/HRAttendancePage'
 import HRExitPage from './pages/hr/HRExitPage'
 import HRRecruitmentPage from './pages/hr/HRRecruitmentPage'
 import HRVendorsPage from './pages/hr/HRVendorsPage'
+import PMProjectsPage from './pages/pm/ProjectsPage'
+import PMTeamsPage from './pages/pm/TeamsPage'
+import PMAssignmentPage from './pages/pm/AssignmentPage'
+import PMTasksPage from './pages/pm/TasksPage'
+import PMReportsPage from './pages/pm/ReportsPage'
+import PMProductivityPage from './pages/pm/ProductivityPage'
 import { DoorOpen } from 'lucide-react'
 
 function AccountLockedPage() {
@@ -65,9 +71,9 @@ function RequireAdminAccess({ children }: { children: React.ReactNode }) {
 }
 
 function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const { user, loading, isAdmin } = useAuth()
+  const { user, loading, canAccessDeveloper } = useAuth()
   if (loading) return <Spinner />
-  if (!user || !isAdmin) return <Navigate to="/dashboard" replace />
+  if (!user || !canAccessDeveloper) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
@@ -79,27 +85,36 @@ function RequireHR({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-function RequireEmployee({ children }: { children: React.ReactNode }) {
-  const { user, loading, isAdmin } = useAuth()
+function RequirePM({ children }: { children: React.ReactNode }) {
+  const { user, loading, canAccessPM } = useAuth()
   if (loading) return <Spinner />
   if (!user) return <Navigate to="/login" replace />
-  if (isAdmin) return <Navigate to="/developer" replace />
+  if (!canAccessPM) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
+function RequireEmployee({ children }: { children: React.ReactNode }) {
+  const { user, loading, isProductOwner } = useAuth()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" replace />
+  if (isProductOwner) return <Navigate to="/hr" replace />
   if (user.account_status === 'on_hold') return <Navigate to="/account-locked" replace />
   return <>{children}</>
 }
 
 function RequireGuest({ children }: { children: React.ReactNode }) {
-  const { user, loading, isAdmin } = useAuth()
+  const { user, loading, isProductOwner } = useAuth()
   if (loading) return <Spinner />
-  if (user) return <Navigate to={isAdmin ? '/developer' : '/dashboard'} replace />
+  if (user) return <Navigate to={isProductOwner ? '/hr' : '/dashboard'} replace />
   return <>{children}</>
 }
 
 function AdminAwareRedirect() {
-  const { user, loading, isAdmin } = useAuth()
+  const { user, loading, isProductOwner } = useAuth()
   if (loading) return <Spinner />
   if (!user) return <Navigate to="/login" replace />
-  return <Navigate to={isAdmin ? '/developer' : '/dashboard'} replace />
+  if (isProductOwner) return <Navigate to="/hr" replace />
+  return <Navigate to="/dashboard" replace />
 }
 
 function AppRoutes() {
@@ -131,6 +146,14 @@ function AppRoutes() {
       <Route path="/hr/exit" element={<RequireHR><HRExitPage /></RequireHR>} />
       <Route path="/hr/recruitment" element={<RequireHR><HRRecruitmentPage /></RequireHR>} />
       <Route path="/hr/vendors" element={<RequireHR><HRVendorsPage /></RequireHR>} />
+
+      {/* PM Panel */}
+      <Route path="/pm/projects" element={<RequirePM><PMProjectsPage /></RequirePM>} />
+      <Route path="/pm/teams" element={<RequirePM><PMTeamsPage /></RequirePM>} />
+      <Route path="/pm/assignment" element={<RequirePM><PMAssignmentPage /></RequirePM>} />
+      <Route path="/pm/tasks" element={<RequirePM><PMTasksPage /></RequirePM>} />
+      <Route path="/pm/reports" element={<RequirePM><PMReportsPage /></RequirePM>} />
+      <Route path="/pm/productivity" element={<RequirePM><PMProductivityPage /></RequirePM>} />
 
       <Route path="/account-locked" element={<AccountLockedPage />} />
       <Route path="*" element={<AdminAwareRedirect />} />

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import {
   User, Building2, MapPin, ShieldCheck,
   Save, RefreshCw, CheckCircle, Camera, Plus, Trash2, Pencil, X,
@@ -270,11 +271,14 @@ export default function ProfilePage() {
     } catch { /* silent */ }
   }
 
+  const showLoading = useDelayedLoading(loading)
   if (loading || !form || !user) {
     return (
-      <div className="min-h-screen bg-[#0f172a] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
-      </div>
+      <AppLayout title="Edit Profile">
+        <div className="flex items-center justify-center h-64">
+          {showLoading && <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />}
+        </div>
+      </AppLayout>
     )
   }
 

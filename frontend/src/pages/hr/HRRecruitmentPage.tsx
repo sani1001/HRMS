@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { Plus, Briefcase, Users, Trash2, Edit2, X, ChevronDown } from 'lucide-react'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface Job {
   id: number
@@ -126,6 +127,7 @@ export default function HRRecruitmentPage() {
     loadCands()
   }
 
+  const showLoading = useDelayedLoading(loading)
   return (
     <AppLayout title="Recruitment">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
@@ -140,7 +142,7 @@ export default function HRRecruitmentPage() {
           ))}
         </div>
 
-        {loading ? (
+        {showLoading ? (
           <div className="flex items-center justify-center py-20">
             <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
           </div>

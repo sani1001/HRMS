@@ -3,6 +3,7 @@ import { Clock, Calendar, TrendingUp, MapPin, Wifi, Search, ChevronLeft, Chevron
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import type { AttendanceRecord } from '../../types'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 // ── helpers ────────────────────────────────────────────────────────────
 
@@ -202,6 +203,7 @@ export default function TimePage() {
   const attStatus = todayRecord?.status ?? 'absent'
   const histSlice = history.slice(histPage * HIST_PAGE_SIZE, (histPage + 1) * HIST_PAGE_SIZE)
   const totalHistPages = Math.ceil(history.length / HIST_PAGE_SIZE)
+  const showLoading = useDelayedLoading(loading)
 
   return (
     <AppLayout title="My Attendance">
@@ -223,7 +225,7 @@ export default function TimePage() {
               </span>
             )}
           </div>
-          {loading ? (
+          {showLoading ? (
             <div className="flex items-center justify-center h-20">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>
@@ -293,7 +295,7 @@ export default function TimePage() {
               {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })} Summary
             </h3>
           </div>
-          {loading ? (
+          {showLoading ? (
             <div className="flex items-center justify-center h-20">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>
@@ -391,7 +393,7 @@ export default function TimePage() {
             <span className="ml-auto text-xs text-gray-500">{history.length} records</span>
           </div>
 
-          {loading ? (
+          {showLoading ? (
             <div className="flex items-center justify-center h-20">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import {
   Users, UserCheck, UserMinus, Clock, Calendar, CreditCard,
   Briefcase, AlertCircle, TrendingUp, Building2,
@@ -59,12 +60,13 @@ export default function HRDashboardPage() {
   }, [])
 
   const maxTrend = data ? Math.max(...data.attendance_trend.map(t => t.present), 1) : 1
+  const showLoading = useDelayedLoading(loading)
 
   return (
     <AppLayout title="HR Dashboard">
       <div className="max-w-7xl mx-auto px-4 md:px-8 py-6 space-y-6">
 
-        {loading && (
+        {showLoading && (
           <div className="flex items-center justify-center py-20">
             <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
           </div>
@@ -116,24 +118,26 @@ export default function HRDashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
               {/* Attendance trend */}
-              <div className="lg:col-span-2 rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+              <div className="lg:col-span-2 rounded-2xl bg-[#111827] border border-white/[0.07] p-5 overflow-hidden">
                 <p className="text-xs font-bold text-white mb-4 flex items-center gap-2">
                   <TrendingUp size={14} className="text-[#F47B35]" /> 7-Day Attendance Trend
                 </p>
-                <div className="flex items-end gap-2 h-32">
+                <div className="flex gap-1.5">
                   {data.attendance_trend.map(t => {
                     const pct = (t.present / maxTrend) * 100
                     const day = new Date(t.date).toLocaleDateString('en-IN', { weekday: 'short' })
                     return (
                       <div key={t.date} className="flex-1 flex flex-col items-center gap-1">
-                        <span className="text-[9px] text-gray-500">{t.present}</span>
-                        <div className="w-full flex items-end" style={{ height: '80px' }}>
-                          <div
-                            className="w-full rounded-t-md bg-gradient-to-t from-[#F47B35] to-[#FF9A5C] transition-all"
-                            style={{ height: `${Math.max(pct, 4)}%` }}
-                          />
+                        <span className="text-[9px] text-gray-500 leading-none">{t.present}</span>
+                        <div className="w-full overflow-hidden rounded-t-md" style={{ height: '72px' }}>
+                          <div className="w-full h-full flex items-end">
+                            <div
+                              className="w-full rounded-t-md bg-gradient-to-t from-[#F47B35] to-[#FF9A5C] transition-all"
+                              style={{ height: `${Math.max(pct, 4)}%` }}
+                            />
+                          </div>
                         </div>
-                        <span className="text-[9px] text-gray-500">{day}</span>
+                        <span className="text-[9px] text-gray-500 leading-none">{day}</span>
                       </div>
                     )
                   })}
@@ -157,7 +161,7 @@ export default function HRDashboardPage() {
                             <span className="truncate">{d.department}</span>
                             <span>{d.count}</span>
                           </div>
-                          <div className="h-1.5 bg-white/[0.07] rounded-full">
+                          <div className="h-1.5 bg-white/[0.07] rounded-full overflow-hidden">
                             <div className="h-full rounded-full bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]" style={{ width: `${pct}%` }} />
                           </div>
                         </div>

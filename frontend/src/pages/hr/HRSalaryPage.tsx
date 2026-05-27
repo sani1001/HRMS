@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { Eye, EyeOff, ChevronDown } from 'lucide-react'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface SlipRow {
   id: number
@@ -49,6 +50,7 @@ export default function HRSalaryPage() {
 
   const years = Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i)
 
+  const showLoading = useDelayedLoading(loading)
   return (
     <AppLayout title="Salary Release">
       <div className="max-w-5xl mx-auto px-4 md:px-8 py-6">
@@ -76,7 +78,7 @@ export default function HRSalaryPage() {
         </div>
 
         <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
-          {loading ? (
+          {showLoading ? (
             <div className="flex items-center justify-center py-16">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>

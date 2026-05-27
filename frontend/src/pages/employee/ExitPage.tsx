@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { LogOut, Clock, AlertTriangle, CheckCircle, RotateCcw, FileText } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import type { Resignation } from '../../types'
 
 function useCountdown(endDate: string | null) {
@@ -86,11 +87,12 @@ export default function ExitPage() {
     finally { setWithdrawing(false) }
   }
 
+  const showLoading = useDelayedLoading(loading)
   if (loading) {
     return (
       <AppLayout title="Exit Formality">
         <div className="flex items-center justify-center h-64">
-          <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+          {showLoading && <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />}
         </div>
       </AppLayout>
     )

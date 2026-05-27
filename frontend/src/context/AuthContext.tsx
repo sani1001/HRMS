@@ -2,6 +2,8 @@ import { createContext, useContext, useState, useEffect, useCallback, type React
 import { api, clearToken } from '../utils/api'
 import type { User, UserRole } from '../types'
 
+const USER_CACHE = 'hrms_u'
+
 interface AuthContextType {
   user: User | null
   loading: boolean
@@ -13,6 +15,8 @@ interface AuthContextType {
   isProjectManager: boolean
   canAccessAdmin: boolean
   canAccessHR: boolean
+  canAccessPM: boolean
+  canAccessDeveloper: boolean
   refreshUser: () => Promise<void>
   logout: () => void
 }
@@ -27,8 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const u = await api.get<User>('/auth/me')
       setUser(u)
+      sessionStorage.setItem(USER_CACHE, JSON.stringify(u))
     } catch {
       clearToken()
+      sessionStorage.removeItem(USER_CACHE)
       setUser(null)
     }
   }, [])
@@ -38,11 +44,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
       return
     }
+    // Restore from session cache immediately — no spinner flash on page reload
+    const raw = sessionStorage.getItem(USER_CACHE)
+    if (raw) {
+      try {
+        setUser(JSON.parse(raw))
+        setLoading(false)
+        refreshUser() // silent background revalidation
+        return
+      } catch {
+        sessionStorage.removeItem(USER_CACHE)
+      }
+    }
     refreshUser().finally(() => setLoading(false))
   }, [refreshUser])
 
   const logout = () => {
     clearToken()
+    sessionStorage.removeItem(USER_CACHE)
     setUser(null)
   }
 
@@ -54,9 +73,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isProjectManager = userRole === 'project_manager'
   const canAccessAdmin = isAdmin || isHR || isDirector || isProductOwner || isProjectManager
   const canAccessHR = isHR || isProductOwner
+  const canAccessPM = isProjectManager || isProductOwner
+  const canAccessDeveloper = isAdmin || isProductOwner
 
   return (
-    <AuthContext.Provider value={{ user, loading, userRole, isAdmin, isHR, isDirector, isProductOwner, isProjectManager, canAccessAdmin, canAccessHR, refreshUser, logout }}>
+    <AuthContext.Provider value={{ user, loading, userRole, isAdmin, isHR, isDirector, isProductOwner, isProjectManager, canAccessAdmin, canAccessHR, canAccessPM, canAccessDeveloper, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   )
