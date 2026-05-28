@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Calendar, Plus, Clock, X } from 'lucide-react'
+import { Calendar, Plus, Clock, X, Shield } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 
@@ -13,7 +13,22 @@ interface LeaveRecord {
   days: number
 }
 
+interface LeaveBalance {
+  year: number
+  casual_total: number
+  casual_used: number
+  casual_remaining: number
+  sick_total: number
+  sick_used: number
+  sick_remaining: number
+  paid_total: number
+  paid_used: number
+  paid_remaining: number
+}
+
 const LEAVE_TYPES = ['casual', 'sick', 'earned', 'maternity', 'paternity', 'other']
+
+const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid']
 
 const HOLIDAYS = [
   { date: '2026-08-15', name: 'Independence Day', type: 'National Holiday' },
@@ -29,10 +44,19 @@ const STATUS_STYLES: Record<string, string> = {
   pending: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
 }
 
+function getBalanceForType(balance: LeaveBalance | null, type: string): { remaining: number; total: number } | null {
+  if (!balance) return null
+  if (type === 'casual') return { remaining: balance.casual_remaining, total: balance.casual_total }
+  if (type === 'sick') return { remaining: balance.sick_remaining, total: balance.sick_total }
+  if (type === 'earned' || type === 'paid') return { remaining: balance.paid_remaining, total: balance.paid_total }
+  return null
+}
+
 export default function LeavePage() {
   const [showApply, setShowApply] = useState(false)
   const [applyForm, setApplyForm] = useState({ type: 'casual', from: '', to: '', reason: '' })
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
+  const [balance, setBalance] = useState<LeaveBalance | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -40,7 +64,14 @@ export default function LeavePage() {
     api.get<LeaveRecord[]>('/leaves/my').then(setLeaves).catch(() => {})
   }
 
-  useEffect(() => { loadLeaves() }, [])
+  const loadBalance = () => {
+    api.get<LeaveBalance>('/leaves/balance').then(setBalance).catch(() => {})
+  }
+
+  useEffect(() => {
+    loadLeaves()
+    loadBalance()
+  }, [])
 
   const handleSubmit = async () => {
     setFormError('')
@@ -57,6 +88,7 @@ export default function LeavePage() {
       setShowApply(false)
       setApplyForm({ type: 'casual', from: '', to: '', reason: '' })
       loadLeaves()
+      loadBalance()
     } catch (e: unknown) {
       setFormError(e instanceof Error ? e.message : 'Failed to submit')
     } finally {
@@ -66,6 +98,8 @@ export default function LeavePage() {
 
   const pending = leaves.filter(l => l.status === 'pending').length
   const approved = leaves.filter(l => l.status === 'approved').length
+
+  const selectedBalance = getBalanceForType(balance, applyForm.type)
 
   return (
     <AppLayout title="Leave & Holidays">
@@ -88,6 +122,74 @@ export default function LeavePage() {
             </div>
           ))}
         </div>
+
+        {/* Leave Balance Section */}
+        {balance && (
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-3">
+              <Shield size={14} className="text-[#F47B35]" />
+              <h3 className="text-sm font-bold text-white">
+                Leave Balance — {balance.year}
+              </h3>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                {
+                  label: 'Casual Leave',
+                  remaining: balance.casual_remaining,
+                  total: balance.casual_total,
+                  color: 'from-blue-500/20 to-blue-600/10',
+                  bar: 'bg-blue-500',
+                  border: 'border-blue-500/20',
+                },
+                {
+                  label: 'Sick Leave',
+                  remaining: balance.sick_remaining,
+                  total: balance.sick_total,
+                  color: 'from-purple-500/20 to-purple-600/10',
+                  bar: 'bg-purple-500',
+                  border: 'border-purple-500/20',
+                },
+                {
+                  label: 'Paid / Earned',
+                  remaining: balance.paid_remaining,
+                  total: balance.paid_total,
+                  color: balance.paid_total === 0
+                    ? 'from-gray-500/10 to-gray-600/5'
+                    : 'from-green-500/20 to-green-600/10',
+                  bar: 'bg-green-500',
+                  border: balance.paid_total === 0 ? 'border-white/[0.07]' : 'border-green-500/20',
+                },
+              ].map(card => (
+                <div
+                  key={card.label}
+                  className={`rounded-2xl bg-gradient-to-br ${card.color} border ${card.border} p-4`}
+                >
+                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{card.label}</p>
+                  {card.total === 0 ? (
+                    <p className="text-xs text-gray-500 mt-1 leading-snug">
+                      Available after 1 year of service
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-2xl font-bold text-white">{card.remaining}</span>
+                        <span className="text-xs text-gray-500">/ {card.total}</span>
+                      </div>
+                      <p className="text-[10px] text-gray-500 mb-2">days remaining</p>
+                      <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${card.bar}`}
+                          style={{ width: `${Math.max(0, (card.remaining / card.total)) * 100}%` }}
+                        />
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Apply button */}
         <div className="flex gap-3 mb-5">
@@ -113,13 +215,29 @@ export default function LeavePage() {
               <div className="p-6 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Leave Type</label>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Leave Type</label>
+                      {selectedBalance && selectedBalance.total > 0 && (
+                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                          selectedBalance.remaining > 0
+                            ? 'text-green-400 bg-green-500/10 border-green-500/20'
+                            : 'text-red-400 bg-red-500/10 border-red-500/20'
+                        }`}>
+                          {selectedBalance.remaining} / {selectedBalance.total} remaining
+                        </span>
+                      )}
+                      {selectedBalance && selectedBalance.total === 0 && BALANCE_LEAVE_TYPES.includes(applyForm.type) && (
+                        <span className="text-[10px] font-semibold text-gray-500 px-2 py-0.5 rounded-full border border-white/10">
+                          Not available yet
+                        </span>
+                      )}
+                    </div>
                     <select
                       value={applyForm.type}
                       onChange={e => setApplyForm(f => ({ ...f, type: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] capitalize"
+                      className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] capitalize"
                     >
-                      {LEAVE_TYPES.map(t => <option key={t} value={t} className="capitalize">{t}</option>)}
+                      {LEAVE_TYPES.map(t => <option key={t} value={t} className="bg-[#111827] text-white capitalize">{t}</option>)}
                     </select>
                   </div>
                   <div>

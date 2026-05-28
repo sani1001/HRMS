@@ -29,6 +29,7 @@ import PMAssignmentPage from './pages/pm/AssignmentPage'
 import PMTasksPage from './pages/pm/TasksPage'
 import PMReportsPage from './pages/pm/ReportsPage'
 import PMProductivityPage from './pages/pm/ProductivityPage'
+import ITManagerPage from './pages/it/ITManagerPage'
 import { DoorOpen } from 'lucide-react'
 
 function AccountLockedPage() {
@@ -93,6 +94,14 @@ function RequirePM({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function RequireIT({ children }: { children: React.ReactNode }) {
+  const { user, loading, canAccessIT } = useAuth()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" replace />
+  if (!canAccessIT) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
 function RequireEmployee({ children }: { children: React.ReactNode }) {
   const { user, loading, isProductOwner } = useAuth()
   if (loading) return <Spinner />
@@ -154,6 +163,9 @@ function AppRoutes() {
       <Route path="/pm/tasks" element={<RequirePM><PMTasksPage /></RequirePM>} />
       <Route path="/pm/reports" element={<RequirePM><PMReportsPage /></RequirePM>} />
       <Route path="/pm/productivity" element={<RequirePM><PMProductivityPage /></RequirePM>} />
+
+      {/* IT Panel */}
+      <Route path="/it-manager" element={<RequireIT><ITManagerPage /></RequireIT>} />
 
       <Route path="/account-locked" element={<AccountLockedPage />} />
       <Route path="*" element={<AdminAwareRedirect />} />

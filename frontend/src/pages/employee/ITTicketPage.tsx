@@ -246,11 +246,11 @@ export default function ITTicketPage() {
                         onChange={(e: ChangeEvent<HTMLSelectElement>) =>
                           setForm((f: FormState) => ({ ...f, priority: e.target.value }))
                         }
-                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                        className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
                       >
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
+                        <option className="bg-[#111827] text-white" value="low">Low</option>
+                        <option className="bg-[#111827] text-white" value="medium">Medium</option>
+                        <option className="bg-[#111827] text-white" value="high">High</option>
                       </select>
                     </div>
 

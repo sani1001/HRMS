@@ -19,12 +19,14 @@ const ROLE_OPTIONS = [
   { value: 'hr', label: 'HR' },
   { value: 'product_owner', label: 'Product Owner' },
   { value: 'project_manager', label: 'Project Manager' },
+  { value: 'it_manager', label: 'IT Manager' },
 ]
 
 const ROLE_BADGE: Record<string, string> = {
   hr: 'bg-blue-500/20 text-blue-300 border-blue-500/30',
   product_owner: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
   project_manager: 'bg-green-500/20 text-green-300 border-green-500/30',
+  it_manager: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
 }
 
 export default function DeveloperPage() {
@@ -213,7 +215,7 @@ export default function DeveloperPage() {
         <div className="rounded-2xl bg-amber-500/5 border border-amber-500/15 px-6 py-5">
           <h3 className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">How it works</h3>
           <ul className="text-xs text-gray-500 space-y-1 list-disc list-inside">
-            <li>Generate a token and share it with the person who needs to register as HR, Product Owner, or Project Manager.</li>
+            <li>Generate a token and share it with the person who needs to register as HR, Product Owner, Project Manager, or IT Manager.</li>
             <li>They paste it in the "Access Token" field on the registration page after selecting their designation.</li>
             <li>Each token is single-use — once consumed it is marked as "Used" and cannot be reused.</li>
             <li>Unused tokens can be deleted at any time. Used tokens are kept for audit purposes.</li>

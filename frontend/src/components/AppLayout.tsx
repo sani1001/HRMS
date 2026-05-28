@@ -5,7 +5,7 @@ import {
   Users, CreditCard, UserPlus, Code2, DoorOpen,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
   Building2, ClipboardList, Briefcase, UserCheck, CheckSquare,
-  BarChart2, TrendingUp,
+  BarChart2, TrendingUp, Ticket,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
@@ -47,6 +47,10 @@ const PM_NAV: NavItem[] = [
 const ADMIN_PANEL_NAV: NavItem[] = [
   { path: '/developer', icon: Code2, label: 'Access Tokens' },
   { path: '/register', icon: UserPlus, label: 'Add Employee' },
+]
+
+const IT_NAV: NavItem[] = [
+  { path: '/it-manager', icon: Ticket, label: 'All IT Tickets' },
 ]
 
 const HR_NAV: NavItem[] = [
@@ -92,7 +96,7 @@ function NavLinkItem({
 function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate: (p: string) => void }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, canAccessHR, isProductOwner, canAccessPM, userRole, logout } = useAuth()
+  const { user, canAccessHR, isProductOwner, canAccessPM, canAccessIT, userRole, logout } = useAuth()
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -101,6 +105,15 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
       .then(p => setPhotoUrl(p.photo_url ?? null))
       .catch(() => {})
   }, [user?.id, location.pathname])
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const url = (e as CustomEvent<{ url: string | null }>).detail.url
+      setPhotoUrl(url)
+    }
+    window.addEventListener('profile-photo-updated', handler)
+    return () => window.removeEventListener('profile-photo-updated', handler)
+  }, [])
 
   const fullName = user ? `${user.first_name} ${user.last_name}` : ''
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
@@ -167,6 +180,21 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
                 ))}
               </div>
             </div>
+
+            <div className="pt-3">
+              {!isCollapsed ? (
+                <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                  IT Panel
+                </p>
+              ) : (
+                <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+              )}
+              <div className="space-y-0.5">
+                {IT_NAV.map(item => (
+                  <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                ))}
+              </div>
+            </div>
           </>
         )}
 
@@ -208,6 +236,23 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
                 )}
                 <div className="space-y-0.5">
                   {PM_NAV.map(item => (
+                    <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {canAccessIT && (
+              <div className="pt-3">
+                {!isCollapsed ? (
+                  <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                    IT Panel
+                  </p>
+                ) : (
+                  <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+                )}
+                <div className="space-y-0.5">
+                  {IT_NAV.map(item => (
                     <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
                   ))}
                 </div>

@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func
+from typing import Optional
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
 from app.models.user import User
@@ -14,6 +15,13 @@ import datetime
 router = APIRouter()
 
 ALLOWED_STATUSES = {"open", "in_progress", "resolved", "closed"}
+IT_MANAGER_ROLES = {"it_manager", "product_owner", "admin"}
+
+
+def _require_it_manager(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in IT_MANAGER_ROLES:
+        raise HTTPException(status_code=403, detail="IT Manager access required")
+    return current_user
 
 
 def _build_ticket_out(ticket: SupportTicket) -> TicketOut:
@@ -103,6 +111,40 @@ def my_tickets(
     return [_build_ticket_out(t) for t in tickets]
 
 
+@router.get("/all", response_model=list[TicketOut])
+def all_tickets(
+    status: Optional[str] = Query(None),
+    priority: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
+    current_user: User = Depends(_require_it_manager),
+    db: Session = Depends(get_db),
+):
+    q = db.query(SupportTicket).options(
+        joinedload(SupportTicket.comments).joinedload(TicketComment.author),
+        joinedload(SupportTicket.user),
+    )
+    if status:
+        q = q.filter(SupportTicket.status == status)
+    if priority:
+        q = q.filter(SupportTicket.priority == priority)
+    if category:
+        q = q.filter(SupportTicket.category == category)
+    tickets = q.order_by(SupportTicket.created_at.desc()).all()
+    return [_build_ticket_out(t) for t in tickets]
+
+
+@router.get("/stats")
+def ticket_stats(
+    current_user: User = Depends(_require_it_manager),
+    db: Session = Depends(get_db),
+):
+    stats: dict[str, int] = {}
+    for s in ALLOWED_STATUSES:
+        stats[s] = db.query(func.count(SupportTicket.id)).filter(SupportTicket.status == s).scalar() or 0
+    stats["total"] = sum(stats.values())
+    return stats
+
+
 @router.get("/{ticket_id}", response_model=TicketOut)
 def get_ticket(
     ticket_id: int,
@@ -117,7 +159,7 @@ def get_ticket(
     )
     if not ticket:
         raise HTTPException(404, "Ticket not found")
-    if ticket.user_id != current_user.id and current_user.role not in ("admin", "hr"):
+    if ticket.user_id != current_user.id and current_user.role not in IT_MANAGER_ROLES and current_user.role not in ("hr",):
         raise HTTPException(403, "Not authorized")
     return _build_ticket_out(ticket)
 
@@ -139,7 +181,7 @@ def update_status(
     )
     if not ticket:
         raise HTTPException(404, "Ticket not found")
-    if ticket.user_id != current_user.id and current_user.role not in ("admin", "hr"):
+    if ticket.user_id != current_user.id and current_user.role not in IT_MANAGER_ROLES and current_user.role not in ("hr",):
         raise HTTPException(403, "Not authorized")
     ticket.status = payload.status
     db.commit()
@@ -151,7 +193,7 @@ def update_status(
 def add_comment(
     ticket_id: int,
     payload: CommentCreate,
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),  # any authenticated user can comment
     db: Session = Depends(get_db),
 ):
     ticket = (

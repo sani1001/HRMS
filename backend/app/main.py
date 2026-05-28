@@ -24,6 +24,7 @@ import app.models.pm_project  # noqa: F401
 import app.models.pm_team  # noqa: F401
 import app.models.pm_assignment  # noqa: F401
 import app.models.pm_task  # noqa: F401
+import app.models.leave_balance  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)

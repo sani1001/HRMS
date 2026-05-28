@@ -3,13 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff, Mail, User, Lock, RefreshCw, ChevronDown, KeyRound, Briefcase } from 'lucide-react'
 import ArtelusLogo from '../components/ArtelusLogo'
 
-type Designation = 'employee' | 'hr' | 'product_owner' | 'project_manager'
+type Designation = 'employee' | 'hr' | 'product_owner' | 'project_manager' | 'it_manager'
 
 const DESIGNATIONS: { value: Designation; label: string; requiresToken: boolean }[] = [
   { value: 'employee', label: 'Employee', requiresToken: false },
   { value: 'hr', label: 'HR', requiresToken: true },
   { value: 'product_owner', label: 'Product Owner', requiresToken: true },
   { value: 'project_manager', label: 'Project Manager', requiresToken: true },
+  { value: 'it_manager', label: 'IT Manager', requiresToken: true },
 ]
 
 interface FormValues {

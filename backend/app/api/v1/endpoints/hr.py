@@ -16,6 +16,8 @@ from app.core.email import (
 from app.models.user import User
 from app.models.employee_profile import EmployeeProfile
 from app.models.leave import Leave
+from app.models.leave_balance import LeaveBalance
+from app.api.v1.endpoints.leaves import get_or_create_balance, _balance_dict, _BALANCE_MAP
 from app.models.attendance import Attendance
 from app.models.resignation import Resignation
 from app.models.reimbursement import Reimbursement
@@ -400,11 +402,24 @@ def reject_leave(
         raise HTTPException(status_code=404, detail="Leave not found")
     if lv.status != "pending":
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
+    days = (lv.end_date - lv.start_date).days + 1
+    leave_type = lv.leave_type.lower()
     lv.status = "rejected"
     db.commit()
+
+    # Restore balance (was deducted on application)
+    if leave_type in _BALANCE_MAP:
+        balance = db.query(LeaveBalance).filter(
+            LeaveBalance.user_id == lv.user_id,
+            LeaveBalance.year == lv.start_date.year,
+        ).first()
+        if balance:
+            _, used_field = _BALANCE_MAP[leave_type]
+            setattr(balance, used_field, max(0, getattr(balance, used_field) - days))
+            db.commit()
+
     employee = lv.user
     if employee:
-        days = (lv.end_date - lv.start_date).days + 1
         send_email(
             employee.email,
             "Your Leave Request Has Been Rejected",
@@ -415,6 +430,86 @@ def reject_leave(
             ),
         )
     return {"status": "rejected"}
+
+
+# ─────────────────────────────────────────────────────────────
+# LEAVE BALANCE (HR VIEW)
+# ─────────────────────────────────────────────────────────────
+
+@router.get("/leave-balances")
+def list_leave_balances(
+    year: Optional[int] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    """Return leave balances for all non-system employees for the given year (defaults to current)."""
+    from datetime import datetime as _dt
+    target_year = year or _dt.now().year
+    employees = db.query(User).filter(
+        User.is_system == False,  # noqa: E712
+        User.role != "admin",
+        User.is_active == True,  # noqa: E712
+    ).order_by(User.first_name).all()
+    result = []
+    for emp in employees:
+        bal = get_or_create_balance(emp, target_year, db)
+        result.append({
+            "user_id": emp.id,
+            "employee_name": f"{emp.first_name} {emp.last_name}",
+            "email": emp.email,
+            "role": emp.role,
+            **_balance_dict(bal),
+        })
+    return result
+
+
+@router.get("/leave-balances/{user_id}")
+def get_employee_leave_balance(
+    user_id: int,
+    year: Optional[int] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from datetime import datetime as _dt
+    target_year = year or _dt.now().year
+    emp = db.query(User).filter(User.id == user_id).first()
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    bal = get_or_create_balance(emp, target_year, db)
+    return {
+        "user_id": emp.id,
+        "employee_name": f"{emp.first_name} {emp.last_name}",
+        **_balance_dict(bal),
+    }
+
+
+class BalanceAdjust(BaseModel):
+    leave_type: str  # casual | sick | paid
+    field: str       # total | used
+    value: int
+
+
+@router.patch("/leave-balances/{user_id}/adjust")
+def adjust_leave_balance(
+    user_id: int,
+    data: BalanceAdjust,
+    year: Optional[int] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    """HR can manually adjust a balance total or used count."""
+    from datetime import datetime as _dt
+    target_year = year or _dt.now().year
+    emp = db.query(User).filter(User.id == user_id).first()
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    bal = get_or_create_balance(emp, target_year, db)
+    field_name = f"{data.leave_type}_{data.field}"
+    if not hasattr(bal, field_name):
+        raise HTTPException(status_code=400, detail=f"Invalid field: {field_name}")
+    setattr(bal, field_name, max(0, data.value))
+    db.commit()
+    return _balance_dict(bal)
 
 
 # ─────────────────────────────────────────────────────────────

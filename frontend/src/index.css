@@ -2,11 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Prevent white flash during React mount and route transitions */
+html, body, #root {
+  background-color: #0f172a;
+  min-height: 100vh;
+}
+
 @layer utilities {
   .login-panel-curve {
     border-radius: 0 45% 45% 0 / 0 52% 52% 0;
     min-height: 100vh;
   }
+}
+
+/* Force dark background on all native <select> dropdowns across the entire app.
+   Without this, the OS-rendered popup renders white even with color-scheme:dark
+   when the system theme is light. */
+select,
+select option {
+  background-color: #111827;
+  color: #ffffff;
+  color-scheme: dark;
 }
 
 /* Override browser autofill white background */

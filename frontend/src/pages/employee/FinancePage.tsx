@@ -702,8 +702,8 @@ export default function FinancePage() {
                 <div>
                   <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Claim Type</label>
                   <select value={claimForm.claim_type} onChange={e => setClaimForm(f => ({ ...f, claim_type: e.target.value }))}
-                    className="w-full bg-white/[0.06] border border-white/[0.12] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
-                    {CLAIM_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
+                    {CLAIM_TYPES.map(t => <option key={t} value={t} className="bg-[#111827] text-white">{t}</option>)}
                   </select>
                 </div>
                 <div>

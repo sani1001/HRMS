@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Optional
 from pydantic import BaseModel
 
@@ -9,8 +9,60 @@ from app.api.dependencies.auth import get_current_user
 from app.core.email import send_email, new_leave_request_email_html
 from app.models.user import User
 from app.models.leave import Leave
+from app.models.leave_balance import LeaveBalance
 
 router = APIRouter()
+
+# Leave types that consume a balance bucket
+_BALANCE_MAP: dict[str, tuple[str, str]] = {
+    "casual":  ("casual_total",  "casual_used"),
+    "sick":    ("sick_total",    "sick_used"),
+    "earned":  ("paid_total",    "paid_used"),
+    "paid":    ("paid_total",    "paid_used"),
+}
+
+
+def _years_of_service(user: User) -> float:
+    if not user.created_at:
+        return 0.0
+    now = datetime.now(timezone.utc)
+    created = user.created_at
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+    return (now - created).total_seconds() / (365.25 * 86400)
+
+
+def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
+    balance = db.query(LeaveBalance).filter(
+        LeaveBalance.user_id == user.id,
+        LeaveBalance.year == year,
+    ).first()
+    if not balance:
+        paid_total = 15 if _years_of_service(user) >= 1.0 else 0
+        balance = LeaveBalance(
+            user_id=user.id, year=year,
+            casual_total=12, casual_used=0,
+            sick_total=5, sick_used=0,
+            paid_total=paid_total, paid_used=0,
+        )
+        db.add(balance)
+        db.commit()
+        db.refresh(balance)
+    else:
+        # Auto-upgrade paid leave when employee crosses 1-year mark
+        if balance.paid_total == 0 and _years_of_service(user) >= 1.0:
+            balance.paid_total = 15
+            db.commit()
+    return balance
+
+
+def _balance_dict(balance: LeaveBalance) -> dict:
+    return {
+        "year": balance.year,
+        "casual":  {"total": balance.casual_total, "used": balance.casual_used, "remaining": balance.casual_total - balance.casual_used},
+        "sick":    {"total": balance.sick_total,   "used": balance.sick_used,   "remaining": balance.sick_total   - balance.sick_used},
+        "paid":    {"total": balance.paid_total,   "used": balance.paid_used,   "remaining": balance.paid_total   - balance.paid_used},
+    }
 
 
 class LeaveRequest(BaseModel):
@@ -18,6 +70,16 @@ class LeaveRequest(BaseModel):
     start_date: str
     end_date: str
     reason: Optional[str] = None
+
+
+@router.get("/balance")
+def get_balance(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    year = datetime.now().year
+    balance = get_or_create_balance(current_user, year, db)
+    return _balance_dict(balance)
 
 
 @router.get("/my")
@@ -59,9 +121,37 @@ def apply_leave(
     if end < start:
         raise HTTPException(status_code=400, detail="End date must be on or after start date")
 
+    days = (end - start).days + 1
+    leave_type = data.leave_type.lower()
+
+    # Check and deduct balance for tracked leave types
+    if leave_type in _BALANCE_MAP:
+        balance = get_or_create_balance(current_user, start.year, db)
+        total_field, used_field = _BALANCE_MAP[leave_type]
+        total = getattr(balance, total_field)
+        used = getattr(balance, used_field)
+        remaining = total - used
+        if total == 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Paid leave is not available yet. It is granted after completing 1 year of service.",
+            )
+        if days > remaining:
+            if remaining <= 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Your {leave_type} leave balance is exhausted. You have 0 days remaining.",
+                )
+            raise HTTPException(
+                status_code=400,
+                detail=f"Insufficient balance. You requested {days} day(s) but only {remaining} {leave_type} day(s) remain.",
+            )
+        setattr(balance, used_field, used + days)
+        db.commit()
+
     lv = Leave(
         user_id=current_user.id,
-        leave_type=data.leave_type,
+        leave_type=leave_type,
         start_date=start,
         end_date=end,
         reason=data.reason,
@@ -71,15 +161,14 @@ def apply_leave(
     db.commit()
     db.refresh(lv)
 
-    # Notify all HR users about the new request
+    # Notify all HR/product_owner users
     hr_users = db.query(User).filter(
         User.role.in_(("hr", "product_owner")),
         User.is_active == True,  # noqa: E712
     ).all()
     employee_name = f"{current_user.first_name} {current_user.last_name}"
-    days = (end - start).days + 1
     html = new_leave_request_email_html(
-        employee_name, data.leave_type,
+        employee_name, leave_type,
         start.isoformat(), end.isoformat(),
         days, data.reason,
     )
@@ -106,6 +195,19 @@ def cancel_leave(
         raise HTTPException(status_code=404, detail="Leave not found")
     if lv.status != "pending":
         raise HTTPException(status_code=400, detail="Only pending leaves can be cancelled")
+
+    # Restore balance
+    leave_type = lv.leave_type.lower()
+    if leave_type in _BALANCE_MAP:
+        balance = db.query(LeaveBalance).filter(
+            LeaveBalance.user_id == current_user.id,
+            LeaveBalance.year == lv.start_date.year,
+        ).first()
+        if balance:
+            _, used_field = _BALANCE_MAP[leave_type]
+            days = (lv.end_date - lv.start_date).days + 1
+            setattr(balance, used_field, max(0, getattr(balance, used_field) - days))
+
     db.delete(lv)
     db.commit()
     return {"status": "cancelled"}

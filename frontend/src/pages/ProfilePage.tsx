@@ -86,8 +86,10 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [reloading, setReloading] = useState(false)
   const [error, setError] = useState('')
   const [photoUploading, setPhotoUploading] = useState(false)
+  const [photoClearing, setPhotoClearing] = useState(false)
   const [sameAsPersonal, setSameAsPersonal] = useState(false)
 
   // Identity doc editing state
@@ -179,6 +181,7 @@ export default function ProfilePage() {
       const { url } = await res.json()
       setForm(prev => prev ? { ...prev, photo_url: url } : prev)
       await api.put('/profile/me', { photo_url: url })
+      window.dispatchEvent(new CustomEvent('profile-photo-updated', { detail: { url } }))
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -213,7 +216,7 @@ export default function ProfilePage() {
   }
 
   async function handleReload() {
-    setSaving(true); setError('')
+    setReloading(true); setError('')
     try {
       const [u, p, d] = await Promise.all([
         api.get<IUser>('/auth/me'),
@@ -224,7 +227,18 @@ export default function ProfilePage() {
       setDocs(d as IdentityDocument[]); setSaved(false)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to reload')
-    } finally { setSaving(false) }
+    } finally { setReloading(false) }
+  }
+
+  async function handleClearPhoto() {
+    setPhotoClearing(true); setError('')
+    try {
+      await api.put('/profile/me', { photo_url: null })
+      setForm(prev => prev ? { ...prev, photo_url: '' } : prev)
+      window.dispatchEvent(new CustomEvent('profile-photo-updated', { detail: { url: null } }))
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to remove photo')
+    } finally { setPhotoClearing(false) }
   }
 
   // ── Identity doc handlers ──
@@ -316,10 +330,18 @@ export default function ProfilePage() {
             <h2 className="text-2xl font-bold text-white">{fullName}</h2>
             <p className="text-gray-400 text-sm mt-0.5">{form.designation || 'Employee'}{form.department ? ` · ${form.department}` : ''}</p>
             <p className="text-gray-600 text-xs mt-1">{user.email}</p>
-            <button onClick={() => photoRef.current?.click()} disabled={photoUploading}
-              className="mt-2 text-xs text-[#F47B35] hover:text-orange-300 flex items-center gap-1 transition">
-              <Camera size={11} /> {photoUploading ? 'Uploading…' : 'Change photo'}
-            </button>
+            <div className="mt-2 flex items-center gap-3">
+              <button onClick={() => photoRef.current?.click()} disabled={photoUploading || photoClearing}
+                className="text-xs text-[#F47B35] hover:text-orange-300 flex items-center gap-1 transition disabled:opacity-50">
+                <Camera size={11} /> {photoUploading ? 'Uploading…' : 'Change photo'}
+              </button>
+              {form.photo_url && (
+                <button onClick={handleClearPhoto} disabled={photoUploading || photoClearing}
+                  className="text-xs text-gray-500 hover:text-red-400 flex items-center gap-1 transition disabled:opacity-50">
+                  <X size={11} /> {photoClearing ? 'Removing…' : 'Remove photo'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -543,14 +565,14 @@ export default function ProfilePage() {
 
         {(activeTab === 'personal' || activeTab === 'address') && (
           <div className="mt-5 flex flex-wrap gap-3">
-            <button onClick={handleSave} disabled={saving}
+            <button onClick={handleSave} disabled={saving || reloading}
               className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] hover:from-[#FF9A5C] hover:to-[#F47B35] text-white font-bold text-sm transition disabled:opacity-50 shadow-[0_4px_20px_rgba(232,86,30,0.3)]">
-              {saved ? <CheckCircle size={16} /> : saving ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save size={16} />}
-              {saved ? 'Saved!' : saving ? 'Saving…' : 'Update Profile'}
+              {saving ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : saved ? <CheckCircle size={16} /> : <Save size={16} />}
+              {saving ? 'Saving…' : saved ? 'Saved!' : 'Update Profile'}
             </button>
-            <button onClick={handleReload} disabled={saving}
+            <button onClick={handleReload} disabled={reloading || saving}
               className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition disabled:opacity-50">
-              <RefreshCw size={15} /> Reload
+              <RefreshCw size={15} className={reloading ? 'animate-spin' : ''} /> Reload
             </button>
             <button onClick={() => navigate('/profile')}
               className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition ml-auto">

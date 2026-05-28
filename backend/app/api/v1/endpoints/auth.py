@@ -15,7 +15,7 @@ from app.api.dependencies.auth import get_current_user
 
 router = APIRouter()
 
-ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager"}
+ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager", "it_manager"}
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
