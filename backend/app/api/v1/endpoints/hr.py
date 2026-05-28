@@ -7,6 +7,12 @@ from pydantic import BaseModel
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
+from app.core.email import (
+    send_email,
+    leave_status_email_html,
+    salary_published_email_html,
+    claim_status_email_html,
+)
 from app.models.user import User
 from app.models.employee_profile import EmployeeProfile
 from app.models.leave import Leave
@@ -368,6 +374,18 @@ def approve_leave(
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
     lv.status = "approved"
     db.commit()
+    employee = lv.user
+    if employee:
+        days = (lv.end_date - lv.start_date).days + 1
+        send_email(
+            employee.email,
+            "Your Leave Request Has Been Approved",
+            leave_status_email_html(
+                employee.first_name, lv.leave_type,
+                lv.start_date.isoformat(), lv.end_date.isoformat(),
+                days, "approved",
+            ),
+        )
     return {"status": "approved"}
 
 
@@ -384,6 +402,18 @@ def reject_leave(
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
     lv.status = "rejected"
     db.commit()
+    employee = lv.user
+    if employee:
+        days = (lv.end_date - lv.start_date).days + 1
+        send_email(
+            employee.email,
+            "Your Leave Request Has Been Rejected",
+            leave_status_email_html(
+                employee.first_name, lv.leave_type,
+                lv.start_date.isoformat(), lv.end_date.isoformat(),
+                days, "rejected",
+            ),
+        )
     return {"status": "rejected"}
 
 
@@ -440,6 +470,13 @@ def update_claim_status(
         raise HTTPException(status_code=404, detail="Claim not found")
     c.status = data.status
     db.commit()
+    employee = c.user
+    if employee:
+        send_email(
+            employee.email,
+            f"Reimbursement Claim Update — {c.claim_type.replace('_', ' ').title()}",
+            claim_status_email_html(employee.first_name, c.claim_type, float(c.amount), data.status),
+        )
     return {"status": data.status}
 
 
@@ -624,8 +661,20 @@ def toggle_publish(
     s = db.query(SalarySlip).filter(SalarySlip.id == slip_id).first()
     if not s:
         raise HTTPException(status_code=404, detail="Salary slip not found")
+    was_published = s.is_published
     s.is_published = not s.is_published
     db.commit()
+    if s.is_published and not was_published:
+        employee = db.query(User).filter(User.id == s.user_id).first()
+        if employee:
+            gross = s.basic + s.hra + s.food_allowance + s.lta + s.conveyance + s.special_allowance
+            ded = s.provident_fund + s.professional_tax + s.income_tax + s.advance_loan + s.other_deduction
+            months = ["January","February","March","April","May","June","July","August","September","October","November","December"]
+            send_email(
+                employee.email,
+                f"Salary Slip Available — {months[s.month - 1]} {s.year}",
+                salary_published_email_html(employee.first_name, months[s.month - 1], s.year, float(gross), float(gross - ded)),
+            )
     return {"is_published": s.is_published}
 
 

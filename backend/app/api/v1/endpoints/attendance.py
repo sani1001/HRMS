@@ -10,20 +10,38 @@ from app.utils.email import send_missed_punchout_alert
 
 router = APIRouter()
 
-# 10:30 AM IST = 05:00 AM UTC
-_AUTO_CLOSE_HOUR_UTC = 5
-_AUTO_CLOSE_MINUTE_UTC = 0
 _IST = timezone(timedelta(hours=5, minutes=30))
 
 
+def _ist_today() -> date:
+    """Current date in IST — fixes midnight UTC vs IST mismatch."""
+    return datetime.now(_IST).date()
+
+
+def _next_auto_close_utc(punch_in_utc: datetime) -> datetime:
+    """
+    Return the next 10:30 AM IST (as UTC) after the given punch_in time.
+    - Punch-in at 12:01 AM IST May 28 → auto-close 10:30 AM IST May 28
+    - Punch-in at 11:59 PM IST May 27 → auto-close 10:30 AM IST May 28
+    - Punch-in at 2:00 PM IST May 28 → auto-close 10:30 AM IST May 29
+    """
+    if punch_in_utc.tzinfo is None:
+        punch_in_utc = punch_in_utc.replace(tzinfo=timezone.utc)
+    punch_in_ist = punch_in_utc.astimezone(_IST)
+    candidate = punch_in_ist.replace(hour=10, minute=30, second=0, microsecond=0)
+    if punch_in_ist >= candidate:
+        candidate += timedelta(days=1)
+    return candidate.astimezone(timezone.utc)
+
+
 def _get_or_create_today(user: User, db: Session) -> Attendance:
-    today = date.today()
+    today = _ist_today()
     record = db.query(Attendance).filter(
         Attendance.user_id == user.id,
-        Attendance.date == today
+        Attendance.date == today,
     ).first()
     if not record:
-        record = Attendance(user_id=user.id, date=today)
+        record = Attendance(user_id=user.id, date=today, total_worked_seconds=0)
         db.add(record)
         db.commit()
         db.refresh(record)
@@ -31,7 +49,7 @@ def _get_or_create_today(user: User, db: Session) -> Attendance:
 
 
 def _find_open_record(user: User, db: Session) -> Attendance | None:
-    """Return the most recent open record (punch_in set, punch_out missing)."""
+    """Return the open record (punch_in set, punch_out missing) for this user."""
     return (
         db.query(Attendance)
         .filter(
@@ -46,9 +64,8 @@ def _find_open_record(user: User, db: Session) -> Attendance | None:
 
 def _auto_close_expired_shifts(user: User, db: Session) -> list[Attendance]:
     """
-    Auto-close any open shift whose deadline has passed.
-    Deadline = 10:30 AM IST (05:00 UTC) on the calendar day after punch_in date.
-    Returns all records that were auto-closed in this call.
+    Auto-close any open shift whose 10:30 AM IST deadline has passed.
+    Accumulates session seconds into total_worked_seconds before closing.
     """
     now_utc = datetime.now(timezone.utc)
     open_records = (
@@ -62,17 +79,13 @@ def _auto_close_expired_shifts(user: User, db: Session) -> list[Attendance]:
     )
     auto_closed = []
     for record in open_records:
-        punch_in_utc = record.punch_in
-        if punch_in_utc.tzinfo is None:
-            punch_in_utc = punch_in_utc.replace(tzinfo=timezone.utc)
-        punch_in_ist_date = punch_in_utc.astimezone(_IST).date()
-        next_day = punch_in_ist_date + timedelta(days=1)
-        auto_close_utc = datetime(
-            next_day.year, next_day.month, next_day.day,
-            _AUTO_CLOSE_HOUR_UTC, _AUTO_CLOSE_MINUTE_UTC, 0,
-            tzinfo=timezone.utc,
-        )
+        pi_utc = record.punch_in
+        if pi_utc.tzinfo is None:
+            pi_utc = pi_utc.replace(tzinfo=timezone.utc)
+        auto_close_utc = _next_auto_close_utc(pi_utc)
         if now_utc >= auto_close_utc:
+            session_seconds = int((auto_close_utc - pi_utc).total_seconds())
+            record.total_worked_seconds = (record.total_worked_seconds or 0) + session_seconds
             record.punch_out = auto_close_utc
             record.notes = "auto_closed"
             auto_closed.append(record)
@@ -118,29 +131,33 @@ def punch_in(
                 punch_in_ist, auto_close_ist, raw_hours, hr_emails,
             )
 
-    # Step 2: Check for remaining open records (not yet past auto-close deadline)
+    # Step 2: Check for still-open records (deadline not yet reached)
     open_record = _find_open_record(current_user, db)
     if open_record:
-        punch_in_utc = open_record.punch_in
-        if punch_in_utc.tzinfo is None:
-            punch_in_utc = punch_in_utc.replace(tzinfo=timezone.utc)
-        punch_in_ist_date = punch_in_utc.astimezone(_IST).date()
-        today_ist = datetime.now(_IST).date()
+        pi_utc = open_record.punch_in
+        if pi_utc.tzinfo is None:
+            pi_utc = pi_utc.replace(tzinfo=timezone.utc)
+        punch_in_ist_date = pi_utc.astimezone(_IST).date()
+        today_ist = _ist_today()
         if punch_in_ist_date < today_ist:
-            # Previous calendar day, but 10:30 AM cutoff hasn't arrived yet
             raise HTTPException(
                 status_code=400,
-                detail="Your previous shift is still open. It will auto-close at 10:30 AM. Please wait or punch out manually.",
+                detail="Your previous shift is still open. It will auto-close at 10:30 AM IST. Please wait or punch out manually.",
             )
         raise HTTPException(status_code=400, detail="Already punched in today")
 
-    # Step 3: Create/fetch today's record and set punch_in
+    # Step 3: Get/create today's record (IST date)
     record = _get_or_create_today(current_user, db)
-    if record.punch_in:
+
+    # Step 4: Allow punch-in if:
+    #   - Fresh (punch_in is None), OR
+    #   - Re-punch after auto-close (punch_in set AND punch_out set → session was closed)
+    if record.punch_in is not None and record.punch_out is None:
         raise HTTPException(status_code=400, detail="Already punched in today")
 
     now = datetime.now(timezone.utc)
     record.punch_in = now
+    record.punch_out = None  # clear previous session punch_out for re-punch
     forwarded_for = request.headers.get("X-Forwarded-For")
     server_ip = forwarded_for.split(",")[0].strip() if forwarded_for else (request.client.host if request.client else None)
     record.ip_address = body.ip_address or server_ip
@@ -159,6 +176,11 @@ def punch_out(
     if not record:
         raise HTTPException(status_code=400, detail="You haven't punched in yet")
     now = datetime.now(timezone.utc)
+    pi_utc = record.punch_in
+    if pi_utc.tzinfo is None:
+        pi_utc = pi_utc.replace(tzinfo=timezone.utc)
+    session_seconds = int((now - pi_utc).total_seconds())
+    record.total_worked_seconds = (record.total_worked_seconds or 0) + session_seconds
     record.punch_out = now
     db.commit()
     db.refresh(record)
@@ -179,7 +201,7 @@ def get_week(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    today = date.today()
+    today = _ist_today()
     monday = today - timedelta(days=today.weekday())
     sunday = monday + timedelta(days=6)
     records = (
@@ -200,7 +222,7 @@ def get_monthly_summary(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    today = date.today()
+    today = _ist_today()
     first_day = today.replace(day=1)
     records = (
         db.query(Attendance)
@@ -215,12 +237,12 @@ def get_monthly_summary(
         1 for d in range(1, today.day + 1)
         if date(today.year, today.month, d).weekday() < 5
     )
-    days_present = sum(1 for r in records if r.punch_in is not None)
+    days_present = sum(1 for r in records if r.punch_in is not None or (r.total_worked_seconds or 0) > 0)
     absent_days = max(0, working_days_elapsed - days_present)
     worked_hours = [
-        (r.punch_out - r.punch_in).total_seconds() / 3600
+        (r.total_worked_seconds or 0) / 3600
         for r in records
-        if r.punch_in and r.punch_out
+        if (r.total_worked_seconds or 0) > 0
     ]
     avg_hours = round(sum(worked_hours) / len(worked_hours), 2) if worked_hours else 0.0
     return {

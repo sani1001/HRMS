@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
+from app.core.email import send_email, new_leave_request_email_html
 from app.models.user import User
 from app.models.leave import Leave
 
@@ -69,6 +70,22 @@ def apply_leave(
     db.add(lv)
     db.commit()
     db.refresh(lv)
+
+    # Notify all HR users about the new request
+    hr_users = db.query(User).filter(
+        User.role.in_(("hr", "product_owner")),
+        User.is_active == True,  # noqa: E712
+    ).all()
+    employee_name = f"{current_user.first_name} {current_user.last_name}"
+    days = (end - start).days + 1
+    html = new_leave_request_email_html(
+        employee_name, data.leave_type,
+        start.isoformat(), end.isoformat(),
+        days, data.reason,
+    )
+    for hr in hr_users:
+        send_email(hr.email, f"New Leave Request — {employee_name}", html)
+
     return {
         "id": lv.id,
         "leave_type": lv.leave_type,

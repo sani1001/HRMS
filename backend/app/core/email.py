@@ -72,3 +72,71 @@ def reset_password_email_html(first_name: str, reset_link: str) -> str:
 <p class="note">If the button doesn't work, copy and paste this link into your browser:<br>{reset_link}</p>
 <p class="note">If you did not request a password reset, you can safely ignore this email — your password will not change.</p>"""
     return _base_html("Password Reset Request", rows)
+
+
+def leave_status_email_html(first_name: str, leave_type: str, start_date: str, end_date: str, days: int, status: str) -> str:
+    color = "#16a34a" if status == "approved" else "#dc2626"
+    badge = f'<span style="background:{color}15;color:{color};border:1px solid {color}40;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:bold;text-transform:uppercase;">{status}</span>'
+    rows = f"""
+<p>Hi <strong>{first_name}</strong>,</p>
+<p>Your leave request has been <strong>{status}</strong>.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Leave Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{leave_type.replace('_', ' ').title()}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Status</td><td style="padding:8px 0;border-top:1px solid #f0f0f0;">{badge}</td></tr>
+</table>
+<p>Log in to the portal to view your leave history.</p>"""
+    return _base_html(f"Leave Request {status.title()}", rows)
+
+
+def new_leave_request_email_html(employee_name: str, leave_type: str, start_date: str, end_date: str, days: int, reason: str | None) -> str:
+    reason_row = f'<tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Reason</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{reason or "Not provided"}</td></tr>' if reason else ""
+    rows = f"""
+<p>A new leave request has been submitted and requires your approval.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{leave_type.replace('_', ' ').title()}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+  {reason_row}
+</table>
+<p>Log in to the HR Portal to approve or reject this request.</p>"""
+    return _base_html("New Leave Request", rows)
+
+
+def salary_published_email_html(first_name: str, month: str, year: int, gross: float, net: float) -> str:
+    rows = f"""
+<p>Hi <strong>{first_name}</strong>,</p>
+<p>Your salary slip for <strong>{month} {year}</strong> has been published and is now available in your portal.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Period</td><td style="padding:8px 0;font-weight:bold;color:#333;">{month} {year}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Gross Pay</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">&#8377;{gross:,.2f}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Net Pay</td><td style="padding:8px 0;font-weight:bold;color:#16a34a;border-top:1px solid #f0f0f0;">&#8377;{net:,.2f}</td></tr>
+</table>
+<p>Log in to the portal to view and download your salary slip.</p>"""
+    return _base_html("Salary Slip Available", rows)
+
+
+def claim_status_email_html(first_name: str, claim_type: str, amount: float, new_status: str) -> str:
+    labels = {
+        "submitted": ("Submitted", "#6b7280"),
+        "manager_approved": ("Manager Approved", "#2563eb"),
+        "finance_approved": ("Finance Approved", "#7c3aed"),
+        "paid": ("Paid", "#16a34a"),
+        "rejected": ("Rejected", "#dc2626"),
+    }
+    label, color = labels.get(new_status, (new_status.replace("_", " ").title(), "#6b7280"))
+    badge = f'<span style="background:{color}15;color:{color};border:1px solid {color}40;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:bold;">{label}</span>'
+    rows = f"""
+<p>Hi <strong>{first_name}</strong>,</p>
+<p>Your reimbursement claim status has been updated.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Claim Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{claim_type.replace('_', ' ').title()}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Amount</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">&#8377;{amount:,.2f}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">New Status</td><td style="padding:8px 0;border-top:1px solid #f0f0f0;">{badge}</td></tr>
+</table>
+<p>Log in to the portal to track your claim.</p>"""
+    return _base_html("Reimbursement Claim Update", rows)
