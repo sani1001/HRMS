@@ -32,7 +32,7 @@ const STATUS_DOT: Record<string, string> = {
   completed: 'bg-gray-400',
 }
 
-const EMPTY_FORM = { name: '', description: '', status: 'planning', client_name: '', budget: '', start_date: '', end_date: '' }
+const EMPTY_FORM = { name: '', description: '', status: 'planning', client_name: '', start_date: '', end_date: '' }
 
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<Project[]>([])
@@ -52,7 +52,7 @@ export default function ProjectsPage() {
     setEditProject(p)
     setForm({
       name: p.name, description: p.description ?? '', status: p.status,
-      client_name: p.client_name ?? '', budget: p.budget != null ? String(p.budget) : '',
+      client_name: p.client_name ?? '',
       start_date: p.start_date ?? '', end_date: p.end_date ?? '',
     })
     setError('')
@@ -68,7 +68,6 @@ export default function ProjectsPage() {
         description: form.description || null,
         status: form.status,
         client_name: form.client_name || null,
-        budget: form.budget ? parseFloat(form.budget) : null,
         start_date: form.start_date || null,
         end_date: form.end_date || null,
       }
@@ -177,9 +176,6 @@ export default function ProjectsPage() {
                     <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border capitalize ${STATUS_STYLE[p.status] ?? ''}`}>
                       {p.status.replace('_', ' ')}
                     </span>
-                    {p.budget != null && (
-                      <span className="text-[10px] text-gray-500">₹{p.budget.toLocaleString()}</span>
-                    )}
                   </div>
 
                   {(p.start_date || p.end_date) && (
@@ -251,12 +247,6 @@ export default function ProjectsPage() {
                     <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">End Date</label>
                     <input type="date" value={form.end_date} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))}
                       className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]" />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Budget (₹)</label>
-                    <input type="number" value={form.budget} onChange={e => setForm(f => ({ ...f, budget: e.target.value }))}
-                      placeholder="0"
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition" />
                   </div>
                   <div className="sm:col-span-2">
                     <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Description</label>
