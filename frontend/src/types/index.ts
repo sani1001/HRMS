@@ -31,12 +31,6 @@ export interface EmployeeProfile {
   permanent_state: string | null
   permanent_pincode: string | null
   permanent_country: string | null
-  bank_name: string | null
-  account_number: string | null
-  ifsc_code: string | null
-  account_holder_name: string | null
-  branch_name: string | null
-  upi_id: string | null
   manager_id: number | null
 }
 

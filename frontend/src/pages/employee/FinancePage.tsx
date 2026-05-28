@@ -1,12 +1,12 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import {
   DollarSign, FileText, Shield, Download,
-  ChevronLeft, ChevronRight, Loader2, CreditCard,
-  Pencil, X, Save, CheckCircle, Plus, Receipt, Upload, Paperclip,
+  ChevronLeft, ChevronRight, Loader2,
+  X, Plus, Receipt, Upload, Paperclip,
 } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import type { EmployeeProfile, Reimbursement } from '../../types'
+import type { Reimbursement } from '../../types'
 
 // ─────────────────────── types ───────────────────────
 
@@ -20,8 +20,6 @@ interface SlipData {
   provident_fund: number; professional_tax: number; income_tax: number
   advance_loan: number; other_deduction: number
   employee_name: string | null; designation: string | null
-  bank_name: string | null; account_number: string | null
-  ifsc_code: string | null; branch_name: string | null
 }
 interface FYSummary {
   fy_start_year: number; months_count: number
@@ -43,12 +41,6 @@ const STATUS_STAGES = [
 
 function inr(n: number) {
   return '₹ ' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-}
-
-function maskAccount(acc: string | null): string {
-  if (!acc) return '—'
-  if (acc.length <= 4) return acc
-  return 'XXXX XXXX ' + acc.slice(-4)
 }
 
 function generateSlipHTML(s: SlipData): string {
@@ -97,9 +89,6 @@ table.emp td.lbl{font-weight:600;color:#333;background:#fafafa;width:18%}
   <tr><td class="lbl">Employee ID</td><td>${s.employee_code??''}</td><td class="lbl">AADHAR</td><td>${s.aadhar??'0'}</td></tr>
   <tr><td class="lbl">Designation</td><td>${s.designation??''}</td><td class="lbl">Date of Joining</td><td>${s.date_of_joining??''}</td></tr>
   <tr><td class="lbl">Month</td><td>${mon}</td><td class="lbl">UAN</td><td>${s.uan??''}</td></tr>
-  <tr><td class="lbl" colspan="2">&nbsp;</td><td class="lbl">Bank Name &amp; Branch</td><td>${s.bank_name??''}${s.branch_name?' – '+s.branch_name:''}</td></tr>
-  <tr><td class="lbl" colspan="2">&nbsp;</td><td class="lbl">Bank Account Number</td><td>${s.account_number??''}</td></tr>
-  <tr><td class="lbl" colspan="2">&nbsp;</td><td class="lbl">IFSC Code</td><td>${s.ifsc_code??''}</td></tr>
 </table>
 <div class="es">
   <div class="ec">
@@ -169,13 +158,6 @@ export default function FinancePage() {
   const [slipError, setSlipError] = useState<string | null>(null)
   const [fySummary, setFySummary] = useState<FYSummary | null>(null)
 
-  // Bank details
-  const [profile, setProfile] = useState<EmployeeProfile | null>(null)
-  const [bankEdit, setBankEdit] = useState(false)
-  const [bankForm, setBankForm] = useState({ account_holder_name: '', bank_name: '', branch_name: '', account_number: '', ifsc_code: '', upi_id: '' })
-  const [bankSaving, setBankSaving] = useState(false)
-  const [bankSaved, setBankSaved] = useState(false)
-
   // Reimbursements
   const [claims, setClaims] = useState<Reimbursement[]>([])
   const [claimModal, setClaimModal] = useState(false)
@@ -190,17 +172,6 @@ export default function FinancePage() {
     api.get<SlipMeta[]>('/salary/my-slips').then(setAvailableSlips).catch(() => {})
     api.get<SlipData | null>('/salary/my-slips/latest').then(s => setLatestSlip(s)).catch(() => {})
     api.get<FYSummary>('/salary/fy-summary').then(setFySummary).catch(() => {})
-    api.get<EmployeeProfile>('/profile/me').then(p => {
-      setProfile(p)
-      setBankForm({
-        account_holder_name: p.account_holder_name ?? '',
-        bank_name: p.bank_name ?? '',
-        branch_name: p.branch_name ?? '',
-        account_number: p.account_number ?? '',
-        ifsc_code: p.ifsc_code ?? '',
-        upi_id: p.upi_id ?? '',
-      })
-    }).catch(() => {})
     api.get<Reimbursement[]>('/reimbursements/my').then(setClaims).catch(() => {})
   }, [])
 
@@ -239,15 +210,6 @@ export default function FinancePage() {
       URL.revokeObjectURL(url); return
     }
     win.document.write(html); win.document.close()
-  }
-
-  async function handleBankSave() {
-    setBankSaving(true)
-    try {
-      const updated = await api.put<EmployeeProfile>('/profile/me', bankForm)
-      setProfile(updated); setBankSaved(true); setBankEdit(false)
-      setTimeout(() => setBankSaved(false), 3000)
-    } catch { /* silent */ } finally { setBankSaving(false) }
   }
 
   async function compressImage(file: File): Promise<File> {
@@ -581,89 +543,6 @@ export default function FinancePage() {
               Form 16 is generated after year-end payroll processing.
             </div>
           </div>
-        </div>
-
-        {/* ── Bank Account Details ──────────────────────── */}
-        <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
-          <div className="flex items-center gap-2 mb-4">
-            <CreditCard size={14} className="text-[#F47B35]" />
-            <h3 className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Bank Account Details</h3>
-            {!bankEdit && (
-              <button onClick={() => setBankEdit(true)}
-                className="ml-auto flex items-center gap-1 text-[10px] px-2.5 py-1 rounded-lg border border-white/20 text-gray-400 hover:text-white hover:border-white/30 transition font-semibold">
-                <Pencil size={11} /> Edit
-              </button>
-            )}
-            {bankSaved && <span className="ml-auto flex items-center gap-1 text-[10px] text-green-400"><CheckCircle size={11} /> Saved</span>}
-          </div>
-
-          {bankEdit ? (
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">Account Holder Name</label>
-                  <input value={bankForm.account_holder_name} onChange={e => setBankForm(f => ({ ...f, account_holder_name: e.target.value }))}
-                    placeholder="As per bank records" className={InputCls} />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">Bank Name</label>
-                  <input value={bankForm.bank_name} onChange={e => setBankForm(f => ({ ...f, bank_name: e.target.value }))}
-                    placeholder="e.g. HDFC Bank" className={InputCls} />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">Branch Name</label>
-                  <input value={bankForm.branch_name} onChange={e => setBankForm(f => ({ ...f, branch_name: e.target.value }))}
-                    placeholder="e.g. HSR Layout" className={InputCls} />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">Account Number</label>
-                  <input value={bankForm.account_number} onChange={e => setBankForm(f => ({ ...f, account_number: e.target.value }))}
-                    placeholder="Enter account number" className={InputCls} />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">IFSC Code</label>
-                  <input value={bankForm.ifsc_code} onChange={e => setBankForm(f => ({ ...f, ifsc_code: e.target.value }))}
-                    placeholder="e.g. HDFC0001234" className={InputCls} />
-                </div>
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">UPI ID</label>
-                  <input value={bankForm.upi_id} onChange={e => setBankForm(f => ({ ...f, upi_id: e.target.value }))}
-                    placeholder="e.g. name@upi" className={InputCls} />
-                </div>
-              </div>
-              <div className="flex gap-2 pt-1">
-                <button onClick={handleBankSave} disabled={bankSaving}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white text-xs font-bold disabled:opacity-50 transition">
-                  {bankSaving ? <Loader2 size={12} className="animate-spin" /> : <Save size={12} />}
-                  {bankSaving ? 'Saving…' : 'Save Details'}
-                </button>
-                <button onClick={() => setBankEdit(false)}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/10 text-gray-400 text-xs hover:text-white transition">
-                  <X size={12} /> Cancel
-                </button>
-              </div>
-              <p className="text-[10px] text-yellow-400/70">
-                ⚠ Bank details are used for salary processing. Ensure accuracy.
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-              {[
-                { label: 'Account Holder', value: profile?.account_holder_name },
-                { label: 'Bank', value: profile?.bank_name ? `${profile.bank_name}${profile.branch_name ? ' – ' + profile.branch_name : ''}` : null },
-                { label: 'Account Number', value: maskAccount(profile?.account_number ?? null), mono: true },
-                { label: 'IFSC Code', value: profile?.ifsc_code, mono: true },
-                { label: 'UPI ID', value: profile?.upi_id },
-              ].map(item => (
-                <div key={item.label} className="rounded-xl bg-white/[0.04] border border-white/10 px-4 py-3">
-                  <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">{item.label}</p>
-                  <p className={`text-sm ${item.value ? 'text-white' : 'text-gray-700'} ${item.mono ? 'font-mono' : 'font-medium'}`}>
-                    {item.value || '—'}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* ── Health Scheme ─────────────────────────────── */}

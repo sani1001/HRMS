@@ -36,12 +36,4 @@ class EmployeeProfile(Base):
     permanent_pincode = Column(String, nullable=True)
     permanent_country = Column(String, nullable=True)
 
-    # Bank details
-    bank_name = Column(String, nullable=True)
-    account_number = Column(String, nullable=True)
-    ifsc_code = Column(String, nullable=True)
-    account_holder_name = Column(String, nullable=True)
-    branch_name = Column(String, nullable=True)
-    upi_id = Column(String, nullable=True)
-
     user = relationship("User", back_populates="profile", foreign_keys=[user_id])

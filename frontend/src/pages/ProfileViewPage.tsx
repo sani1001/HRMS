@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDelayedLoading } from '../hooks/useDelayedLoading'
-import { User, MapPin, CreditCard, ShieldCheck, Pencil, Phone, Mail, Calendar, Building2, Briefcase } from 'lucide-react'
+import { User, MapPin, ShieldCheck, Pencil, Phone, Mail, Calendar, Building2, Briefcase } from 'lucide-react'
 import { api } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type { User as IUser, EmployeeProfile, IdentityDocument } from '../types'
@@ -147,36 +147,6 @@ export default function ProfileViewPage() {
             )}
             {!formatAddress('personal') && !formatAddress('permanent') && (
               <p className="text-gray-600 text-xs text-center py-4">No address added yet.</p>
-            )}
-          </div>
-
-          {/* Bank Details */}
-          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
-            <div className="flex items-center gap-2 mb-3">
-              <CreditCard size={14} className="text-[#F47B35]" />
-              <h3 className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Bank Details</h3>
-            </div>
-            {profile?.bank_name ? (
-              <div>
-                <InfoRow icon={Building2} label="Bank" value={profile.bank_name} />
-                <InfoRow icon={MapPin} label="Branch" value={profile.branch_name} />
-                <InfoRow icon={User} label="Account Holder" value={profile.account_holder_name} />
-                {profile.account_number && (
-                  <div className="flex items-start gap-3 py-2.5 border-b border-white/[0.04] last:border-0">
-                    <CreditCard size={14} className="text-gray-500 mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-[10px] text-gray-600 uppercase tracking-widest font-bold">Account Number</p>
-                      <p className="text-sm text-white mt-0.5 font-mono">
-                        {'•'.repeat(Math.max(0, profile.account_number.length - 4))}
-                        {profile.account_number.slice(-4)}
-                      </p>
-                    </div>
-                  </div>
-                )}
-                <InfoRow icon={Briefcase} label="IFSC Code" value={profile.ifsc_code} />
-              </div>
-            ) : (
-              <p className="text-gray-600 text-xs text-center py-4">No bank details added.</p>
             )}
           </div>
 

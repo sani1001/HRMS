@@ -25,13 +25,6 @@ class ProfileUpdate(BaseModel):
     permanent_pincode: Optional[str] = None
     permanent_country: Optional[str] = None
 
-    bank_name: Optional[str] = None
-    account_number: Optional[str] = None
-    ifsc_code: Optional[str] = None
-    account_holder_name: Optional[str] = None
-    branch_name: Optional[str] = None
-    upi_id: Optional[str] = None
-
 class ProfileResponse(ProfileUpdate):
     id: int
     user_id: int
