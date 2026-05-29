@@ -141,7 +141,7 @@ def hr_dashboard(
 
     # Claims summary
     claims_by_status = {}
-    for status in ("submitted", "manager_approved", "finance_approved", "paid"):
+    for status in ("submitted", "approved", "paid", "rejected"):
         claims_by_status[status] = db.query(Reimbursement).filter(
             Reimbursement.status == status
         ).count()
@@ -557,7 +557,7 @@ def update_claim_status(
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
-    valid = {"submitted", "manager_approved", "finance_approved", "paid", "rejected"}
+    valid = {"submitted", "approved", "paid", "rejected"}
     if data.status not in valid:
         raise HTTPException(status_code=400, detail=f"Invalid status")
     c = db.query(Reimbursement).filter(Reimbursement.id == claim_id).first()

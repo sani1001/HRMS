@@ -12,7 +12,7 @@ class ReimbursementCreate(BaseModel):
 
 
 class ReimbursementStatusUpdate(BaseModel):
-    status: str  # manager_approved | finance_approved | paid
+    status: str  # approved | paid | rejected
 
 
 class ReimbursementResponse(BaseModel):

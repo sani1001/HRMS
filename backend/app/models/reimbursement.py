@@ -15,7 +15,7 @@ class Reimbursement(Base):
     description = Column(String, nullable=True)
     bill_url = Column(String, nullable=True)
     status = Column(String, nullable=False, default="submitted")
-    # submitted → manager_approved → finance_approved → paid
+    # submitted → approved → paid  (HR approves directly)
     submitted_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

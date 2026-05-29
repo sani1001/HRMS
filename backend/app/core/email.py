@@ -123,8 +123,7 @@ def salary_published_email_html(first_name: str, month: str, year: int, gross: f
 def claim_status_email_html(first_name: str, claim_type: str, amount: float, new_status: str) -> str:
     labels = {
         "submitted": ("Submitted", "#6b7280"),
-        "manager_approved": ("Manager Approved", "#2563eb"),
-        "finance_approved": ("Finance Approved", "#7c3aed"),
+        "approved": ("HR Approved", "#2563eb"),
         "paid": ("Paid", "#16a34a"),
         "rejected": ("Rejected", "#dc2626"),
     }

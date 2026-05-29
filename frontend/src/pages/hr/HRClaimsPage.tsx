@@ -19,8 +19,7 @@ interface Claim {
 
 const STATUS_OPTIONS = [
   { value: 'submitted', label: 'Submitted', color: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20' },
-  { value: 'manager_approved', label: 'Mgr Approved', color: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
-  { value: 'finance_approved', label: 'Finance OK', color: 'text-purple-400 bg-purple-500/10 border-purple-500/20' },
+  { value: 'approved', label: 'HR Approved', color: 'text-blue-400 bg-blue-500/10 border-blue-500/20' },
   { value: 'paid', label: 'Paid', color: 'text-green-400 bg-green-500/10 border-green-500/20' },
   { value: 'rejected', label: 'Rejected', color: 'text-red-400 bg-red-500/10 border-red-500/20' },
 ]
@@ -58,9 +57,8 @@ export default function HRClaimsPage() {
   }
 
   const NEXT: Record<string, string[]> = {
-    submitted: ['manager_approved', 'rejected'],
-    manager_approved: ['finance_approved', 'rejected'],
-    finance_approved: ['paid', 'rejected'],
+    submitted: ['approved', 'rejected'],
+    approved: ['paid', 'rejected'],
     paid: [],
     rejected: [],
   }

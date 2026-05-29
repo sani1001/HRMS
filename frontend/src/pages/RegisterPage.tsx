@@ -235,10 +235,10 @@ export default function RegisterPage() {
               Register Another Employee
             </button>
             <button
-              onClick={() => navigate(localStorage.getItem('access_token') ? '/dashboard' : '/login')}
+              onClick={() => navigate(sessionStorage.getItem('access_token') ? '/dashboard' : '/login')}
               className="w-full border border-white/10 text-gray-400 hover:text-white hover:border-white/20 font-bold py-3 rounded-xl text-sm transition"
             >
-              {localStorage.getItem('access_token') ? 'Back to Dashboard' : 'Go to Login'}
+              {sessionStorage.getItem('access_token') ? 'Back to Dashboard' : 'Go to Login'}
             </button>
           </div>
         </div>

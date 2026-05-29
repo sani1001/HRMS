@@ -161,7 +161,7 @@ export default function DashboardPage() {
   }, [navigate])
 
   useEffect(() => {
-    if (!localStorage.getItem('access_token')) { navigate('/login'); return }
+    if (!sessionStorage.getItem('access_token')) { navigate('/login'); return }
     loadAll()
   }, [loadAll, navigate])
 

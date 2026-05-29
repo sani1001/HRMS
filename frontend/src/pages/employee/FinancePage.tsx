@@ -34,8 +34,7 @@ const MONTHS_F = ['January','February','March','April','May','June','July','Augu
 const CLAIM_TYPES = ['Travel','Meal','Medical','Internet','Other']
 const STATUS_STAGES = [
   { key: 'submitted', label: 'Submitted' },
-  { key: 'manager_approved', label: 'Manager' },
-  { key: 'finance_approved', label: 'Finance' },
+  { key: 'approved', label: 'HR Approved' },
   { key: 'paid', label: 'Paid' },
 ]
 
@@ -245,7 +244,7 @@ export default function FinancePage() {
     try {
       const file = await compressImage(raw)
       const fd = new FormData(); fd.append('file', file)
-      const token = localStorage.getItem('access_token')
+      const token = sessionStorage.getItem('access_token')
       const res = await fetch('/api/v1/upload/bill', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },

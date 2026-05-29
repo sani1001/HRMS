@@ -42,7 +42,7 @@ export interface Reimbursement {
   claim_date: string
   description: string | null
   bill_url: string | null
-  status: 'submitted' | 'manager_approved' | 'finance_approved' | 'paid'
+  status: 'submitted' | 'approved' | 'paid' | 'rejected'
   submitted_at: string
   updated_at: string | null
 }

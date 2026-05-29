@@ -96,7 +96,7 @@ export default function ProfilePage() {
   const [newDoc, setNewDoc] = useState<DocFormState>({ doc_type: 'pan', doc_number: '', doc_label: '' })
 
   useEffect(() => {
-    if (!localStorage.getItem('access_token')) { navigate('/login'); return }
+    if (!sessionStorage.getItem('access_token')) { navigate('/login'); return }
     Promise.all([
       api.get<IUser>('/auth/me'),
       api.get<EmployeeProfile>('/profile/me').catch(() => null),
@@ -168,7 +168,7 @@ export default function ProfilePage() {
     try {
       const fd = new FormData()
       fd.append('file', file)
-      const token = localStorage.getItem('access_token')
+      const token = sessionStorage.getItem('access_token')
       const res = await fetch('/api/v1/upload/photo', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
@@ -276,7 +276,7 @@ export default function ProfilePage() {
     try {
       await fetch(`/api/v1/identity-docs/${id}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` },
+        headers: { Authorization: `Bearer ${sessionStorage.getItem('access_token')}` },
       })
       setDocs(prev => prev.filter(d => d.id !== id))
     } catch { /* silent */ }

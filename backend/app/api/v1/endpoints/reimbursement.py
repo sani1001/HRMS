@@ -10,7 +10,7 @@ from app.schemas.reimbursement import ReimbursementCreate, ReimbursementResponse
 
 router = APIRouter()
 
-VALID_STATUSES = {"submitted", "manager_approved", "finance_approved", "paid"}
+VALID_STATUSES = {"submitted", "approved", "paid", "rejected"}
 
 
 @router.get("/my", response_model=List[ReimbursementResponse])

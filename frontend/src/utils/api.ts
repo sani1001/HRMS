@@ -1,11 +1,11 @@
 const BASE = '/api/v1'
 
 function getToken(): string | null {
-  return localStorage.getItem('access_token')
+  return sessionStorage.getItem('access_token')
 }
 
 export function clearToken() {
-  localStorage.removeItem('access_token')
+  sessionStorage.removeItem('access_token')
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {

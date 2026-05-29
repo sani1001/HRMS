@@ -43,7 +43,7 @@ export default function LoginPage() {
           : 'Server error. Make sure all Docker services are running.'
         throw new Error(msg)
       }
-      localStorage.setItem('access_token', data.access_token ?? '')
+      sessionStorage.setItem('access_token', data.access_token ?? '')
       await refreshUser()
       navigate('/dashboard')
     } catch (err: unknown) {
