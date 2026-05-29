@@ -52,6 +52,13 @@ function getBalanceForType(balance: LeaveBalance | null, type: string): { remain
   return null
 }
 
+function getRequestedDays(from: string, to: string): number {
+  if (!from || !to || to < from) return 0
+  const start = new Date(`${from}T00:00:00`)
+  const end = new Date(`${to}T00:00:00`)
+  return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1
+}
+
 export default function LeavePage() {
   const [showApply, setShowApply] = useState(false)
   const [applyForm, setApplyForm] = useState({ type: 'casual', from: '', to: '', reason: '' })
@@ -77,6 +84,20 @@ export default function LeavePage() {
     setFormError('')
     if (!applyForm.from || !applyForm.to) { setFormError('Please select dates'); return }
     if (applyForm.to < applyForm.from) { setFormError('End date must be after start date'); return }
+    const requestedDays = getRequestedDays(applyForm.from, applyForm.to)
+    const currentBalance = getBalanceForType(balance, applyForm.type)
+    if (currentBalance) {
+      if (currentBalance.total === 0) {
+        setFormError(applyForm.type === 'earned' || applyForm.type === 'paid'
+          ? 'Paid leave is available only after completing 1 year of service.'
+          : `${applyForm.type} leave is not available.`)
+        return
+      }
+      if (requestedDays > currentBalance.remaining) {
+        setFormError(`Insufficient balance. You requested ${requestedDays} day(s), but only ${currentBalance.remaining} day(s) remain.`)
+        return
+      }
+    }
     setSubmitting(true)
     try {
       await api.post('/leaves/', {
@@ -100,6 +121,12 @@ export default function LeavePage() {
   const approved = leaves.filter(l => l.status === 'approved').length
 
   const selectedBalance = getBalanceForType(balance, applyForm.type)
+  const requestedDays = getRequestedDays(applyForm.from, applyForm.to)
+  const hasInsufficientBalance = Boolean(
+    selectedBalance
+    && requestedDays > 0
+    && (selectedBalance.total === 0 || requestedDays > selectedBalance.remaining)
+  )
 
   return (
     <AppLayout title="Leave & Holidays">
@@ -219,7 +246,7 @@ export default function LeavePage() {
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Leave Type</label>
                       {selectedBalance && selectedBalance.total > 0 && (
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                          selectedBalance.remaining > 0
+                          selectedBalance.remaining >= requestedDays
                             ? 'text-green-400 bg-green-500/10 border-green-500/20'
                             : 'text-red-400 bg-red-500/10 border-red-500/20'
                         }`}>
@@ -261,13 +288,20 @@ export default function LeavePage() {
                   </div>
                 </div>
                 {formError && <p className="text-red-400 text-xs">{formError}</p>}
+                {!formError && hasInsufficientBalance && (
+                  <p className="text-red-400 text-xs">
+                    {selectedBalance?.total === 0
+                      ? 'This leave type is currently blocked for your account.'
+                      : `Only ${selectedBalance?.remaining} day(s) available for the selected dates.`}
+                  </p>
+                )}
                 <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
                   Leave applications require HR approval. You will be notified once reviewed.
                 </div>
                 <div className="flex gap-2">
                   <button
                     onClick={handleSubmit}
-                    disabled={submitting || !applyForm.from || !applyForm.to}
+                    disabled={submitting || !applyForm.from || !applyForm.to || hasInsufficientBalance}
                     className="flex-1 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition disabled:opacity-50 hover:from-[#FF9A5C] hover:to-[#F47B35]"
                   >
                     {submitting ? 'Submitting…' : 'Submit Application'}

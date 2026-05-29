@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, ChangeEvent, KeyboardEvent } from 'react'
 import {
   Ticket, ChevronDown, ChevronUp, MessageSquare, Send,
-  RefreshCw, Filter,
+  RefreshCw, Filter, Trash2, User, AlertTriangle,
 } from 'lucide-react'
 import { api } from '../../utils/api'
 import AppLayout from '../../components/AppLayout'
@@ -22,6 +22,8 @@ interface ITTicket {
   id: number
   ticket_number: string
   user_id: number
+  raised_by_name: string
+  raised_by_email: string
   category: string
   priority: string
   subject: string
@@ -104,6 +106,8 @@ export default function ITManagerPage() {
   const [commentTexts, setCommentTexts] = useState<Record<number, string>>({})
   const [commentLoading, setCommentLoading] = useState<Record<number, boolean>>({})
   const [statusUpdating, setStatusUpdating] = useState<Record<number, boolean>>({})
+  const [deleteConfirm, setDeleteConfirm] = useState<ITTicket | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const fetchAll = useCallback(async () => {
     setLoading(true)
@@ -153,10 +157,65 @@ export default function ITManagerPage() {
     }
   }
 
+  async function handleDelete() {
+    if (!deleteConfirm) return
+    setDeleting(true)
+    try {
+      await api.delete(`/it-support/${deleteConfirm.id}`)
+      setTickets(prev => prev.filter(t => t.id !== deleteConfirm.id))
+      const s = await api.get<TicketStats>('/it-support/stats')
+      setStats(s)
+      setDeleteConfirm(null)
+    } catch { /* silent */ } finally {
+      setDeleting(false)
+    }
+  }
+
   const showLoading = useDelayedLoading(loading)
 
   return (
     <AppLayout title="IT Ticket Management">
+
+      {/* ── Delete Confirmation Modal ── */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-red-500/30 shadow-2xl p-6 space-y-4">
+            <div className="flex items-center gap-3 text-red-400">
+              <AlertTriangle size={20} />
+              <h3 className="font-bold text-white">Delete Ticket</h3>
+            </div>
+            <div className="rounded-xl bg-white/[0.04] border border-white/[0.07] p-4 space-y-1">
+              <p className="text-[10px] font-mono text-[#F47B35]">{deleteConfirm.ticket_number}</p>
+              <p className="text-sm font-semibold text-white">{deleteConfirm.subject}</p>
+              <p className="text-[11px] text-gray-500 flex items-center gap-1.5 mt-1">
+                <User size={11} /> Raised by {deleteConfirm.raised_by_name}
+              </p>
+            </div>
+            <p className="text-sm text-gray-400">
+              This ticket has been closed and the employee has accepted the resolution.
+              Permanently delete this ticket? <span className="text-red-400 font-semibold">This cannot be undone.</span>
+            </p>
+            <div className="flex gap-3 pt-1">
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-500/90 hover:bg-red-500 text-white text-sm font-bold transition disabled:opacity-50"
+              >
+                <Trash2 size={14} />
+                {deleting ? 'Deleting…' : 'Yes, Delete Permanently'}
+              </button>
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                disabled={deleting}
+                className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="max-w-5xl mx-auto px-4 md:px-8 py-6 space-y-6">
 
         {/* ── Stats ── */}
@@ -268,6 +327,13 @@ export default function ITManagerPage() {
                           <span className="text-[10px] text-gray-600">{formatDate(ticket.created_at)}</span>
                         </div>
                         <p className="text-sm font-semibold text-white truncate">{ticket.subject}</p>
+                        <div className="flex items-center gap-1 mt-0.5">
+                          <User size={10} className="text-gray-600 flex-shrink-0" />
+                          <span className="text-[10px] text-gray-500 truncate">{ticket.raised_by_name}</span>
+                          {ticket.raised_by_email && (
+                            <span className="text-[10px] text-gray-600 truncate hidden sm:inline">· {ticket.raised_by_email}</span>
+                          )}
+                        </div>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
                         {ticket.comments.length > 0 && (
@@ -278,6 +344,15 @@ export default function ITManagerPage() {
                         <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${STATUS_STYLES[ticket.status] ?? STATUS_STYLES['closed']}`}>
                           {STATUS_LABELS[ticket.status] ?? ticket.status}
                         </span>
+                        {ticket.status === 'closed' && (
+                          <button
+                            onClick={e => { e.stopPropagation(); setDeleteConfirm(ticket) }}
+                            className="p-1.5 rounded-lg text-red-500/60 hover:text-red-400 hover:bg-red-500/10 transition"
+                            title="Delete ticket"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
                         {isExpanded
                           ? <ChevronUp size={14} className="text-gray-500" />
                           : <ChevronDown size={14} className="text-gray-500" />
@@ -291,6 +366,18 @@ export default function ITManagerPage() {
                         className="border-t border-white/[0.07] px-5 pb-5 pt-4 space-y-4 bg-[#0d1523]"
                         onClick={e => e.stopPropagation()}
                       >
+                        {/* Raised-by banner */}
+                        <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                          <User size={13} className="text-[#F47B35] flex-shrink-0" />
+                          <span className="text-[11px] text-gray-400">
+                            Raised by <span className="font-semibold text-white">{ticket.raised_by_name}</span>
+                            {ticket.raised_by_email && (
+                              <span className="text-gray-600"> · {ticket.raised_by_email}</span>
+                            )}
+                          </span>
+                          <span className="ml-auto text-[10px] text-gray-600">{formatDate(ticket.created_at)}</span>
+                        </div>
+
                         {ticket.description && (
                           <div>
                             <p className="text-[10px] font-bold tracking-widest uppercase text-gray-600 mb-1">Description</p>

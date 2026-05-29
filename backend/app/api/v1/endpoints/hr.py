@@ -708,6 +708,15 @@ def correct_attendance(
             raise HTTPException(status_code=400, detail="Invalid punch_out format")
     if data.notes is not None:
         r.notes = data.notes
+    # Recalculate total_worked_seconds whenever both punch times are present
+    if r.punch_in is not None and r.punch_out is not None:
+        pi = r.punch_in
+        po = r.punch_out
+        if pi.tzinfo is None:
+            pi = pi.replace(tzinfo=timezone.utc)
+        if po.tzinfo is None:
+            po = po.replace(tzinfo=timezone.utc)
+        r.total_worked_seconds = max(0, int((po - pi).total_seconds()))
     db.commit()
     return {"status": "updated"}
 

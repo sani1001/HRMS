@@ -554,13 +554,13 @@ export default function FinancePage() {
             <div className="text-3xl">🏥</div>
             <div className="flex-1">
               <p className="text-sm font-semibold text-white mb-0.5">Medical Insurance</p>
-              <p className="text-[10px] text-gray-500 mb-2">Not Enrolled</p>
-              <button className="text-[11px] px-3 py-1 rounded-lg border border-[#F47B35]/30 text-[#F47B35] hover:bg-[#F47B35]/10 transition font-semibold">
-                Enroll
-              </button>
+              <p className="text-[10px] text-gray-500 mb-2">Facility starting soon</p>
+              <span className="inline-flex text-[11px] px-3 py-1 rounded-lg border border-[#F47B35]/30 bg-[#F47B35]/10 text-[#F47B35] font-semibold">
+                Coming Soon
+              </span>
             </div>
           </div>
-          <p className="text-[10px] text-gray-600 mt-3">Contact HR to enroll in the company medical insurance plan.</p>
+          <p className="text-[10px] text-gray-600 mt-3">The company medical insurance facility will be started very soon.</p>
         </div>
 
       </div>

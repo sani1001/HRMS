@@ -3,9 +3,14 @@
 @tailwind utilities;
 
 /* Prevent white flash during React mount and route transitions */
+:root {
+  color-scheme: dark;
+}
+
 html, body, #root {
   background-color: #0f172a;
   min-height: 100vh;
+  color-scheme: dark;
 }
 
 @layer utilities {
@@ -15,14 +20,46 @@ html, body, #root {
   }
 }
 
-/* Force dark background on all native <select> dropdowns across the entire app.
-   Without this, the OS-rendered popup renders white even with color-scheme:dark
-   when the system theme is light. */
+/* Force dark rendering on all native select dropdowns across the app.
+   This prevents the browser/OS popup from painting a default white frame before
+   the option text is drawn. */
 select,
+select:focus,
+select:active,
+select option,
+select optgroup {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  color: #ffffff !important;
+  color-scheme: dark !important;
+}
+
+select {
+  box-shadow: inset 0 0 0 9999px rgba(17, 24, 39, 0.01);
+}
+
 select option {
+  -webkit-text-fill-color: #ffffff;
+}
+
+select option:checked,
+select option:hover,
+select option:focus {
+  background: #1f2937 !important;
+  background-color: #1f2937 !important;
+  color: #ffffff !important;
+}
+
+select:disabled,
+select option:disabled {
+  background: #111827 !important;
+  background-color: #111827 !important;
+  color: #6b7280 !important;
+}
+
+select::-ms-expand {
   background-color: #111827;
   color: #ffffff;
-  color-scheme: dark;
 }
 
 /* Override browser autofill white background */

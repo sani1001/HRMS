@@ -13,6 +13,11 @@ from app.models.leave_balance import LeaveBalance
 
 router = APIRouter()
 
+CASUAL_LEAVE_TOTAL = 12
+SICK_LEAVE_TOTAL = 7
+PAID_LEAVE_TOTAL = 15
+PAID_LEAVE_SERVICE_YEARS = 1.0
+
 # Leave types that consume a balance bucket
 _BALANCE_MAP: dict[str, tuple[str, str]] = {
     "casual":  ("casual_total",  "casual_used"),
@@ -33,35 +38,56 @@ def _years_of_service(user: User) -> float:
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
+    paid_total = PAID_LEAVE_TOTAL if _years_of_service(user) >= PAID_LEAVE_SERVICE_YEARS else 0
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
         LeaveBalance.year == year,
     ).first()
     if not balance:
-        paid_total = 15 if _years_of_service(user) >= 1.0 else 0
         balance = LeaveBalance(
             user_id=user.id, year=year,
-            casual_total=12, casual_used=0,
-            sick_total=5, sick_used=0,
+            casual_total=CASUAL_LEAVE_TOTAL, casual_used=0,
+            sick_total=SICK_LEAVE_TOTAL, sick_used=0,
             paid_total=paid_total, paid_used=0,
         )
         db.add(balance)
         db.commit()
         db.refresh(balance)
     else:
-        # Auto-upgrade paid leave when employee crosses 1-year mark
-        if balance.paid_total == 0 and _years_of_service(user) >= 1.0:
-            balance.paid_total = 15
+        changed = False
+        if balance.casual_total != CASUAL_LEAVE_TOTAL:
+            balance.casual_total = CASUAL_LEAVE_TOTAL
+            changed = True
+        if balance.sick_total != SICK_LEAVE_TOTAL:
+            balance.sick_total = SICK_LEAVE_TOTAL
+            changed = True
+        if balance.paid_total != paid_total:
+            balance.paid_total = paid_total
+            changed = True
+        if changed:
             db.commit()
+            db.refresh(balance)
     return balance
 
 
 def _balance_dict(balance: LeaveBalance) -> dict:
+    casual_remaining = balance.casual_total - balance.casual_used
+    sick_remaining = balance.sick_total - balance.sick_used
+    paid_remaining = balance.paid_total - balance.paid_used
     return {
         "year": balance.year,
-        "casual":  {"total": balance.casual_total, "used": balance.casual_used, "remaining": balance.casual_total - balance.casual_used},
-        "sick":    {"total": balance.sick_total,   "used": balance.sick_used,   "remaining": balance.sick_total   - balance.sick_used},
-        "paid":    {"total": balance.paid_total,   "used": balance.paid_used,   "remaining": balance.paid_total   - balance.paid_used},
+        "casual_total": balance.casual_total,
+        "casual_used": balance.casual_used,
+        "casual_remaining": casual_remaining,
+        "sick_total": balance.sick_total,
+        "sick_used": balance.sick_used,
+        "sick_remaining": sick_remaining,
+        "paid_total": balance.paid_total,
+        "paid_used": balance.paid_used,
+        "paid_remaining": paid_remaining,
+        "casual": {"total": balance.casual_total, "used": balance.casual_used, "remaining": casual_remaining},
+        "sick": {"total": balance.sick_total, "used": balance.sick_used, "remaining": sick_remaining},
+        "paid": {"total": balance.paid_total, "used": balance.paid_used, "remaining": paid_remaining},
     }
 
 
@@ -132,9 +158,13 @@ def apply_leave(
         used = getattr(balance, used_field)
         remaining = total - used
         if total == 0:
+            if leave_type in ("paid", "earned"):
+                detail = "Paid leave is not available yet. It is granted after completing 1 year of service."
+            else:
+                detail = f"{leave_type.title()} leave is not available."
             raise HTTPException(
                 status_code=400,
-                detail=f"Paid leave is not available yet. It is granted after completing 1 year of service.",
+                detail=detail,
             )
         if days > remaining:
             if remaining <= 0:

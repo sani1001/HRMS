@@ -13,7 +13,7 @@ class LeaveBalance(Base):
     casual_total = Column(Integer, default=12, nullable=False)
     casual_used = Column(Integer, default=0, nullable=False)
 
-    sick_total = Column(Integer, default=5, nullable=False)
+    sick_total = Column(Integer, default=7, nullable=False)
     sick_used = Column(Integer, default=0, nullable=False)
 
     # Paid/earned leave — 0 until employee completes 1 year of service

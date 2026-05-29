@@ -29,6 +29,8 @@ class TicketOut(BaseModel):
     id: int
     ticket_number: str
     user_id: int
+    raised_by_name: str = ""
+    raised_by_email: str = ""
     category: str
     priority: str
     subject: str

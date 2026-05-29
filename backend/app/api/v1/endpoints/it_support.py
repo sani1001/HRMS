@@ -36,10 +36,13 @@ def _build_ticket_out(ticket: SupportTicket) -> TicketOut:
         )
         for c in ticket.comments
     ]
+    raiser = ticket.user
     return TicketOut(
         id=ticket.id,
         ticket_number=ticket.ticket_number,
         user_id=ticket.user_id,
+        raised_by_name=f"{raiser.first_name} {raiser.last_name}" if raiser else "Unknown",
+        raised_by_email=raiser.email if raiser else "",
         category=ticket.category,
         priority=ticket.priority,
         subject=ticket.subject,
@@ -103,7 +106,10 @@ def my_tickets(
 ):
     tickets = (
         db.query(SupportTicket)
-        .options(joinedload(SupportTicket.comments).joinedload(TicketComment.author))
+        .options(
+            joinedload(SupportTicket.comments).joinedload(TicketComment.author),
+            joinedload(SupportTicket.user),
+        )
         .filter(SupportTicket.user_id == current_user.id)
         .order_by(SupportTicket.created_at.desc())
         .all()
@@ -143,6 +149,25 @@ def ticket_stats(
         stats[s] = db.query(func.count(SupportTicket.id)).filter(SupportTicket.status == s).scalar() or 0
     stats["total"] = sum(stats.values())
     return stats
+
+
+@router.delete("/{ticket_id}")
+def delete_ticket(
+    ticket_id: int,
+    current_user: User = Depends(_require_it_manager),
+    db: Session = Depends(get_db),
+):
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    if ticket.status not in ("resolved", "closed"):
+        raise HTTPException(
+            status_code=400,
+            detail="Only resolved or closed tickets can be deleted",
+        )
+    db.delete(ticket)
+    db.commit()
+    return {"status": "deleted"}
 
 
 @router.get("/{ticket_id}", response_model=TicketOut)

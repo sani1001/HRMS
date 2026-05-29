@@ -21,6 +21,8 @@ interface Ticket {
   id: number
   ticket_number: string
   user_id: number
+  raised_by_name: string
+  raised_by_email: string
   category: TicketCategory
   priority: string
   subject: string
@@ -90,6 +92,7 @@ export default function ITTicketPage() {
   const [expandedTicket, setExpandedTicket] = useState<number | null>(null)
   const [commentTexts, setCommentTexts] = useState<Record<number, string>>({})
   const [commentLoading, setCommentLoading] = useState<Record<number, boolean>>({})
+  const [closingTicket, setClosingTicket] = useState<Record<number, boolean>>({})
 
   const loadTickets = useCallback(async () => {
     try {
@@ -165,6 +168,16 @@ export default function ITTicketPage() {
       setCommentTexts((prev: Record<number, string>) => ({ ...prev, [ticketId]: '' }))
     } catch { /* silent */ } finally {
       setCommentLoading((prev: Record<number, boolean>) => ({ ...prev, [ticketId]: false }))
+    }
+  }
+
+  async function handleAcceptClose(ticketId: number) {
+    setClosingTicket(prev => ({ ...prev, [ticketId]: true }))
+    try {
+      await api.patch(`/it-support/${ticketId}/status`, { status: 'closed' })
+      setTickets(prev => prev.map(t => t.id === ticketId ? { ...t, status: 'closed' } : t))
+    } catch { /* silent */ } finally {
+      setClosingTicket(prev => ({ ...prev, [ticketId]: false }))
     }
   }
 
@@ -381,10 +394,37 @@ export default function ITTicketPage() {
                     {isExpanded && (
                       <div className="border-t border-white/[0.07] px-4 pb-4 pt-3 space-y-4">
 
+                        {/* Raised-by info */}
+                        <div className="flex items-center gap-2 text-[11px] text-gray-500">
+                          <span className="font-semibold text-gray-400">Raised by:</span>
+                          <span>{ticket.raised_by_name}</span>
+                          {ticket.raised_by_email && (
+                            <span className="text-gray-600">({ticket.raised_by_email})</span>
+                          )}
+                        </div>
+
                         {ticket.description && (
                           <div>
                             <p className="text-[10px] font-bold tracking-widest uppercase text-gray-600 mb-1">Description</p>
                             <p className="text-sm text-gray-400 whitespace-pre-wrap leading-relaxed">{ticket.description}</p>
+                          </div>
+                        )}
+
+                        {/* Accept resolution — lets IT manager delete the ticket */}
+                        {ticket.status === 'resolved' && (
+                          <div className="flex items-center gap-3 p-3 rounded-xl bg-green-500/5 border border-green-500/20">
+                            <CheckCircle2 size={16} className="text-green-400 flex-shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs font-semibold text-green-300">Issue Resolved</p>
+                              <p className="text-[10px] text-gray-500 mt-0.5">If your issue is fixed, accept the resolution to close this ticket.</p>
+                            </div>
+                            <button
+                              onClick={() => handleAcceptClose(ticket.id)}
+                              disabled={closingTicket[ticket.id]}
+                              className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-green-500/20 hover:bg-green-500/30 border border-green-500/30 text-green-300 text-[11px] font-bold transition disabled:opacity-50"
+                            >
+                              {closingTicket[ticket.id] ? 'Closing…' : 'Accept & Close'}
+                            </button>
                           </div>
                         )}
 
