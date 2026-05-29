@@ -20,6 +20,7 @@ interface SlipData {
   provident_fund: number; professional_tax: number; income_tax: number
   advance_loan: number; other_deduction: number
   employee_name: string | null; designation: string | null
+  pdf_url: string | null
 }
 interface FYSummary {
   fy_start_year: number; months_count: number
@@ -431,10 +432,18 @@ export default function FinancePage() {
                     {slipData.employee_name ?? ''}{slipData.designation ? ' · ' + slipData.designation : ''}{slipData.employee_code ? ' · ' + slipData.employee_code : ''}
                   </p>
                 </div>
-                <button onClick={handleDownload}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white text-xs font-bold hover:from-[#FF9A5C] hover:to-[#F47B35] transition">
-                  <Download size={13} /> Download PDF
-                </button>
+                <div className="flex items-center gap-2">
+                  {slipData.pdf_url && (
+                    <a href={slipData.pdf_url} target="_blank" rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-500/20 border border-green-500/30 text-green-300 text-xs font-bold hover:bg-green-500/30 transition">
+                      <FileText size={13} /> Open PDF
+                    </a>
+                  )}
+                  <button onClick={handleDownload}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white text-xs font-bold hover:from-[#FF9A5C] hover:to-[#F47B35] transition">
+                    <Download size={13} /> Download
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.07]">
                 <div className="p-4">

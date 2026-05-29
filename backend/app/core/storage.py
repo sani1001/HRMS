@@ -47,4 +47,4 @@ def upload_file(object_name: str, data: bytes, content_type: str) -> str:
         length=len(data),
         content_type=content_type,
     )
-    return f"{settings.MINIO_PUBLIC_URL}/{bucket}/{object_name}"
+    return f"/minio/{bucket}/{object_name}"

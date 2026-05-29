@@ -56,6 +56,7 @@ class SalarySlipResponse(BaseModel):
     other_deduction: float
     is_published: bool
     created_at: datetime
+    pdf_url: Optional[str] = None
     employee_name: Optional[str] = None
     designation: Optional[str] = None
     bank_name: Optional[str] = None

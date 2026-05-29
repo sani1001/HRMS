@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Eye, EyeOff, ChevronDown } from 'lucide-react'
+import { Eye, EyeOff, ChevronDown, FileText, Upload, ExternalLink, CheckCircle2 } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface SlipRow {
@@ -13,6 +13,7 @@ interface SlipRow {
   gross: number
   net: number
   is_published: boolean
+  pdf_url: string | null
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -23,6 +24,8 @@ export default function HRSalaryPage() {
   const [year, setYear] = useState(new Date().getFullYear())
   const [month, setMonth] = useState(0)
   const [toggling, setToggling] = useState<number | null>(null)
+  const [uploading, setUploading] = useState<number | null>(null)
+  const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
 
   const load = () => {
     setLoading(true)
@@ -46,14 +49,38 @@ export default function HRSalaryPage() {
     setToggling(null)
   }
 
-  const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`
+  const handlePdfUpload = async (slipId: number, file: File) => {
+    if (file.type !== 'application/pdf') {
+      alert('Only PDF files are allowed')
+      return
+    }
+    setUploading(slipId)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch(`/api/v1/hr/salary/slips/${slipId}/upload-pdf`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      })
+      if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
+      const { pdf_url } = await res.json()
+      setSlips(prev => prev.map(s => s.id === slipId ? { ...s, pdf_url } : s))
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Upload failed')
+    } finally {
+      setUploading(null)
+    }
+  }
 
+  const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`
   const years = Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i)
 
   const showLoading = useDelayedLoading(loading)
   return (
-    <AppLayout title="Salary Release">
-      <div className="max-w-5xl mx-auto px-4 md:px-8 py-6">
+    <AppLayout title="Salary Slip Release">
+      <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
 
         <div className="flex flex-wrap gap-3 mb-5">
           <div className="relative">
@@ -89,7 +116,7 @@ export default function HRSalaryPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.07]">
-                    {['Employee', 'Period', 'Gross', 'Net Pay', 'Status', 'Action'].map(h => (
+                    {['Employee', 'Period', 'Gross', 'Net Pay', 'Status', 'Slip PDF', 'Action'].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-[10px] font-bold tracking-widest uppercase text-gray-500">{h}</th>
                     ))}
                   </tr>
@@ -111,13 +138,54 @@ export default function HRSalaryPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          className="hidden"
+                          ref={el => { fileInputRefs.current[s.id] = el }}
+                          onChange={e => {
+                            const f = e.target.files?.[0]
+                            if (f) handlePdfUpload(s.id, f)
+                            e.target.value = ''
+                          }}
+                        />
+                        {uploading === s.id ? (
+                          <span className="flex items-center gap-1.5 text-[10px] text-[#F47B35]">
+                            <div className="w-3 h-3 border border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+                            Uploading…
+                          </span>
+                        ) : s.pdf_url ? (
+                          <div className="flex items-center gap-1.5">
+                            <a href={s.pdf_url} target="_blank" rel="noopener noreferrer"
+                              className="flex items-center gap-1 text-[10px] text-green-400 hover:text-green-300 transition">
+                              <CheckCircle2 size={12} />
+                              <ExternalLink size={10} />
+                              View
+                            </a>
+                            <button
+                              onClick={() => fileInputRefs.current[s.id]?.click()}
+                              className="text-[10px] text-gray-500 hover:text-white transition ml-1"
+                              title="Replace PDF">
+                              <Upload size={11} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => fileInputRefs.current[s.id]?.click()}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 text-[10px] font-bold transition">
+                            <FileText size={11} />
+                            Upload PDF
+                          </button>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
                         <button
                           disabled={toggling === s.id}
                           onClick={() => togglePublish(s.id)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 ${
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 border ${
                             s.is_published
-                              ? 'bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20'
-                              : 'bg-green-500/10 border border-green-500/20 text-green-400 hover:bg-green-500/20'
+                              ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
+                              : 'bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20'
                           }`}>
                           {s.is_published ? <><EyeOff size={11} /> Unpublish</> : <><Eye size={11} /> Publish</>}
                         </button>

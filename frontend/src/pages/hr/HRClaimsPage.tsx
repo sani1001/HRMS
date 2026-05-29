@@ -30,6 +30,9 @@ function statusColor(s: string) {
 function statusLabel(s: string) {
   return STATUS_OPTIONS.find(o => o.value === s)?.label ?? s
 }
+function normalizeBillUrl(url: string): string {
+  try { return new URL(url).pathname } catch { return url }
+}
 
 export default function HRClaimsPage() {
   const [claims, setClaims] = useState<Claim[]>([])
@@ -106,7 +109,7 @@ export default function HRClaimsPage() {
                     </div>
                     {c.description && <p className="text-xs text-gray-500 mt-1 italic">"{c.description}"</p>}
                     {c.bill_url && (
-                      <a href={c.bill_url} target="_blank" rel="noopener noreferrer"
+                      <a href={normalizeBillUrl(c.bill_url)} target="_blank" rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-[10px] text-[#F47B35] hover:text-[#FF9A5C] mt-1.5 transition">
                         <ExternalLink size={10} /> View Bill
                       </a>

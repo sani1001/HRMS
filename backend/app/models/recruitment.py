@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, Boolean, DateTime, ForeignKey
 from sqlalchemy.sql import func
 from sqlalchemy.orm import relationship
 from app.core.database import Base
@@ -29,9 +29,12 @@ class Candidate(Base):
     name = Column(String, nullable=False)
     email = Column(String, nullable=True)
     phone = Column(String, nullable=True)
-    resume_url = Column(String, nullable=True)
-    status = Column(String, default="applied")  # applied, shortlisted, interviewing, offered, rejected, hired
+    position = Column(String, nullable=True)  # role applied for (free text)
+    resume_url = Column(String, nullable=True)  # CV file URL
+    status = Column(String, default="applied")  # applied, cv_screened, phone_screen, technical_interview, hr_interview, offer_released, joining, rejected
     source = Column(String, nullable=True)  # LinkedIn, Naukri, Referral, Walk-in, etc.
+    offer_letter_released = Column(Boolean, nullable=False, default=False)
+    expected_joining_date = Column(String, nullable=True)
     notes = Column(Text, nullable=True)
     applied_at = Column(DateTime(timezone=True), server_default=func.now())
 

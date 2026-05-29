@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from datetime import date, datetime, timezone, timedelta
@@ -752,6 +752,7 @@ def list_all_slips(
             "gross": gross,
             "net": gross - ded,
             "is_published": s.is_published,
+            "pdf_url": getattr(s, "pdf_url", None),
         })
     return result
 
@@ -780,6 +781,30 @@ def toggle_publish(
                 salary_published_email_html(employee.first_name, months[s.month - 1], s.year, float(gross), float(gross - ded)),
             )
     return {"is_published": s.is_published}
+
+
+@router.post("/salary/slips/{slip_id}/upload-pdf")
+async def upload_slip_pdf(
+    slip_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from app.core.storage import upload_file
+    import uuid as _uuid
+    slip = db.query(SalarySlip).filter(SalarySlip.id == slip_id).first()
+    if not slip:
+        raise HTTPException(status_code=404, detail="Salary slip not found")
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
+    if (file.content_type or "").lower() != "application/pdf":
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+    object_name = f"salary-slips/{slip.year}/{slip.month}/{slip.user_id}-{_uuid.uuid4().hex[:8]}.pdf"
+    url = upload_file(object_name, data, "application/pdf")
+    slip.pdf_url = url
+    db.commit()
+    return {"pdf_url": url}
 
 
 # ─────────────────────────────────────────────────────────────
@@ -881,9 +906,12 @@ def list_candidates(
         "name": c.name,
         "email": c.email,
         "phone": c.phone,
+        "position": getattr(c, "position", None),
         "resume_url": c.resume_url,
         "status": c.status,
         "source": c.source,
+        "offer_letter_released": getattr(c, "offer_letter_released", False),
+        "expected_joining_date": getattr(c, "expected_joining_date", None),
         "notes": c.notes,
         "applied_at": c.applied_at.isoformat() if c.applied_at else None,
     } for c in candidates]
@@ -894,9 +922,12 @@ class CandidateRequest(BaseModel):
     name: str
     email: Optional[str] = None
     phone: Optional[str] = None
+    position: Optional[str] = None
     resume_url: Optional[str] = None
     status: str = "applied"
     source: Optional[str] = None
+    offer_letter_released: bool = False
+    expected_joining_date: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -943,6 +974,32 @@ def delete_candidate(
     return {"status": "deleted"}
 
 
+@router.post("/recruitment/candidates/{candidate_id}/upload-cv")
+async def upload_candidate_cv(
+    candidate_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from app.core.storage import upload_file
+    import uuid as _uuid
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
+    ct = (file.content_type or "").lower()
+    if ct not in ("application/pdf", "image/jpeg", "image/png"):
+        raise HTTPException(status_code=400, detail="Only PDF, JPG, and PNG files are allowed")
+    ext = "pdf" if ct == "application/pdf" else ("jpg" if ct == "image/jpeg" else "png")
+    object_name = f"cvs/{candidate_id}-{_uuid.uuid4().hex[:8]}.{ext}"
+    url = upload_file(object_name, data, ct)
+    c.resume_url = url
+    db.commit()
+    return {"resume_url": url}
+
+
 # ─────────────────────────────────────────────────────────────
 # VENDOR MANAGEMENT
 # ─────────────────────────────────────────────────────────────
@@ -950,26 +1007,33 @@ def delete_candidate(
 @router.get("/vendors")
 def list_vendors(
     status: Optional[str] = Query(None),
+    category: Optional[str] = Query(None),
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
     q = db.query(Vendor)
     if status:
         q = q.filter(Vendor.status == status)
+    if category:
+        q = q.filter(Vendor.category == category)
     vendors = q.order_by(Vendor.name).all()
     return [{
         "id": v.id,
         "name": v.name,
         "category": v.category,
+        "purpose": getattr(v, "purpose", None),
         "contact_person": v.contact_person,
         "email": v.email,
         "phone": v.phone,
         "gstin": v.gstin,
         "address": v.address,
         "contract_value": v.contract_value,
+        "billing": getattr(v, "billing", "Monthly"),
         "contract_start": v.contract_start,
         "contract_end": v.contract_end,
         "status": v.status,
+        "rating": getattr(v, "rating", 0),
+        "docs": getattr(v, "docs", 0),
         "notes": v.notes,
         "created_at": v.created_at.isoformat() if v.created_at else None,
     } for v in vendors]
@@ -978,15 +1042,19 @@ def list_vendors(
 class VendorRequest(BaseModel):
     name: str
     category: Optional[str] = None
+    purpose: Optional[str] = None
     contact_person: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
     gstin: Optional[str] = None
     address: Optional[str] = None
     contract_value: int = 0
+    billing: str = "Monthly"
     contract_start: Optional[str] = None
     contract_end: Optional[str] = None
     status: str = "active"
+    rating: int = 0
+    docs: int = 0
     notes: Optional[str] = None
 
 

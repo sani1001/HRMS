@@ -1,5 +1,5 @@
 from pydantic import BaseModel, computed_field
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Optional
 
 WORK_HOURS_REQUIRED = 8.0
@@ -32,6 +32,14 @@ class AttendanceResponse(BaseModel):
         # and punch_out is set. We must NOT add punch_in-punch_out again
         # because it is already included in total_worked_seconds.
         total_sec = self.total_worked_seconds or 0
+        if total_sec == 0 and self.punch_in is not None and self.punch_out is not None:
+            punch_in = self.punch_in
+            punch_out = self.punch_out
+            if punch_in.tzinfo is None:
+                punch_in = punch_in.replace(tzinfo=timezone.utc)
+            if punch_out.tzinfo is None:
+                punch_out = punch_out.replace(tzinfo=timezone.utc)
+            total_sec = max(0, int((punch_out - punch_in).total_seconds()))
         if total_sec == 0 and self.punch_in is None:
             return None
         raw_minutes = total_sec / 60

@@ -45,6 +45,7 @@ def _build_response(slip: SalarySlip, db: Session) -> SalarySlipResponse:
         "other_deduction": slip.other_deduction,
         "is_published": slip.is_published,
         "created_at": slip.created_at,
+        "pdf_url": getattr(slip, "pdf_url", None),
         "employee_name": f"{slip.user.first_name} {slip.user.last_name}",
         "designation": profile.designation if profile else None,
         "bank_name": profile.bank_name if profile else None,

@@ -135,13 +135,34 @@ export default function LeavePage() {
         {/* Summary Cards */}
         <div className="grid grid-cols-3 gap-4 mb-6">
           {[
-            { label: 'Total Requests', value: leaves.length, color: 'from-blue-500 to-blue-600' },
-            { label: 'Approved', value: approved, color: 'from-green-500 to-green-600' },
-            { label: 'Pending', value: pending, color: 'from-yellow-500 to-yellow-600' },
+            {
+              label: 'Total Requests',
+              value: leaves.length,
+              color: 'from-blue-500 to-cyan-400',
+              bg: 'from-blue-500/15 to-cyan-500/5',
+              border: 'border-blue-500/25',
+              text: 'text-blue-300',
+            },
+            {
+              label: 'Approved',
+              value: approved,
+              color: 'from-green-500 to-emerald-400',
+              bg: 'from-green-500/15 to-emerald-500/5',
+              border: 'border-green-500/25',
+              text: 'text-green-300',
+            },
+            {
+              label: 'Pending',
+              value: pending,
+              color: 'from-yellow-500 to-orange-400',
+              bg: 'from-yellow-500/15 to-orange-500/5',
+              border: 'border-yellow-500/25',
+              text: 'text-yellow-300',
+            },
           ].map(card => (
-            <div key={card.label} className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
-              <p className="text-xs font-bold text-gray-400 mb-2">{card.label}</p>
-              <p className="text-3xl font-bold text-white">{card.value}</p>
+            <div key={card.label} className={`rounded-2xl bg-gradient-to-br ${card.bg} border ${card.border} p-5`}>
+              <p className={`text-xs font-bold mb-2 ${card.text}`}>{card.label}</p>
+              <p className={`text-3xl font-bold ${card.text}`}>{card.value}</p>
               <div className="h-1.5 bg-white/[0.07] rounded-full overflow-hidden mt-3">
                 <div className={`h-full rounded-full bg-gradient-to-r ${card.color}`}
                   style={{ width: leaves.length ? `${(card.value / leaves.length) * 100}%` : '0%' }} />

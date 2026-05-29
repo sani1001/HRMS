@@ -57,7 +57,7 @@ const HR_NAV: NavItem[] = [
   { path: '/hr', icon: LayoutDashboard, label: 'HR Dashboard' },
   { path: '/hr/employees', icon: Users, label: 'Employees' },
   { path: '/hr/leaves', icon: Calendar, label: 'Leave Approval' },
-  { path: '/hr/salary', icon: CreditCard, label: 'Salary Release' },
+  { path: '/hr/salary', icon: CreditCard, label: 'Salary Slip Release' },
   { path: '/hr/claims', icon: Receipt, label: 'Claims' },
   { path: '/hr/attendance', icon: ClipboardList, label: 'Attendance' },
   { path: '/hr/exit', icon: DoorOpen, label: 'Exit Requests' },

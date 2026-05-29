@@ -33,6 +33,7 @@ class SalarySlip(Base):
     advance_loan = Column(Float, nullable=False, default=0.0)
     other_deduction = Column(Float, nullable=False, default=0.0)
 
+    pdf_url = Column(String, nullable=True)
     is_published = Column(Boolean, nullable=False, default=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

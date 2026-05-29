@@ -347,10 +347,11 @@ export default function ITManagerPage() {
                         {ticket.status === 'closed' && (
                           <button
                             onClick={e => { e.stopPropagation(); setDeleteConfirm(ticket) }}
-                            className="p-1.5 rounded-lg text-red-500/60 hover:text-red-400 hover:bg-red-500/10 transition"
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-red-500/20 bg-red-500/10 text-red-400 text-[10px] font-bold hover:bg-red-500/20 transition"
                             title="Delete ticket"
                           >
                             <Trash2 size={13} />
+                            Delete
                           </button>
                         )}
                         {isExpanded
