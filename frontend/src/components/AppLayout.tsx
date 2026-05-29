@@ -104,7 +104,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
     api.get<{ photo_url: string | null }>('/profile/me')
       .then(p => setPhotoUrl(p.photo_url ?? null))
       .catch(() => {})
-  }, [user?.id, location.pathname])
+  }, [user?.id])
 
   useEffect(() => {
     const handler = (e: Event) => {
