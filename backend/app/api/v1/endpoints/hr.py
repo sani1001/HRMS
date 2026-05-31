@@ -11,6 +11,7 @@ from app.core.email import (
     send_email,
     leave_status_email_html,
     salary_published_email_html,
+    salary_slip_pdf_email_html,
     claim_status_email_html,
 )
 from app.models.user import User
@@ -804,6 +805,18 @@ async def upload_slip_pdf(
     url = upload_file(object_name, data, "application/pdf")
     slip.pdf_url = url
     db.commit()
+
+    # Email notification to the employee
+    import calendar as _cal
+    employee = db.query(User).filter(User.id == slip.user_id).first()
+    if employee and employee.email:
+        month_name = _cal.month_name[slip.month]
+        send_email(
+            employee.email,
+            f"Salary Slip Available — {month_name} {slip.year}",
+            salary_slip_pdf_email_html(employee.first_name, month_name, slip.year),
+        )
+
     return {"pdf_url": url}
 
 

@@ -26,7 +26,7 @@ interface LeaveBalance {
   paid_remaining: number
 }
 
-const LEAVE_TYPES = ['casual', 'sick', 'earned', 'maternity', 'paternity', 'other']
+const LEAVE_TYPES = ['casual', 'sick', 'earned', 'maternity', 'paternity', 'work_from_home', 'other']
 
 const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid']
 
@@ -285,7 +285,11 @@ export default function LeavePage() {
                       onChange={e => setApplyForm(f => ({ ...f, type: e.target.value }))}
                       className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] capitalize"
                     >
-                      {LEAVE_TYPES.map(t => <option key={t} value={t} className="bg-[#111827] text-white capitalize">{t}</option>)}
+                      {LEAVE_TYPES.map(t => (
+                        <option key={t} value={t} className="bg-[#111827] text-white">
+                          {t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
@@ -357,7 +361,7 @@ export default function LeavePage() {
                       leave.status === 'approved' ? 'bg-green-400' : leave.status === 'rejected' ? 'bg-red-400' : 'bg-yellow-400'
                     }`} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type.replace('_', ' ')}</p>
+                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type.replace(/_/g, ' ')}</p>
                       <p className="text-[10px] text-gray-500">{leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}</p>
                       {leave.reason && <p className="text-[10px] text-gray-600 italic mt-0.5">"{leave.reason}"</p>}
                     </div>

@@ -120,6 +120,15 @@ def salary_published_email_html(first_name: str, month: str, year: int, gross: f
     return _base_html("Salary Slip Available", rows)
 
 
+def salary_slip_pdf_email_html(first_name: str, month: str, year: int) -> str:
+    rows = f"""
+<p>Hi <strong>{first_name}</strong>,</p>
+<p>Your salary slip PDF for <strong>{month} {year}</strong> has been uploaded by HR and is now available in your portal.</p>
+<p>Log in to the <strong>Finance</strong> section of the Artelus HRM Portal to view and download your salary slip.</p>
+<p class="note">If you have any questions about your salary slip, please contact your HR team.</p>"""
+    return _base_html(f"Salary Slip Available — {month} {year}", rows)
+
+
 def claim_status_email_html(first_name: str, claim_type: str, amount: float, new_status: str) -> str:
     labels = {
         "submitted": ("Submitted", "#6b7280"),

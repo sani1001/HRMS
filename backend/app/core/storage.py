@@ -4,6 +4,7 @@ from minio.error import S3Error
 from app.core.config import settings
 
 _client: Minio | None = None
+_bucket_ready: bool = False
 
 
 def get_minio() -> Minio:
@@ -19,21 +20,25 @@ def get_minio() -> Minio:
 
 
 def ensure_bucket() -> None:
+    global _bucket_ready
+    if _bucket_ready:
+        return
     client = get_minio()
     bucket = settings.MINIO_BUCKET
     if not client.bucket_exists(bucket):
         client.make_bucket(bucket)
-        # Make bucket publicly readable
-        policy = f'''{{
-            "Version":"2012-10-17",
-            "Statement":[{{
-                "Effect":"Allow",
-                "Principal":{{"AWS":["*"]}},
-                "Action":["s3:GetObject"],
-                "Resource":["arn:aws:s3:::{bucket}/*"]
-            }}]
-        }}'''
-        client.set_bucket_policy(bucket, policy)
+    # Always set public-read policy — handles buckets created before this code existed
+    policy = f'''{{
+        "Version":"2012-10-17",
+        "Statement":[{{
+            "Effect":"Allow",
+            "Principal":{{"AWS":["*"]}},
+            "Action":["s3:GetObject"],
+            "Resource":["arn:aws:s3:::{bucket}/*"]
+        }}]
+    }}'''
+    client.set_bucket_policy(bucket, policy)
+    _bucket_ready = True
 
 
 def upload_file(object_name: str, data: bytes, content_type: str) -> str:

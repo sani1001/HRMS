@@ -10,7 +10,7 @@ from app.api.dependencies.auth import get_current_user
 
 router = APIRouter()
 
-ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager"}
+ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager", "it_manager"}
 
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
