@@ -193,6 +193,8 @@ export default function ProfilePage() {
     try {
       const nullify = (v: string | null | undefined) => v || null
       await api.put('/profile/me', {
+        first_name: form.first_name.trim() || undefined,
+        last_name: form.last_name.trim() || undefined,
         phone: nullify(form.phone), date_of_birth: nullify(form.date_of_birth),
         department: nullify(form.department), designation: nullify(form.designation),
         photo_url: nullify(form.photo_url), manager_id: form.manager_id ?? null,
@@ -205,6 +207,9 @@ export default function ProfilePage() {
         permanent_city: nullify(form.permanent_city), permanent_state: nullify(form.permanent_state),
         permanent_pincode: nullify(form.permanent_pincode), permanent_country: nullify(form.permanent_country),
       })
+      // Refresh user so header name updates immediately
+      const updatedUser = await api.get<IUser>('/auth/me')
+      setUser(updatedUser)
       setSaved(true)
       setTimeout(() => setSaved(false), 3000)
     } catch (e: unknown) {

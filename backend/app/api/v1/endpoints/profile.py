@@ -33,9 +33,19 @@ def update_my_profile(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    data = payload.model_dump(exclude_unset=True)
+
+    # first_name / last_name live on the User row, not EmployeeProfile
+    for name_field in ("first_name", "last_name"):
+        if name_field in data:
+            value = data.pop(name_field)
+            if value:
+                setattr(current_user, name_field, value)
+
     profile = _get_or_create_profile(current_user, db)
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    for field, value in data.items():
         setattr(profile, field, value)
+
     db.commit()
     db.refresh(profile)
     return profile
