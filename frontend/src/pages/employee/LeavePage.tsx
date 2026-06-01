@@ -262,7 +262,7 @@ export default function LeavePage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
             <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
               <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
-                <h3 className="font-bold text-white">New Leave Application</h3>
+                <h3 className="font-bold text-white">New Application</h3>
                 <button onClick={() => setShowApply(false)} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
@@ -271,7 +271,7 @@ export default function LeavePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="sm:col-span-2">
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Leave Type</label>
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Application Type</label>
                       {selectedBalance && selectedBalance.total > 0 && (
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                           selectedBalance.remaining >= requestedDays
@@ -368,7 +368,9 @@ export default function LeavePage() {
                       leave.status === 'approved' ? 'bg-green-400' : leave.status === 'rejected' ? 'bg-red-400' : 'bg-yellow-400'
                     }`} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type.replace(/_/g, ' ')}</p>
+                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type.replace(/_/g, ' ')}
+                        <span className="ml-2 text-[9px] text-gray-600 normal-case font-normal">Application</span>
+                      </p>
                       <p className="text-[10px] text-gray-500">{leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}</p>
                       {leave.reason && <p className="text-[10px] text-gray-600 italic mt-0.5">"{leave.reason}"</p>}
                     </div>

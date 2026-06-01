@@ -81,7 +81,7 @@ def leave_status_email_html(first_name: str, leave_type: str, start_date: str, e
 <p>Hi <strong>{first_name}</strong>,</p>
 <p>Your leave request has been <strong>{status}</strong>.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
-  <tr><td style="padding:8px 0;color:#777;width:140px;">Leave Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{leave_type.replace('_', ' ').title()}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Application Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{leave_type.replace('_', ' ').title()}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
@@ -97,7 +97,7 @@ def new_leave_request_email_html(employee_name: str, leave_type: str, start_date
 <p>A new leave request has been submitted and requires your approval.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
   <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
-  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{leave_type.replace('_', ' ').title()}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Application Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{leave_type.replace('_', ' ').title()}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
@@ -129,7 +129,7 @@ def leave_manager_notify_html(employee_name: str, leave_type: str, start_date: s
 <p>This is an <strong>FYI notification</strong>. Your team member <strong>{employee_name}</strong> has applied for leave.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
   <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
-  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Application Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
@@ -146,7 +146,7 @@ def leave_pm_action_html(employee_name: str, leave_type: str, start_date: str, e
 <p><strong>Action Required.</strong> <strong>{employee_name}</strong> has applied for leave and requires your approval.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
   <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
-  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Application Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
@@ -163,7 +163,7 @@ def leave_pm_decision_to_hr_html(employee_name: str, pm_name: str, leave_type: s
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
   <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Approved By</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{pm_name} (Project Manager)</td></tr>
-  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Application Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
@@ -178,7 +178,7 @@ def leave_pm_rejected_html(first_name: str, leave_type: str, start_date: str, en
 <p>Hi <strong>{first_name}</strong>,</p>
 <p>Your leave request has been <strong>rejected by your Project Manager</strong>.</p>
 <table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
-  <tr><td style="padding:8px 0;color:#777;width:140px;">Leave Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Application Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{lt}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>

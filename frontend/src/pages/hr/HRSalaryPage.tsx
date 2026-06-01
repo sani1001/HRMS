@@ -3,7 +3,7 @@ import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import {
   Eye, EyeOff, ChevronDown, FileText, Upload,
-  ExternalLink, CheckCircle2, Plus, X, User,
+  ExternalLink, CheckCircle2, Plus, X, User, Edit2,
 } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
@@ -17,6 +17,21 @@ interface SlipRow {
   net: number
   is_published: boolean
   pdf_url: string | null
+  employee_code: string | null
+  pan: string | null
+  aadhar: string | null
+  uan: string | null
+  basic: number
+  hra: number
+  food_allowance: number
+  lta: number
+  conveyance: number
+  special_allowance: number
+  provident_fund: number
+  professional_tax: number
+  income_tax: number
+  advance_loan: number
+  other_deduction: number
 }
 
 interface EmpOption { id: number; name: string; email: string }
@@ -51,6 +66,73 @@ export default function HRSalaryPage() {
   const [uploadLoading, setUploadLoading] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const newFileRef = useRef<HTMLInputElement>(null)
+
+  // Edit salary details modal
+  const [editSlip, setEditSlip] = useState<SlipRow | null>(null)
+  const [editSal, setEditSal] = useState({
+    employee_code: '', pan: '', aadhar: '', uan: '',
+    basic: '', hra: '', food_allowance: '', lta: '', conveyance: '', special_allowance: '',
+    provident_fund: '', professional_tax: '', income_tax: '', advance_loan: '', other_deduction: '',
+  })
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState('')
+
+  const v = (n: number) => n > 0 ? String(n) : ''
+  const openEditSalary = (s: SlipRow) => {
+    setEditSlip(s)
+    setEditSal({
+      employee_code: s.employee_code ?? '',
+      pan: s.pan ?? '',
+      aadhar: s.aadhar ?? '',
+      uan: s.uan ?? '',
+      basic: v(s.basic),
+      hra: v(s.hra),
+      food_allowance: v(s.food_allowance),
+      lta: v(s.lta),
+      conveyance: v(s.conveyance),
+      special_allowance: v(s.special_allowance),
+      provident_fund: v(s.provident_fund),
+      professional_tax: v(s.professional_tax),
+      income_tax: v(s.income_tax),
+      advance_loan: v(s.advance_loan),
+      other_deduction: v(s.other_deduction),
+    })
+    setEditError('')
+  }
+
+  const saveEditSalary = async () => {
+    if (!editSlip) return
+    setEditSaving(true); setEditError('')
+    try {
+      const fd = new FormData()
+      Object.entries(editSal).forEach(([k, v]) => fd.append(k, v || '0'))
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch(`/api/v1/hr/salary/slips/${editSlip.id}/details`, {
+        method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: fd,
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed') }
+      const { gross, net } = await res.json()
+      const num = (k: string) => parseFloat(editSal[k as keyof typeof editSal]) || 0
+      setSlips(prev => prev.map(s => s.id === editSlip!.id ? {
+        ...s, gross, net,
+        employee_code: editSal.employee_code || s.employee_code,
+        pan: editSal.pan || s.pan,
+        aadhar: editSal.aadhar || s.aadhar,
+        uan: editSal.uan || s.uan,
+        basic: num('basic'), hra: num('hra'), food_allowance: num('food_allowance'),
+        lta: num('lta'), conveyance: num('conveyance'), special_allowance: num('special_allowance'),
+        provident_fund: num('provident_fund'), professional_tax: num('professional_tax'),
+        income_tax: num('income_tax'), advance_loan: num('advance_loan'), other_deduction: num('other_deduction'),
+      } : s))
+      setEditSlip(null)
+    } catch (e: unknown) {
+      setEditError(e instanceof Error ? e.message : 'Failed to save')
+    } finally { setEditSaving(false) }
+  }
+
+  const editGross = ['basic','hra','food_allowance','lta','conveyance','special_allowance'].reduce((s, k) => s + (parseFloat(editSal[k as keyof typeof editSal]) || 0), 0)
+  const editDeductions = ['provident_fund','professional_tax','income_tax','advance_loan','other_deduction'].reduce((s, k) => s + (parseFloat(editSal[k as keyof typeof editSal]) || 0), 0)
+  const editNet = editGross - editDeductions
 
   const gross = ['basic','hra','food_allowance','lta','conveyance','special_allowance'].reduce((s, k) => s + (parseFloat(salary[k as keyof typeof salary]) || 0), 0)
   const deductions = ['provident_fund','professional_tax','income_tax','advance_loan','other_deduction'].reduce((s, k) => s + (parseFloat(salary[k as keyof typeof salary]) || 0), 0)
@@ -247,6 +329,11 @@ export default function HRSalaryPage() {
                         )}
                       </td>
                       <td className="px-4 py-3">
+                        <div className="flex items-center gap-2">
+                        <button onClick={() => openEditSalary(s)} title="Edit salary details"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-gray-400 hover:text-white text-[10px] font-bold transition">
+                          <Edit2 size={11} /> Edit
+                        </button>
                         <button disabled={toggling === s.id} onClick={() => togglePublish(s.id)}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 border ${
                             s.is_published
@@ -255,6 +342,7 @@ export default function HRSalaryPage() {
                           }`}>
                           {s.is_published ? <><EyeOff size={11} /> Unpublish</> : <><Eye size={11} /> Publish</>}
                         </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -263,6 +351,76 @@ export default function HRSalaryPage() {
             </div>
           )}
         </div>
+
+        {/* Edit Salary Details Modal */}
+        {editSlip && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07] sticky top-0 bg-[#111827] z-10">
+                <div>
+                  <h3 className="font-bold text-white flex items-center gap-2"><Edit2 size={15} className="text-[#F47B35]" /> Edit Salary Details</h3>
+                  <p className="text-[10px] text-gray-500 mt-0.5">{editSlip.employee_name} — {MONTHS[editSlip.month - 1]} {editSlip.year}</p>
+                </div>
+                <button onClick={() => setEditSlip(null)} className="text-gray-500 hover:text-white"><X size={18} /></button>
+              </div>
+              <div className="p-6 space-y-4">
+                {/* Employee codes */}
+                <div className="grid grid-cols-2 gap-3">
+                  {[['employee_code','Employee ID'],['pan','PAN'],['aadhar','AADHAR'],['uan','UAN']].map(([k,l]) => (
+                    <div key={k}>
+                      <label className="block text-[9px] text-gray-500 uppercase font-bold mb-1">{l}</label>
+                      <input value={editSal[k as keyof typeof editSal]}
+                        onChange={e => setEditSal(p => ({ ...p, [k]: e.target.value }))}
+                        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/50" />
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest">Earnings</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[['basic','Basic'],['hra','HRA'],['food_allowance','Food Allowance'],['lta','LTA'],['conveyance','Conveyance'],['special_allowance','Special Allowance']].map(([k,l]) => (
+                    <div key={k}>
+                      <label className="block text-[9px] text-gray-600 uppercase mb-1">{l}</label>
+                      <input type="number" min="0" placeholder="0"
+                        value={editSal[k as keyof typeof editSal]}
+                        onChange={e => setEditSal(p => ({ ...p, [k]: e.target.value }))}
+                        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#F47B35]/50" />
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest">Deductions</p>
+                <div className="grid grid-cols-2 gap-2">
+                  {[['provident_fund','PF'],['professional_tax','Prof. Tax'],['income_tax','Income Tax'],['advance_loan','Advance/Loan'],['other_deduction','Other']].map(([k,l]) => (
+                    <div key={k}>
+                      <label className="block text-[9px] text-gray-600 uppercase mb-1">{l}</label>
+                      <input type="number" min="0" placeholder="0"
+                        value={editSal[k as keyof typeof editSal]}
+                        onChange={e => setEditSal(p => ({ ...p, [k]: e.target.value }))}
+                        className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#F47B35]/50" />
+                    </div>
+                  ))}
+                </div>
+                {editGross > 0 && (
+                  <div className="flex justify-between text-xs p-3 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+                    <span className="text-gray-400">Gross: <span className="text-white font-bold">₹{editGross.toLocaleString('en-IN')}</span></span>
+                    <span className="text-gray-400">Deductions: <span className="text-red-400 font-bold">₹{editDeductions.toLocaleString('en-IN')}</span></span>
+                    <span className="text-gray-400">Net: <span className="text-green-400 font-bold">₹{editNet.toLocaleString('en-IN')}</span></span>
+                  </div>
+                )}
+                {editError && <p className="text-red-400 text-xs">{editError}</p>}
+                <div className="flex gap-2 pt-1">
+                  <button onClick={saveEditSalary} disabled={editSaving}
+                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-50 transition">
+                    {editSaving ? 'Saving…' : 'Save Salary Details'}
+                  </button>
+                  <button onClick={() => setEditSlip(null)}
+                    className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Upload Payslip Modal */}
         {showUpload && (

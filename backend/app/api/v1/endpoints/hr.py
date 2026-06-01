@@ -759,6 +759,22 @@ def list_all_slips(
             "net": gross - ded,
             "is_published": s.is_published,
             "pdf_url": getattr(s, "pdf_url", None),
+            # Individual components for edit modal pre-population
+            "employee_code": s.employee_code,
+            "pan": s.pan,
+            "aadhar": s.aadhar,
+            "uan": s.uan,
+            "basic": s.basic,
+            "hra": s.hra,
+            "food_allowance": s.food_allowance,
+            "lta": s.lta,
+            "conveyance": s.conveyance,
+            "special_allowance": s.special_allowance,
+            "provident_fund": s.provident_fund,
+            "professional_tax": s.professional_tax,
+            "income_tax": s.income_tax,
+            "advance_loan": s.advance_loan,
+            "other_deduction": s.other_deduction,
         })
     return result
 
@@ -923,6 +939,45 @@ async def upload_new_slip(
         "is_published": True,
     }
 
+
+
+@router.patch("/salary/slips/{slip_id}/details")
+async def update_slip_details(
+    slip_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+    employee_code: str = Form(''),
+    pan: str = Form(''),
+    aadhar: str = Form(''),
+    uan: str = Form(''),
+    basic: float = Form(0),
+    hra: float = Form(0),
+    food_allowance: float = Form(0),
+    lta: float = Form(0),
+    conveyance: float = Form(0),
+    special_allowance: float = Form(0),
+    provident_fund: float = Form(0),
+    professional_tax: float = Form(0),
+    income_tax: float = Form(0),
+    advance_loan: float = Form(0),
+    other_deduction: float = Form(0),
+):
+    slip = db.query(SalarySlip).filter(SalarySlip.id == slip_id).first()
+    if not slip:
+        raise HTTPException(status_code=404, detail="Salary slip not found")
+    if employee_code: slip.employee_code = employee_code
+    if pan: slip.pan = pan
+    if aadhar: slip.aadhar = aadhar
+    if uan: slip.uan = uan
+    slip.basic = basic; slip.hra = hra; slip.food_allowance = food_allowance
+    slip.lta = lta; slip.conveyance = conveyance; slip.special_allowance = special_allowance
+    slip.provident_fund = provident_fund; slip.professional_tax = professional_tax
+    slip.income_tax = income_tax; slip.advance_loan = advance_loan
+    slip.other_deduction = other_deduction
+    db.commit()
+    gross = basic + hra + food_allowance + lta + conveyance + special_allowance
+    net = gross - (provident_fund + professional_tax + income_tax + advance_loan + other_deduction)
+    return {"id": slip_id, "gross": gross, "net": net}
 
 # ─────────────────────────────────────────────────────────────
 # RECRUITMENT
