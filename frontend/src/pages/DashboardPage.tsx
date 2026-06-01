@@ -671,7 +671,16 @@ export default function DashboardPage() {
             {!hierarchy || (hierarchy.chain.length <= 1 && hierarchy.direct_reports.length === 0) ? (
               <div className="text-center py-4">
                 <p className="text-gray-600 text-xs">No hierarchy configured.</p>
-                <p className="text-[10px] text-gray-700 mt-1">Contact your Project Manager to set up your reporting structure.</p>
+                {user?.role === 'project_manager' || user?.role === 'product_owner' ? (
+                  <button
+                    onClick={() => navigate('/pm/hierarchy')}
+                    className="mt-2 text-[10px] text-[#F47B35]/70 hover:text-[#F47B35] transition font-semibold"
+                  >
+                    Set up team hierarchy →
+                  </button>
+                ) : (
+                  <p className="text-[10px] text-gray-700 mt-1">Contact your Project Manager to set up your reporting structure.</p>
+                )}
               </div>
             ) : (
               <div>
