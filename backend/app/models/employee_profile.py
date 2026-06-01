@@ -13,6 +13,9 @@ class EmployeeProfile(Base):
     manager_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     manager = relationship("User", foreign_keys=[manager_id])
 
+    # Org
+    date_of_joining = Column(String, nullable=True)   # YYYY-MM-DD, set by HR only
+
     # Personal
     phone = Column(String, nullable=True)
     date_of_birth = Column(Date, nullable=True)

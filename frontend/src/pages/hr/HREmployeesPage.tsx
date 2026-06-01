@@ -18,6 +18,7 @@ interface Employee {
   phone: string | null
   photo_url: string | null
   date_of_birth: string | null
+  date_of_joining: string | null
 }
 
 const ROLES = ['employee', 'hr', 'project_manager', 'product_owner', 'director']
@@ -36,7 +37,7 @@ export default function HREmployeesPage() {
   const [filterRole, setFilterRole] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [editEmp, setEditEmp] = useState<Employee | null>(null)
-  const [editForm, setEditForm] = useState({ first_name: '', last_name: '', role: '', department: '', designation: '', phone: '' })
+  const [editForm, setEditForm] = useState({ first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -63,6 +64,7 @@ export default function HREmployeesPage() {
       department: e.department ?? '',
       designation: e.designation ?? '',
       phone: e.phone ?? '',
+      date_of_joining: e.date_of_joining ?? '',
     })
     setError('')
   }
@@ -78,6 +80,7 @@ export default function HREmployeesPage() {
         department: editForm.department || null,
         designation: editForm.designation || null,
         phone: editForm.phone || null,
+        date_of_joining: editForm.date_of_joining || null,
       })
       setEditEmp(null)
       load()
@@ -239,13 +242,25 @@ export default function HREmployeesPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Department</label>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Department</label>
                     <select value={editForm.department} onChange={e => setEditForm(p => ({ ...p, department: e.target.value }))}
                       className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
                       <option value="">— None —</option>
                       {DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
                     </select>
                   </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
+                    Joining Date <span className="text-gray-600 normal-case font-normal">(used for earned leave eligibility)</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={editForm.date_of_joining}
+                    onChange={e => setEditForm(p => ({ ...p, date_of_joining: e.target.value }))}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+                  />
+                  <p className="text-[10px] text-gray-600 mt-1">Earned leave activates after 1 year from this date.</p>
                 </div>
                 {error && <p className="text-red-400 text-xs">{error}</p>}
                 <div className="flex gap-2 pt-1">

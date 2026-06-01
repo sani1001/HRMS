@@ -30,13 +30,7 @@ const LEAVE_TYPES = ['casual', 'sick', 'earned', 'maternity', 'paternity', 'work
 
 const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid']
 
-const HOLIDAYS = [
-  { date: '2026-08-15', name: 'Independence Day', type: 'National Holiday' },
-  { date: '2026-10-02', name: 'Gandhi Jayanti', type: 'National Holiday' },
-  { date: '2026-10-24', name: 'Diwali', type: 'Festival' },
-  { date: '2026-11-01', name: 'Kannada Rajyotsava', type: 'State Holiday' },
-  { date: '2026-12-25', name: 'Christmas', type: 'Festival' },
-]
+interface HolidayEntry { id: number; name: string; date: string; type: string }
 
 const STATUS_STYLES: Record<string, string> = {
   approved:    'text-green-400 bg-green-500/10 border-green-500/20',
@@ -74,6 +68,7 @@ export default function LeavePage() {
   const [applyForm, setApplyForm] = useState({ type: 'casual', from: '', to: '', reason: '' })
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [balance, setBalance] = useState<LeaveBalance | null>(null)
+  const [holidays, setHolidays] = useState<HolidayEntry[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
 
@@ -88,6 +83,8 @@ export default function LeavePage() {
   useEffect(() => {
     loadLeaves()
     loadBalance()
+    const yr = new Date().getFullYear()
+    api.get<HolidayEntry[]>(`/leaves/holidays?year=${yr}`).then(setHolidays).catch(() => {})
   }, [])
 
   const handleSubmit = async () => {
@@ -389,22 +386,26 @@ export default function LeavePage() {
             <h3 className="font-bold text-white mb-4 flex items-center gap-2">
               <Calendar size={16} className="text-[#F47B35]" /> Upcoming Holidays
             </h3>
-            <div className="space-y-2">
-              {HOLIDAYS.map((h, i) => (
-                <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                  <div className="w-12 text-center flex-shrink-0">
-                    <p className="text-[9px] text-gray-600 uppercase">
-                      {new Date(h.date).toLocaleString('default', { month: 'short' })}
-                    </p>
-                    <p className="text-lg font-bold text-[#F47B35]">{new Date(h.date).getDate()}</p>
+            {holidays.length === 0 ? (
+              <p className="text-gray-600 text-sm text-center py-4">No upcoming holidays.</p>
+            ) : (
+              <div className="space-y-2">
+                {holidays.map(h => (
+                  <div key={h.id} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                    <div className="w-12 text-center flex-shrink-0">
+                      <p className="text-[9px] text-gray-600 uppercase">
+                        {new Date(h.date).toLocaleString('default', { month: 'short' })}
+                      </p>
+                      <p className="text-lg font-bold text-[#F47B35]">{new Date(h.date).getDate()}</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-white">{h.name}</p>
+                      <p className="text-[10px] text-gray-500">{h.type}</p>
+                    </div>
                   </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">{h.name}</p>
-                    <p className="text-[10px] text-gray-500">{h.type}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -26,6 +26,7 @@ from app.models.salary_slip import SalarySlip
 from app.models.support_ticket import SupportTicket
 from app.models.recruitment import JobOpening, Candidate
 from app.models.vendor import Vendor
+from app.models.holiday import Holiday
 
 router = APIRouter()
 
@@ -221,6 +222,7 @@ def list_employees(
             "phone": profile.phone if profile else None,
             "photo_url": profile.photo_url if profile else None,
             "date_of_birth": profile.date_of_birth.isoformat() if profile and profile.date_of_birth else None,
+            "date_of_joining": getattr(profile, "date_of_joining", None) if profile else None,
         })
     return result
 
@@ -267,6 +269,7 @@ class EmployeeUpdateRequest(BaseModel):
     designation: Optional[str] = None
     phone: Optional[str] = None
     date_of_birth: Optional[str] = None
+    date_of_joining: Optional[str] = None
     manager_id: Optional[int] = None
 
 
@@ -302,6 +305,8 @@ def update_employee(
             p.date_of_birth = date.fromisoformat(data.date_of_birth)
         except ValueError:
             pass
+    if data.date_of_joining is not None:
+        p.date_of_joining = data.date_of_joining or None
     if data.manager_id is not None:
         p.manager_id = data.manager_id
 
@@ -1112,3 +1117,71 @@ def delete_vendor(
     db.delete(v)
     db.commit()
     return {"status": "deleted"}
+
+
+# ─────────────────────────────────────────────────────────────
+# HOLIDAY MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+class HolidayRequest(BaseModel):
+    name: str
+    date: str          # YYYY-MM-DD
+    type: str = "National Holiday"
+    year: int
+
+
+@router.get("/holidays")
+def list_holidays(
+    year: Optional[int] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from datetime import datetime as _dt
+    y = year or _dt.now().year
+    holidays = db.query(Holiday).filter(Holiday.year == y).order_by(Holiday.date).all()
+    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year} for h in holidays]
+
+
+@router.post("/holidays")
+def create_holiday(
+    payload: HolidayRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    h = Holiday(name=payload.name, date=payload.date, type=payload.type, year=payload.year)
+    db.add(h)
+    db.commit()
+    db.refresh(h)
+    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year}
+
+
+@router.put("/holidays/{holiday_id}")
+def update_holiday(
+    holiday_id: int,
+    payload: HolidayRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    h = db.query(Holiday).filter(Holiday.id == holiday_id).first()
+    if not h:
+        raise HTTPException(status_code=404, detail="Holiday not found")
+    h.name = payload.name
+    h.date = payload.date
+    h.type = payload.type
+    h.year = payload.year
+    db.commit()
+    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year}
+
+
+@router.delete("/holidays/{holiday_id}")
+def delete_holiday(
+    holiday_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    h = db.query(Holiday).filter(Holiday.id == holiday_id).first()
+    if not h:
+        raise HTTPException(status_code=404, detail="Holiday not found")
+    db.delete(h)
+    db.commit()
+    return {"message": "Holiday deleted"}

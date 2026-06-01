@@ -23,6 +23,7 @@ import HRAttendancePage from './pages/hr/HRAttendancePage'
 import HRExitPage from './pages/hr/HRExitPage'
 import HRRecruitmentPage from './pages/hr/HRRecruitmentPage'
 import HRVendorsPage from './pages/hr/HRVendorsPage'
+import HRHolidaysPage from './pages/hr/HRHolidaysPage'
 import PMProjectsPage from './pages/pm/ProjectsPage'
 import PMTeamsPage from './pages/pm/TeamsPage'
 import PMAssignmentPage from './pages/pm/AssignmentPage'
@@ -158,6 +159,7 @@ function AppRoutes() {
       <Route path="/hr/exit" element={<RequireHR><HRExitPage /></RequireHR>} />
       <Route path="/hr/recruitment" element={<RequireHR><HRRecruitmentPage /></RequireHR>} />
       <Route path="/hr/vendors" element={<RequireHR><HRVendorsPage /></RequireHR>} />
+      <Route path="/hr/holidays" element={<RequireHR><HRHolidaysPage /></RequireHR>} />
 
       {/* PM Panel */}
       <Route path="/pm/projects" element={<RequirePM><PMProjectsPage /></RequirePM>} />

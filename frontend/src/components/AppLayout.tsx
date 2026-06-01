@@ -65,6 +65,7 @@ const HR_NAV: NavItem[] = [
   { path: '/hr/exit', icon: DoorOpen, label: 'Exit Requests' },
   { path: '/hr/recruitment', icon: UserPlus, label: 'Recruitment' },
   { path: '/hr/vendors', icon: Building2, label: 'Vendors' },
+  { path: '/hr/holidays', icon: Calendar, label: 'Holidays' },
 ]
 
 function NavLinkItem({

@@ -1,0 +1,221 @@
+import { useState, useEffect } from 'react'
+import AppLayout from '../../components/AppLayout'
+import { api } from '../../utils/api'
+import { Plus, Edit2, Trash2, X, Calendar } from 'lucide-react'
+import { useDelayedLoading } from '../../hooks/useDelayedLoading'
+
+interface Holiday {
+  id: number
+  name: string
+  date: string
+  type: string
+  year: number
+}
+
+interface HolidayForm {
+  name: string
+  date: string
+  type: string
+  year: number
+}
+
+const TYPES = ['National Holiday', 'Festival', 'State Holiday', 'Regional Holiday', 'Optional Holiday']
+
+const TYPE_COLOR: Record<string, string> = {
+  'National Holiday': 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+  'Festival':         'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+  'State Holiday':    'text-green-400 bg-green-500/10 border-green-500/20',
+  'Regional Holiday': 'text-purple-400 bg-purple-500/10 border-purple-500/20',
+  'Optional Holiday': 'text-gray-400 bg-gray-500/10 border-gray-500/20',
+}
+
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+
+function monthLabel(date: string) {
+  const d = new Date(date)
+  return MONTHS[d.getMonth()]
+}
+function dayLabel(date: string) {
+  return new Date(date).getDate()
+}
+
+const blankForm = (year: number): HolidayForm => ({ name: '', date: `${year}-01-01`, type: 'National Holiday', year })
+
+export default function HRHolidaysPage() {
+  const currentYear = new Date().getFullYear()
+  const [year, setYear] = useState(currentYear)
+  const [holidays, setHolidays] = useState<Holiday[]>([])
+  const [loading, setLoading] = useState(true)
+  const [showModal, setShowModal] = useState(false)
+  const [editing, setEditing] = useState<Holiday | null>(null)
+  const [form, setForm] = useState<HolidayForm>(blankForm(currentYear))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [deleting, setDeleting] = useState<number | null>(null)
+
+  const load = () => {
+    setLoading(true)
+    api.get<Holiday[]>(`/hr/holidays?year=${year}`)
+      .then(data => setHolidays(data.sort((a, b) => a.date.localeCompare(b.date))))
+      .catch(() => {})
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { load() }, [year])
+
+  const showLoading = useDelayedLoading(loading)
+
+  const openAdd = () => {
+    setEditing(null)
+    setForm(blankForm(year))
+    setError('')
+    setShowModal(true)
+  }
+
+  const openEdit = (h: Holiday) => {
+    setEditing(h)
+    setForm({ name: h.name, date: h.date, type: h.type, year: h.year })
+    setError('')
+    setShowModal(true)
+  }
+
+  const handleSave = async () => {
+    if (!form.name.trim() || !form.date) { setError('Name and date are required'); return }
+    setSaving(true); setError('')
+    try {
+      if (editing) {
+        await api.put(`/hr/holidays/${editing.id}`, form)
+      } else {
+        await api.post('/hr/holidays', { ...form, year })
+      }
+      setShowModal(false)
+      load()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to save')
+    } finally { setSaving(false) }
+  }
+
+  const handleDelete = async (id: number) => {
+    setDeleting(id)
+    try {
+      await api.delete(`/hr/holidays/${id}`)
+      setHolidays(prev => prev.filter(h => h.id !== id))
+    } catch {} finally { setDeleting(null) }
+  }
+
+  const yearOptions = [currentYear - 1, currentYear, currentYear + 1]
+
+  return (
+    <AppLayout title="Holiday Calendar">
+      <div className="max-w-4xl mx-auto px-4 md:px-8 py-6">
+
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center gap-3">
+            <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+              {yearOptions.map(y => (
+                <button key={y} onClick={() => setYear(y)}
+                  className={`px-4 py-1.5 rounded-lg text-sm font-bold transition ${y === year ? 'bg-[#F47B35] text-white' : 'text-gray-400 hover:text-white'}`}>
+                  {y}
+                </button>
+              ))}
+            </div>
+            <span className="text-xs text-gray-500">{holidays.length} holidays</span>
+          </div>
+          <button onClick={openAdd}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm hover:from-[#FF9A5C] hover:to-[#F47B35] transition">
+            <Plus size={15} /> Add Holiday
+          </button>
+        </div>
+
+        {/* Holiday list */}
+        {showLoading ? (
+          <div className="flex items-center justify-center h-48">
+            <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+          </div>
+        ) : holidays.length === 0 ? (
+          <div className="flex flex-col items-center justify-center h-48 text-gray-600">
+            <Calendar size={28} className="mb-3 opacity-40" />
+            <p className="text-sm">No holidays for {year}.</p>
+            <button onClick={openAdd} className="mt-3 text-[#F47B35] text-sm font-semibold hover:underline">Add the first one →</button>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {holidays.map(h => (
+              <div key={h.id} className="flex items-center gap-4 p-4 rounded-2xl bg-[#111827] border border-white/[0.07] hover:border-white/[0.12] transition group">
+                {/* Date badge */}
+                <div className="w-12 text-center flex-shrink-0">
+                  <p className="text-[9px] text-gray-600 uppercase font-bold">{monthLabel(h.date)}</p>
+                  <p className="text-xl font-black text-[#F47B35] leading-tight">{dayLabel(h.date)}</p>
+                </div>
+                {/* Info */}
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-white">{h.name}</p>
+                  <span className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${TYPE_COLOR[h.type] ?? 'text-gray-400 bg-white/5 border-white/10'}`}>
+                    {h.type}
+                  </span>
+                </div>
+                {/* Actions */}
+                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                  <button onClick={() => openEdit(h)}
+                    className="p-1.5 rounded-lg hover:bg-white/[0.07] text-gray-500 hover:text-white transition">
+                    <Edit2 size={13} />
+                  </button>
+                  <button onClick={() => handleDelete(h.id)} disabled={deleting === h.id}
+                    className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition disabled:opacity-40">
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Add/Edit Modal */}
+        {showModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
+                <h3 className="font-bold text-white">{editing ? 'Edit Holiday' : 'Add Holiday'}</h3>
+                <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-white transition"><X size={18} /></button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Holiday Name</label>
+                  <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
+                    placeholder="e.g. Diwali"
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Date</label>
+                    <input type="date" value={form.date} onChange={e => setForm(p => ({ ...p, date: e.target.value }))}
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]" />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Type</label>
+                    <select value={form.type} onChange={e => setForm(p => ({ ...p, type: e.target.value }))}
+                      className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
+                      {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                </div>
+                {error && <p className="text-red-400 text-xs">{error}</p>}
+                <div className="flex gap-2 pt-1">
+                  <button onClick={handleSave} disabled={saving}
+                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-50 transition hover:from-[#FF9A5C] hover:to-[#F47B35]">
+                    {saving ? 'Saving…' : editing ? 'Save Changes' : 'Add Holiday'}
+                  </button>
+                  <button onClick={() => setShowModal(false)}
+                    className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </AppLayout>
+  )
+}

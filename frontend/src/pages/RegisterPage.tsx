@@ -401,9 +401,32 @@ export default function RegisterPage() {
                       maxLength={6}
                       placeholder="6-digit OTP"
                       value={otpValue}
+                      autoFocus
                       onChange={e => {
-                        setOtpValue(e.target.value.replace(/\D/g, ''))
+                        const val = e.target.value.replace(/\D/g, '')
+                        setOtpValue(val)
                         setErrors(prev => ({ ...prev, otp: undefined }))
+                        if (val.length === 6 && countdown > 0) {
+                          // auto-verify on 6th digit
+                          setTimeout(() => {
+                            setOtpVerifyLoading(true)
+                            fetch('/api/v1/auth/verify-otp', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ email: values.email.trim().toLowerCase(), otp: val }),
+                            })
+                              .then(r => r.json().then(d => ({ ok: r.ok, d })))
+                              .then(({ ok, d }) => {
+                                if (!ok) { setErrors(prev => ({ ...prev, otp: d.detail || 'Invalid OTP' })); return }
+                                setVerificationToken(d.verification_token)
+                                setOtpVerified(true)
+                                if (countdownRef.current) clearInterval(countdownRef.current)
+                                setCountdown(0)
+                              })
+                              .catch(() => setErrors(prev => ({ ...prev, otp: 'Verification failed. Try again.' })))
+                              .finally(() => setOtpVerifyLoading(false))
+                          }, 0)
+                        }
                       }}
                       className="flex-1 bg-[#111827] border border-[#2d3f55] rounded-xl px-4 py-2.5 text-sm text-white font-mono tracking-[0.3em] outline-none focus:border-[#F47B35] focus:ring-1 focus:ring-[#F47B35]/20 transition"
                     />

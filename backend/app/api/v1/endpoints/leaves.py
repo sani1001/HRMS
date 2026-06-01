@@ -32,7 +32,19 @@ _BALANCE_MAP: dict[str, tuple[str, str]] = {
 }
 
 
-def _years_of_service(user: User) -> float:
+def _years_of_service(user: User, db: Session = None) -> float:
+    # Prefer explicit joining date set by HR
+    if db:
+        from app.models.employee_profile import EmployeeProfile
+        profile = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == user.id).first()
+        if profile and profile.date_of_joining:
+            try:
+                from datetime import date as _date
+                joining = _date.fromisoformat(str(profile.date_of_joining))
+                return (datetime.now(timezone.utc).date() - joining).days / 365.25
+            except Exception:
+                pass
+    # Fallback: account creation date
     if not user.created_at:
         return 0.0
     now = datetime.now(timezone.utc)
@@ -43,7 +55,7 @@ def _years_of_service(user: User) -> float:
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
-    paid_total = PAID_LEAVE_TOTAL if _years_of_service(user) >= PAID_LEAVE_SERVICE_YEARS else 0
+    paid_total = PAID_LEAVE_TOTAL if _years_of_service(user, db) >= PAID_LEAVE_SERVICE_YEARS else 0
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
         LeaveBalance.year == year,
@@ -127,6 +139,19 @@ class LeaveRequest(BaseModel):
     start_date: str
     end_date: str
     reason: Optional[str] = None
+
+
+@router.get("/holidays")
+def get_holidays(
+    year: int = None,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from app.models.holiday import Holiday
+    from datetime import datetime as _dt
+    y = year or _dt.now().year
+    holidays = db.query(Holiday).filter(Holiday.year == y).order_by(Holiday.date).all()
+    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year} for h in holidays]
 
 
 @router.get("/balance")

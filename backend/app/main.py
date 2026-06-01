@@ -26,6 +26,7 @@ import app.models.pm_assignment  # noqa: F401
 import app.models.pm_task  # noqa: F401
 import app.models.leave_balance  # noqa: F401
 import app.models.email_otp  # noqa: F401
+import app.models.holiday  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -55,6 +56,7 @@ def _migrate_db() -> None:
         "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS billing VARCHAR NOT NULL DEFAULT 'Monthly'",
         "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS docs INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS date_of_joining VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:
@@ -108,9 +110,39 @@ def _seed_admin() -> None:
         db.close()
 
 
+def _seed_holidays() -> None:
+    """Seed default holidays for the current year if none exist."""
+    from app.models.holiday import Holiday
+    from datetime import datetime as _dt
+    year = _dt.now().year
+    db = SessionLocal()
+    try:
+        if db.query(Holiday).filter(Holiday.year == year).count() > 0:
+            return
+        defaults = [
+            ("Republic Day", f"{year}-01-26", "National Holiday"),
+            ("Holi", f"{year}-03-14", "Festival"),
+            ("Good Friday", f"{year}-04-18", "National Holiday"),
+            ("Ambedkar Jayanti", f"{year}-04-14", "National Holiday"),
+            ("Labour Day", f"{year}-05-01", "National Holiday"),
+            ("Independence Day", f"{year}-08-15", "National Holiday"),
+            ("Gandhi Jayanti", f"{year}-10-02", "National Holiday"),
+            ("Diwali", f"{year}-10-20", "Festival"),
+            ("Kannada Rajyotsava", f"{year}-11-01", "State Holiday"),
+            ("Christmas", f"{year}-12-25", "Festival"),
+        ]
+        for name, date, htype in defaults:
+            db.add(Holiday(name=name, date=date, type=htype, year=year))
+        db.commit()
+        logger.info("Seeded %d default holidays for %d", len(defaults), year)
+    finally:
+        db.close()
+
+
 Base.metadata.create_all(bind=engine)
 _migrate_db()
 _seed_admin()
+_seed_holidays()
 
 app = FastAPI(
     title="Artelus HRM API",

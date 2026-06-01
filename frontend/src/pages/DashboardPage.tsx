@@ -83,27 +83,27 @@ function HierarchyNode({ member, isLast, navigate }: { member: TeamMember; isLas
     <div className="flex flex-col items-center">
       <div
         onClick={() => isSelf && navigate('/profile')}
-        className={`flex flex-col items-center gap-1.5 px-3 py-2.5 rounded-xl transition cursor-default w-full max-w-[130px] ${
+        className={`flex items-center gap-2 px-2.5 py-2 rounded-lg transition cursor-default w-full max-w-[200px] ${
           isSelf
-            ? 'bg-gradient-to-b from-[#F47B35]/20 to-[#E8561E]/10 border border-[#F47B35]/40 cursor-pointer hover:border-[#F47B35]/70'
+            ? 'bg-gradient-to-r from-[#F47B35]/20 to-[#E8561E]/10 border border-[#F47B35]/40 cursor-pointer hover:border-[#F47B35]/70'
             : 'bg-white/[0.04] border border-white/10'
         }`}
       >
-        <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="md" />
-        <div className="text-center">
-          <p className={`text-xs font-bold leading-tight ${isSelf ? 'text-[#F47B35]' : 'text-white'}`}>
+        <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="sm" />
+        <div className="min-w-0">
+          <p className={`text-[11px] font-bold leading-tight truncate ${isSelf ? 'text-[#F47B35]' : 'text-white'}`}>
             {member.first_name} {member.last_name}
+            {isSelf && <span className="ml-1 text-[8px] text-[#F47B35]/70 font-semibold">YOU</span>}
           </p>
           {member.designation && (
-            <p className="text-[9px] text-gray-500 mt-0.5 leading-tight">{member.designation}</p>
+            <p className="text-[9px] text-gray-500 leading-tight truncate">{member.designation}</p>
           )}
-          {isSelf && <span className="text-[8px] text-[#F47B35]/70 font-semibold">YOU</span>}
         </div>
       </div>
       {!isLast && (
-        <div className="flex flex-col items-center my-1">
-          <div className="w-px h-3 bg-white/10" />
-          <ArrowUp size={10} className="text-white/20 -rotate-180" />
+        <div className="flex flex-col items-center my-0.5">
+          <div className="w-px h-2 bg-white/10" />
+          <ArrowUp size={8} className="text-white/20 -rotate-180" />
         </div>
       )}
     </div>
@@ -687,7 +687,7 @@ export default function DashboardPage() {
                 {/* Chain: top→bottom, topmost manager first */}
                 {hierarchy.chain.length > 0 && (
                   <div>
-                    <p className="text-[9px] text-gray-600 uppercase tracking-widest mb-2">Reporting Chain</p>
+                    <p className="text-[9px] text-gray-600 uppercase tracking-widest mb-1.5">Reporting Chain</p>
                     <div className="flex flex-col items-center gap-0">
                       {hierarchy.chain.map((member, idx) => (
                         <HierarchyNode
@@ -703,17 +703,17 @@ export default function DashboardPage() {
 
                 {/* Direct reports */}
                 {hierarchy.direct_reports.length > 0 && (
-                  <div className="mt-4 pt-4 border-t border-white/[0.06]">
-                    <p className="text-[9px] text-gray-600 uppercase tracking-widest mb-2 flex items-center gap-1">
+                  <div className="mt-2 pt-2 border-t border-white/[0.06]">
+                    <p className="text-[9px] text-gray-600 uppercase tracking-widest mb-1.5 flex items-center gap-1">
                       <Users size={9} /> Direct Reports ({hierarchy.direct_reports.length})
                     </p>
-                    <div className="space-y-2">
+                    <div className="space-y-1">
                       {hierarchy.direct_reports.map(member => (
-                        <div key={member.id} className="flex items-center gap-2.5 p-2 rounded-lg bg-white/[0.04] border border-white/10">
+                        <div key={member.id} className="flex items-center gap-2 p-1.5 rounded-lg bg-white/[0.04] border border-white/10">
                           <Avatar name={`${member.first_name} ${member.last_name}`} photo={member.photo_url} size="sm" />
-                          <div>
-                            <p className="text-xs font-semibold text-white">{member.first_name} {member.last_name}</p>
-                            {member.designation && <p className="text-[9px] text-gray-500">{member.designation}</p>}
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-white truncate">{member.first_name} {member.last_name}</p>
+                            {member.designation && <p className="text-[9px] text-gray-500 truncate">{member.designation}</p>}
                           </div>
                         </div>
                       ))}
