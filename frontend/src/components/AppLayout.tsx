@@ -40,6 +40,7 @@ const PM_NAV: NavItem[] = [
   { path: '/pm/teams', icon: Users, label: 'Teams' },
   { path: '/pm/assignment', icon: UserCheck, label: 'Assignments' },
   { path: '/pm/tasks', icon: CheckSquare, label: 'Tasks' },
+  { path: '/pm/leaves', icon: Calendar, label: 'Leave Requests' },
   { path: '/pm/reports', icon: BarChart2, label: 'Reports' },
   { path: '/pm/productivity', icon: TrendingUp, label: 'Productivity' },
 ]

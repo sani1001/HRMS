@@ -39,9 +39,19 @@ const HOLIDAYS = [
 ]
 
 const STATUS_STYLES: Record<string, string> = {
-  approved: 'text-green-400 bg-green-500/10 border-green-500/20',
-  rejected: 'text-red-400 bg-red-500/10 border-red-500/20',
-  pending: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+  approved:    'text-green-400 bg-green-500/10 border-green-500/20',
+  rejected:    'text-red-400 bg-red-500/10 border-red-500/20',
+  pending:     'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+  pm_approved: 'text-blue-400 bg-blue-500/10 border-blue-500/20',
+  pm_rejected: 'text-red-400 bg-red-500/10 border-red-500/20',
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  approved:    'Approved',
+  rejected:    'Rejected',
+  pending:     'Pending',
+  pm_approved: 'PM Approved',
+  pm_rejected: 'Rejected by PM',
 }
 
 function getBalanceForType(balance: LeaveBalance | null, type: string): { remaining: number; total: number } | null {
@@ -365,8 +375,8 @@ export default function LeavePage() {
                       <p className="text-[10px] text-gray-500">{leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}</p>
                       {leave.reason && <p className="text-[10px] text-gray-600 italic mt-0.5">"{leave.reason}"</p>}
                     </div>
-                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border capitalize ${STATUS_STYLES[leave.status] ?? ''}`}>
-                      {leave.status}
+                    <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${STATUS_STYLES[leave.status] ?? ''}`}>
+                      {STATUS_LABEL[leave.status] ?? leave.status}
                     </span>
                   </div>
                 ))}

@@ -568,3 +568,147 @@ def list_employees(
     )
     return [{"id": u.id, "name": f"{u.first_name} {u.last_name}", "role": u.role, "email": u.email}
             for u in users]
+
+
+# ─────────────────────────────────────────────────────────────
+# PM LEAVE MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+def _find_team_member_ids(pm_user_id: int, db: Session) -> list:
+    """BFS down the manager chain to find all employees who report to this PM."""
+    from app.models.employee_profile import EmployeeProfile
+    all_profiles = db.query(EmployeeProfile).all()
+    manages: dict = {}
+    for p in all_profiles:
+        if p.manager_id:
+            manages.setdefault(p.manager_id, []).append(p.user_id)
+    result = []
+    queue = [pm_user_id]
+    visited = {pm_user_id}
+    while queue:
+        current = queue.pop(0)
+        for uid in manages.get(current, []):
+            if uid not in visited:
+                visited.add(uid)
+                result.append(uid)
+                queue.append(uid)
+    return result
+
+
+@router.get("/leaves")
+def pm_team_leaves(
+    status: str = Query(None),
+    current_user: User = Depends(_pm_required),
+    db: Session = Depends(get_db),
+):
+    from app.models.leave import Leave
+    from app.models.employee_profile import EmployeeProfile
+    team_ids = _find_team_member_ids(current_user.id, db)
+    if not team_ids:
+        return []
+    q = db.query(Leave).filter(Leave.user_id.in_(team_ids))
+    if status:
+        q = q.filter(Leave.status == status)
+    leaves = q.order_by(Leave.id.desc()).all()
+    result = []
+    for lv in leaves:
+        u = lv.user
+        p = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == lv.user_id).first()
+        result.append({
+            "id": lv.id,
+            "user_id": lv.user_id,
+            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+            "employee_email": u.email if u else None,
+            "designation": p.designation if p else None,
+            "department": p.department if p else None,
+            "leave_type": lv.leave_type,
+            "start_date": lv.start_date.isoformat(),
+            "end_date": lv.end_date.isoformat(),
+            "reason": lv.reason,
+            "status": lv.status,
+            "days": (lv.end_date - lv.start_date).days + 1,
+        })
+    return result
+
+
+@router.post("/leaves/{leave_id}/approve")
+def pm_approve_leave(
+    leave_id: int,
+    current_user: User = Depends(_pm_required),
+    db: Session = Depends(get_db),
+):
+    from app.models.leave import Leave
+    from app.core.email import send_email, leave_pm_decision_to_hr_html
+    lv = db.query(Leave).filter(Leave.id == leave_id).first()
+    if not lv:
+        raise HTTPException(status_code=404, detail="Leave not found")
+    if lv.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
+    # Verify this employee is in PM's team
+    team_ids = _find_team_member_ids(current_user.id, db)
+    if lv.user_id not in team_ids:
+        raise HTTPException(status_code=403, detail="This employee is not in your team")
+    lv.status = "pm_approved"
+    db.commit()
+    # Email all HR users
+    employee = lv.user
+    pm_name = f"{current_user.first_name} {current_user.last_name}"
+    employee_name = f"{employee.first_name} {employee.last_name}" if employee else "Employee"
+    days = (lv.end_date - lv.start_date).days + 1
+    hr_users = db.query(User).filter(
+        User.role.in_(("hr", "product_owner")),
+        User.is_active == True,  # noqa: E712
+    ).all()
+    html = leave_pm_decision_to_hr_html(
+        employee_name, pm_name, lv.leave_type,
+        lv.start_date.isoformat(), lv.end_date.isoformat(), days,
+    )
+    for hr in hr_users:
+        send_email(hr.email, f"PM Approved — HR Action Needed ({employee_name})", html)
+    return {"status": "pm_approved"}
+
+
+@router.post("/leaves/{leave_id}/reject")
+def pm_reject_leave(
+    leave_id: int,
+    current_user: User = Depends(_pm_required),
+    db: Session = Depends(get_db),
+):
+    from app.models.leave import Leave
+    from app.models.leave_balance import LeaveBalance
+    from app.core.email import send_email, leave_pm_rejected_html
+    from app.api.v1.endpoints.leaves import _BALANCE_MAP
+    lv = db.query(Leave).filter(Leave.id == leave_id).first()
+    if not lv:
+        raise HTTPException(status_code=404, detail="Leave not found")
+    if lv.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
+    team_ids = _find_team_member_ids(current_user.id, db)
+    if lv.user_id not in team_ids:
+        raise HTTPException(status_code=403, detail="This employee is not in your team")
+    days = (lv.end_date - lv.start_date).days + 1
+    leave_type = lv.leave_type.lower()
+    lv.status = "pm_rejected"
+    db.commit()
+    # Restore balance
+    if leave_type in _BALANCE_MAP:
+        balance = db.query(LeaveBalance).filter(
+            LeaveBalance.user_id == lv.user_id,
+            LeaveBalance.year == lv.start_date.year,
+        ).first()
+        if balance:
+            _, used_field = _BALANCE_MAP[leave_type]
+            setattr(balance, used_field, max(0, getattr(balance, used_field) - days))
+            db.commit()
+    # Email employee
+    employee = lv.user
+    if employee and employee.email:
+        send_email(
+            employee.email,
+            "Leave Request Rejected by Project Manager",
+            leave_pm_rejected_html(
+                employee.first_name, lv.leave_type,
+                lv.start_date.isoformat(), lv.end_date.isoformat(), days,
+            ),
+        )
+    return {"status": "pm_rejected"}

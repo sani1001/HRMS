@@ -373,7 +373,7 @@ def approve_leave(
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
     if not lv:
         raise HTTPException(status_code=404, detail="Leave not found")
-    if lv.status != "pending":
+    if lv.status not in ("pending", "pm_approved"):
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
     lv.status = "approved"
     db.commit()
@@ -401,7 +401,7 @@ def reject_leave(
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
     if not lv:
         raise HTTPException(status_code=404, detail="Leave not found")
-    if lv.status != "pending":
+    if lv.status not in ("pending", "pm_approved"):
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
     days = (lv.end_date - lv.start_date).days + 1
     leave_type = lv.leave_type.lower()

@@ -19,6 +19,29 @@ def _get_or_create_profile(user: User, db: Session) -> EmployeeProfile:
     return profile
 
 
+@router.get("/employees")
+def list_employees_basic(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """All active non-system users — used for the manager dropdown in profile edit."""
+    users = db.query(User).filter(
+        User.is_active == True,  # noqa: E712
+        User.is_system == False,  # noqa: E712
+        User.id != current_user.id,
+    ).order_by(User.first_name).all()
+    return [
+        {
+            "id": u.id,
+            "name": f"{u.first_name} {u.last_name}",
+            "role": u.role,
+            "designation": u.profile.designation if u.profile else None,
+            "department": u.profile.department if u.profile else None,
+        }
+        for u in users
+    ]
+
+
 @router.get("/me", response_model=ProfileResponse)
 def get_my_profile(
     current_user: User = Depends(get_current_user),

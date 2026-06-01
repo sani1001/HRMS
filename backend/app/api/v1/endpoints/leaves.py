@@ -6,7 +6,12 @@ from pydantic import BaseModel
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
-from app.core.email import send_email, new_leave_request_email_html
+from app.core.email import (
+    send_email,
+    new_leave_request_email_html,
+    leave_manager_notify_html,
+    leave_pm_action_html,
+)
 from app.models.user import User
 from app.models.leave import Leave
 from app.models.leave_balance import LeaveBalance
@@ -89,6 +94,32 @@ def _balance_dict(balance: LeaveBalance) -> dict:
         "sick": {"total": balance.sick_total, "used": balance.sick_used, "remaining": sick_remaining},
         "paid": {"total": balance.paid_total, "used": balance.paid_used, "remaining": paid_remaining},
     }
+
+
+def _find_manager_and_pm(user_id: int, db: Session) -> tuple:
+    """Walk up the manager chain. Returns (immediate_manager, nearest_project_manager)."""
+    from app.models.employee_profile import EmployeeProfile
+    immediate: User | None = None
+    pm: User | None = None
+    current_id = user_id
+    visited: set = set()
+    for _ in range(10):
+        if current_id in visited:
+            break
+        visited.add(current_id)
+        profile = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == current_id).first()
+        if not profile or not profile.manager_id:
+            break
+        manager = db.query(User).filter(User.id == profile.manager_id).first()
+        if not manager:
+            break
+        if immediate is None:
+            immediate = manager
+        if manager.role in ("project_manager", "product_owner") and pm is None:
+            pm = manager
+            break
+        current_id = manager.id
+    return immediate, pm
 
 
 class LeaveRequest(BaseModel):
@@ -191,19 +222,36 @@ def apply_leave(
     db.commit()
     db.refresh(lv)
 
-    # Notify all HR/product_owner users
-    hr_users = db.query(User).filter(
-        User.role.in_(("hr", "product_owner")),
-        User.is_active == True,  # noqa: E712
-    ).all()
     employee_name = f"{current_user.first_name} {current_user.last_name}"
-    html = new_leave_request_email_html(
-        employee_name, leave_type,
-        start.isoformat(), end.isoformat(),
-        days, data.reason,
-    )
-    for hr in hr_users:
-        send_email(hr.email, f"New Leave Request — {employee_name}", html)
+    immediate_manager, pm = _find_manager_and_pm(current_user.id, db)
+
+    if pm:
+        # Notify immediate manager (FYI only)
+        if immediate_manager and immediate_manager.email and immediate_manager.id != pm.id:
+            send_email(
+                immediate_manager.email,
+                f"Leave Request — {employee_name} (FYI)",
+                leave_manager_notify_html(employee_name, leave_type, start.isoformat(), end.isoformat(), days, data.reason),
+            )
+        # Notify PM — action required
+        send_email(
+            pm.email,
+            f"Leave Approval Required — {employee_name}",
+            leave_pm_action_html(employee_name, leave_type, start.isoformat(), end.isoformat(), days, data.reason),
+        )
+    else:
+        # No PM in chain — notify HR directly (fallback)
+        hr_users = db.query(User).filter(
+            User.role.in_(("hr", "product_owner")),
+            User.is_active == True,  # noqa: E712
+        ).all()
+        html = new_leave_request_email_html(
+            employee_name, leave_type,
+            start.isoformat(), end.isoformat(),
+            days, data.reason,
+        )
+        for hr in hr_users:
+            send_email(hr.email, f"New Leave Request — {employee_name}", html)
 
     return {
         "id": lv.id,
@@ -223,8 +271,8 @@ def cancel_leave(
     lv = db.query(Leave).filter(Leave.id == leave_id, Leave.user_id == current_user.id).first()
     if not lv:
         raise HTTPException(status_code=404, detail="Leave not found")
-    if lv.status != "pending":
-        raise HTTPException(status_code=400, detail="Only pending leaves can be cancelled")
+    if lv.status not in ("pending", "pm_approved"):
+        raise HTTPException(status_code=400, detail="Only pending or PM-approved leaves can be cancelled")
 
     # Restore balance
     leave_type = lv.leave_type.lower()

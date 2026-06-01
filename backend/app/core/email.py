@@ -120,6 +120,73 @@ def salary_published_email_html(first_name: str, month: str, year: int, gross: f
     return _base_html("Salary Slip Available", rows)
 
 
+
+
+def leave_manager_notify_html(employee_name: str, leave_type: str, start_date: str, end_date: str, days: int, reason: str | None) -> str:
+    lt = leave_type.replace("_", " ").title()
+    r_row = f'<tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Reason</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{reason or "Not provided"}</td></tr>'
+    rows = f"""
+<p>This is an <strong>FYI notification</strong>. Your team member <strong>{employee_name}</strong> has applied for leave.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+  {r_row}
+</table>
+<p class="note">No action needed. The Project Manager will review this request.</p>"""
+    return _base_html(f"Leave Request — {employee_name} (FYI)", rows)
+
+
+def leave_pm_action_html(employee_name: str, leave_type: str, start_date: str, end_date: str, days: int, reason: str | None) -> str:
+    lt = leave_type.replace("_", " ").title()
+    r_row = f'<tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Reason</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{reason or "Not provided"}</td></tr>'
+    rows = f"""
+<p><strong>Action Required.</strong> <strong>{employee_name}</strong> has applied for leave and requires your approval.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+  {r_row}
+</table>
+<p>Log in to the <strong>PM Panel &#x2192; Leave Requests</strong> to approve or reject.</p>"""
+    return _base_html(f"Leave Approval Required — {employee_name}", rows)
+
+
+def leave_pm_decision_to_hr_html(employee_name: str, pm_name: str, leave_type: str, start_date: str, end_date: str, days: int) -> str:
+    lt = leave_type.replace("_", " ").title()
+    rows = f"""
+<p>Project Manager <strong>{pm_name}</strong> has approved a leave request. <strong>HR final approval</strong> is now required.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Approved By</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{pm_name} (Project Manager)</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Leave Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+</table>
+<p>Log in to <strong>HR Portal &#x2192; Leave Approval</strong> to give final approval.</p>"""
+    return _base_html(f"PM Approved — HR Action Needed ({employee_name})", rows)
+
+
+def leave_pm_rejected_html(first_name: str, leave_type: str, start_date: str, end_date: str, days: int) -> str:
+    lt = leave_type.replace("_", " ").title()
+    rows = f"""
+<p>Hi <strong>{first_name}</strong>,</p>
+<p>Your leave request has been <strong>rejected by your Project Manager</strong>.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Leave Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+</table>
+<p>Please contact your Project Manager for more information.</p>"""
+    return _base_html("Leave Request Rejected by Project Manager", rows)
+
+
 def salary_slip_pdf_email_html(first_name: str, month: str, year: int) -> str:
     rows = f"""
 <p>Hi <strong>{first_name}</strong>,</p>
