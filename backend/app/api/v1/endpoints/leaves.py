@@ -32,6 +32,27 @@ _BALANCE_MAP: dict[str, tuple[str, str]] = {
 }
 
 
+def _casual_leave_for_year(user: User, year: int, db: Session) -> int:
+    """1 casual leave per month. Prorated from joining month if joined in current year."""
+    from app.models.employee_profile import EmployeeProfile
+    joining_date = None
+    profile = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == user.id).first()
+    if profile and getattr(profile, 'date_of_joining', None):
+        try:
+            from datetime import date as _date
+            joining_date = _date.fromisoformat(str(profile.date_of_joining))
+        except Exception:
+            pass
+    if not joining_date and user.created_at:
+        created = user.created_at
+        joining_date = created.date() if hasattr(created, 'date') else None
+    if not joining_date or joining_date.year < year:
+        return CASUAL_LEAVE_TOTAL          # full year — 12
+    elif joining_date.year == year:
+        return max(1, 13 - joining_date.month)   # e.g. June → 13-6 = 7
+    return 0  # joined after this year
+
+
 def _years_of_service(user: User, db: Session = None) -> float:
     # Prefer explicit joining date set by HR
     if db:
@@ -56,6 +77,7 @@ def _years_of_service(user: User, db: Session = None) -> float:
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
     paid_total = PAID_LEAVE_TOTAL if _years_of_service(user, db) >= PAID_LEAVE_SERVICE_YEARS else 0
+    casual_total = _casual_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
         LeaveBalance.year == year,
@@ -63,7 +85,7 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
     if not balance:
         balance = LeaveBalance(
             user_id=user.id, year=year,
-            casual_total=CASUAL_LEAVE_TOTAL, casual_used=0,
+            casual_total=casual_total, casual_used=0,
             sick_total=SICK_LEAVE_TOTAL, sick_used=0,
             paid_total=paid_total, paid_used=0,
         )
@@ -72,8 +94,8 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         db.refresh(balance)
     else:
         changed = False
-        if balance.casual_total != CASUAL_LEAVE_TOTAL:
-            balance.casual_total = CASUAL_LEAVE_TOTAL
+        if balance.casual_total != casual_total:
+            balance.casual_total = casual_total
             changed = True
         if balance.sick_total != SICK_LEAVE_TOTAL:
             balance.sick_total = SICK_LEAVE_TOTAL

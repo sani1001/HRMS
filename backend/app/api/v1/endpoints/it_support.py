@@ -229,6 +229,8 @@ def add_comment(
     )
     if not ticket:
         raise HTTPException(404, "Ticket not found")
+    if ticket.status == "closed":
+        raise HTTPException(400, "Cannot add comments to a closed ticket")
     comment = TicketComment(
         ticket_id=ticket_id,
         author_id=current_user.id,

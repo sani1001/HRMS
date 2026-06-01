@@ -428,27 +428,33 @@ export default function ITManagerPage() {
                               ))}
                             </div>
                           )}
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={commentTexts[ticket.id] ?? ''}
-                              onChange={(e: ChangeEvent<HTMLInputElement>) =>
-                                setCommentTexts(prev => ({ ...prev, [ticket.id]: e.target.value }))
-                              }
-                              onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
-                                if (e.key === 'Enter') handleAddComment(ticket.id)
-                              }}
-                              placeholder="Reply to this ticket…"
-                              className="flex-1 bg-[#111827] border border-white/[0.10] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/40 transition"
-                            />
-                            <button
-                              onClick={() => handleAddComment(ticket.id)}
-                              disabled={!commentTexts[ticket.id]?.trim() || commentLoading[ticket.id]}
-                              className="px-3 py-2 rounded-lg bg-[#F47B35]/80 hover:bg-[#F47B35] disabled:opacity-40 transition"
-                            >
-                              <Send size={12} className="text-white" />
-                            </button>
-                          </div>
+                          {ticket.status === 'closed' ? (
+                            <div className="flex items-center justify-center py-2 px-3 rounded-lg bg-white/[0.03] border border-white/[0.07]">
+                              <p className="text-[10px] text-gray-600">Ticket is closed — comments disabled.</p>
+                            </div>
+                          ) : (
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={commentTexts[ticket.id] ?? ''}
+                                onChange={(e: ChangeEvent<HTMLInputElement>) =>
+                                  setCommentTexts(prev => ({ ...prev, [ticket.id]: e.target.value }))
+                                }
+                                onKeyDown={(e: KeyboardEvent<HTMLInputElement>) => {
+                                  if (e.key === 'Enter') handleAddComment(ticket.id)
+                                }}
+                                placeholder="Reply to this ticket…"
+                                className="flex-1 bg-[#111827] border border-white/[0.10] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/40 transition"
+                              />
+                              <button
+                                onClick={() => handleAddComment(ticket.id)}
+                                disabled={!commentTexts[ticket.id]?.trim() || commentLoading[ticket.id]}
+                                className="px-3 py-2 rounded-lg bg-[#F47B35]/80 hover:bg-[#F47B35] disabled:opacity-40 transition"
+                              >
+                                <Send size={12} className="text-white" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
