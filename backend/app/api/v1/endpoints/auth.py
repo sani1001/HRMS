@@ -1,4 +1,5 @@
 import secrets
+import random
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -6,10 +7,11 @@ from pydantic import BaseModel, EmailStr
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password, create_access_token
 from app.core.config import settings
-from app.core.email import send_email, welcome_email_html, reset_password_email_html
+from app.core.email import send_email, welcome_email_html, reset_password_email_html, otp_email_html
 from app.models.user import User
 from app.models.registration_token import RegistrationToken
 from app.models.password_reset_token import PasswordResetToken
+from app.models.email_otp import EmailOTP
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserResponse
 from app.api.dependencies.auth import get_current_user
 
@@ -18,10 +20,76 @@ router = APIRouter()
 ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager", "it_manager"}
 
 
+class SendOTPRequest(BaseModel):
+    email: str
+
+
+class VerifyOTPRequest(BaseModel):
+    email: str
+    otp: str
+
+
+@router.post("/send-otp")
+def send_registration_otp(payload: SendOTPRequest, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    if not email or '@' not in email:
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="This email is already registered")
+    # Delete old unverified OTPs for this email
+    db.query(EmailOTP).filter(EmailOTP.email == email, EmailOTP.is_verified == False).delete()  # noqa: E712
+    db.commit()
+    otp = str(random.randint(100000, 999999))
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+    record = EmailOTP(email=email, otp=otp, expires_at=expires_at)
+    db.add(record)
+    db.commit()
+    sent = send_email(email, "Your Registration OTP — Artelus HRM", otp_email_html(otp))
+    if not sent:
+        raise HTTPException(status_code=503, detail="Failed to send OTP email. Please check SMTP configuration.")
+    return {"message": "OTP sent to your email address"}
+
+
+@router.post("/verify-otp")
+def verify_registration_otp(payload: VerifyOTPRequest, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    record = (
+        db.query(EmailOTP)
+        .filter(EmailOTP.email == email, EmailOTP.otp == payload.otp.strip(), EmailOTP.is_verified == False)  # noqa: E712
+        .first()
+    )
+    if not record:
+        raise HTTPException(status_code=400, detail="Invalid OTP. Please check the code and try again.")
+    if record.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="OTP has expired. Please request a new one.")
+    verification_token = secrets.token_urlsafe(32)
+    record.is_verified = True
+    record.verification_token = verification_token
+    # Extend expiry so they have 1 hour to complete registration
+    record.expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+    db.commit()
+    return {"verification_token": verification_token}
+
+
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if db.query(User).filter(User.email == payload.email).first():
         raise HTTPException(status_code=400, detail="Email already registered")
+
+    # Validate email OTP verification token
+    otp_record = (
+        db.query(EmailOTP)
+        .filter(
+            EmailOTP.email == payload.email,
+            EmailOTP.verification_token == payload.otp_verification_token,
+            EmailOTP.is_verified == True,  # noqa: E712
+        )
+        .first()
+    )
+    if not otp_record:
+        raise HTTPException(status_code=400, detail="Email not verified. Please verify your email with OTP before registering.")
+    if otp_record.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Email verification expired. Please verify your email again.")
 
     if payload.role in ROLES_REQUIRING_TOKEN:
         if not payload.access_token:

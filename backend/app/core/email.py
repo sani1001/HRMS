@@ -215,3 +215,18 @@ def claim_status_email_html(first_name: str, claim_type: str, amount: float, new
 </table>
 <p>Log in to the portal to track your claim.</p>"""
     return _base_html("Reimbursement Claim Update", rows)
+
+
+def otp_email_html(otp: str, expiry_minutes: int = 10) -> str:
+    rows = f"""
+<p>You have requested to register on the <strong>Artelus HRM Portal</strong>.</p>
+<p>Use the OTP below to verify your email address. This code expires in <strong>{expiry_minutes} minutes</strong>.</p>
+<div style="text-align:center;margin:28px 0;">
+  <div style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);border-radius:14px;padding:18px 40px;">
+    <span style="font-size:36px;font-weight:900;letter-spacing:10px;color:#fff;font-family:'Courier New',monospace;">{otp}</span>
+  </div>
+</div>
+<p class="note">Never share this OTP with anyone. Artelus HRM staff will never ask for your OTP.</p>
+<p class="note">If you did not request this, please ignore this email.</p>"""
+    return _base_html("Email Verification OTP", rows)
+

@@ -10,6 +10,7 @@ class RegisterRequest(BaseModel):
     password: str
     role: str = "employee"
     access_token: Optional[str] = None
+    otp_verification_token: str
 
     @field_validator('email')
     @classmethod
