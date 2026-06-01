@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Eye, EyeOff, ChevronDown, FileText, Upload, ExternalLink, CheckCircle2 } from 'lucide-react'
+import {
+  Eye, EyeOff, ChevronDown, FileText, Upload,
+  ExternalLink, CheckCircle2, Plus, X, User,
+} from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface SlipRow {
@@ -16,7 +19,10 @@ interface SlipRow {
   pdf_url: string | null
 }
 
+interface EmpOption { id: number; name: string; email: string }
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const MONTH_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
 export default function HRSalaryPage() {
   const [slips, setSlips] = useState<SlipRow[]>([])
@@ -26,6 +32,19 @@ export default function HRSalaryPage() {
   const [toggling, setToggling] = useState<number | null>(null)
   const [uploading, setUploading] = useState<number | null>(null)
   const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
+
+  // Upload modal state
+  const [showUpload, setShowUpload] = useState(false)
+  const [employees, setEmployees] = useState<EmpOption[]>([])
+  const [uploadForm, setUploadForm] = useState({
+    user_id: '',
+    month: String(new Date().getMonth() + 1),
+    year: String(new Date().getFullYear()),
+  })
+  const [uploadFile, setUploadFile] = useState<File | null>(null)
+  const [uploadLoading, setUploadLoading] = useState(false)
+  const [uploadError, setUploadError] = useState('')
+  const newFileRef = useRef<HTMLInputElement>(null)
 
   const load = () => {
     setLoading(true)
@@ -40,48 +59,77 @@ export default function HRSalaryPage() {
 
   useEffect(() => { load() }, [year, month])
 
+  // Load employee list once
+  useEffect(() => {
+    api.get<{ id: number; first_name: string; last_name: string; email: string }[]>('/hr/employees')
+      .then(data => setEmployees(data.map(e => ({
+        id: e.id,
+        name: `${e.first_name} ${e.last_name}`,
+        email: e.email,
+      })))).catch(() => {})
+  }, [])
+
   const togglePublish = async (id: number) => {
     setToggling(id)
     try {
       const res = await api.patch<{ is_published: boolean }>(`/hr/salary/slips/${id}/publish`)
       setSlips(prev => prev.map(s => s.id === id ? { ...s, is_published: res.is_published } : s))
-    } catch {}
-    setToggling(null)
+    } catch {} finally { setToggling(null) }
   }
 
   const handlePdfUpload = async (slipId: number, file: File) => {
-    if (file.type !== 'application/pdf') {
-      alert('Only PDF files are allowed')
-      return
-    }
+    if (file.type !== 'application/pdf') { alert('Only PDF files are allowed'); return }
     setUploading(slipId)
     try {
       const fd = new FormData()
       fd.append('file', file)
       const token = sessionStorage.getItem('access_token')
       const res = await fetch(`/api/v1/hr/salary/slips/${slipId}/upload-pdf`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
       })
       if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
       const { pdf_url } = await res.json()
       setSlips(prev => prev.map(s => s.id === slipId ? { ...s, pdf_url } : s))
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Upload failed')
-    } finally {
-      setUploading(null)
-    }
+    } finally { setUploading(null) }
+  }
+
+  const handleNewUpload = async () => {
+    if (!uploadForm.user_id) { setUploadError('Please select an employee'); return }
+    if (!uploadFile) { setUploadError('Please select a PDF file'); return }
+    if (uploadFile.type !== 'application/pdf') { setUploadError('Only PDF files allowed'); return }
+
+    setUploadLoading(true); setUploadError('')
+    try {
+      const fd = new FormData()
+      fd.append('user_id', uploadForm.user_id)
+      fd.append('month', uploadForm.month)
+      fd.append('year', uploadForm.year)
+      fd.append('file', uploadFile)
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch('/api/v1/hr/salary/slips/upload-new', {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
+      })
+      if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
+      setShowUpload(false)
+      setUploadFile(null)
+      setUploadForm({ user_id: '', month: String(new Date().getMonth() + 1), year: String(new Date().getFullYear()) })
+      load()
+    } catch (e: unknown) {
+      setUploadError(e instanceof Error ? e.message : 'Upload failed')
+    } finally { setUploadLoading(false) }
   }
 
   const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`
   const years = Array.from({ length: 4 }, (_, i) => new Date().getFullYear() - i)
-
   const showLoading = useDelayedLoading(loading)
+
   return (
     <AppLayout title="Salary Slip Release">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
 
+        {/* Toolbar */}
         <div className="flex flex-wrap gap-3 mb-5">
           <div className="relative">
             <select value={year} onChange={e => setYear(+e.target.value)}
@@ -98,26 +146,45 @@ export default function HRSalaryPage() {
             </select>
             <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
           </div>
-          <div className="flex items-center gap-3 ml-auto text-xs text-gray-500">
+          <div className="flex items-center gap-3 text-xs text-gray-500">
             <span className="flex items-center gap-1.5"><Eye size={12} className="text-green-400" /> Published: {slips.filter(s => s.is_published).length}</span>
             <span className="flex items-center gap-1.5"><EyeOff size={12} className="text-gray-500" /> Draft: {slips.filter(s => !s.is_published).length}</span>
           </div>
+          <button
+            onClick={() => { setShowUpload(true); setUploadError('') }}
+            className="ml-auto flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm hover:from-[#FF9A5C] hover:to-[#F47B35] transition"
+          >
+            <Plus size={15} /> Upload Payslip
+          </button>
         </div>
 
+        {/* Table */}
         <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
           {showLoading ? (
             <div className="flex items-center justify-center py-16">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>
           ) : slips.length === 0 ? (
-            <div className="text-center py-16 text-gray-600 text-sm">No salary slips found</div>
+            <div className="flex flex-col items-center justify-center py-16 text-center">
+              <div className="w-14 h-14 rounded-2xl bg-[#F47B35]/10 border border-[#F47B35]/20 flex items-center justify-center mb-4">
+                <FileText size={24} className="text-[#F47B35]" />
+              </div>
+              <p className="text-white font-semibold mb-1">No payslips yet</p>
+              <p className="text-gray-500 text-sm mb-4">Upload a payslip to get started. Employees will be notified by email.</p>
+              <button
+                onClick={() => { setShowUpload(true); setUploadError('') }}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm"
+              >
+                <Plus size={15} /> Upload First Payslip
+              </button>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.07]">
                     {['Employee', 'Period', 'Gross', 'Net Pay', 'Status', 'Slip PDF', 'Action'].map(h => (
-                      <th key={h} className="text-left px-4 py-3 text-[10px] font-bold tracking-widest uppercase text-gray-500">{h}</th>
+                      <th key={h} className="text-left px-4 py-3 text-[10px] font-bold tracking-widests uppercase text-gray-500">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -138,50 +205,34 @@ export default function HRSalaryPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <input
-                          type="file"
-                          accept="application/pdf"
-                          className="hidden"
+                        <input type="file" accept="application/pdf" className="hidden"
                           ref={el => { fileInputRefs.current[s.id] = el }}
-                          onChange={e => {
-                            const f = e.target.files?.[0]
-                            if (f) handlePdfUpload(s.id, f)
-                            e.target.value = ''
-                          }}
+                          onChange={e => { const f = e.target.files?.[0]; if (f) handlePdfUpload(s.id, f); e.target.value = '' }}
                         />
                         {uploading === s.id ? (
                           <span className="flex items-center gap-1.5 text-[10px] text-[#F47B35]">
-                            <div className="w-3 h-3 border border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
-                            Uploading…
+                            <div className="w-3 h-3 border border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" /> Uploading…
                           </span>
                         ) : s.pdf_url ? (
                           <div className="flex items-center gap-1.5">
                             <a href={s.pdf_url} target="_blank" rel="noopener noreferrer"
                               className="flex items-center gap-1 text-[10px] text-green-400 hover:text-green-300 transition">
-                              <CheckCircle2 size={12} />
-                              <ExternalLink size={10} />
-                              View
+                              <CheckCircle2 size={12} /><ExternalLink size={10} /> View
                             </a>
-                            <button
-                              onClick={() => fileInputRefs.current[s.id]?.click()}
-                              className="text-[10px] text-gray-500 hover:text-white transition ml-1"
-                              title="Replace PDF">
+                            <button onClick={() => fileInputRefs.current[s.id]?.click()}
+                              className="text-[10px] text-gray-500 hover:text-white transition ml-1" title="Replace PDF">
                               <Upload size={11} />
                             </button>
                           </div>
                         ) : (
-                          <button
-                            onClick={() => fileInputRefs.current[s.id]?.click()}
+                          <button onClick={() => fileInputRefs.current[s.id]?.click()}
                             className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 text-[10px] font-bold transition">
-                            <FileText size={11} />
-                            Upload PDF
+                            <FileText size={11} /> Upload PDF
                           </button>
                         )}
                       </td>
                       <td className="px-4 py-3">
-                        <button
-                          disabled={toggling === s.id}
-                          onClick={() => togglePublish(s.id)}
+                        <button disabled={toggling === s.id} onClick={() => togglePublish(s.id)}
                           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 border ${
                             s.is_published
                               ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
@@ -197,6 +248,100 @@ export default function HRSalaryPage() {
             </div>
           )}
         </div>
+
+        {/* Upload Payslip Modal */}
+        {showUpload && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
+              <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
+                <h3 className="font-bold text-white flex items-center gap-2">
+                  <FileText size={16} className="text-[#F47B35]" /> Upload Payslip
+                </h3>
+                <button onClick={() => { setShowUpload(false); setUploadFile(null) }}
+                  className="text-gray-500 hover:text-white transition"><X size={18} /></button>
+              </div>
+              <div className="p-6 space-y-4">
+
+                {/* Employee */}
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5 flex items-center gap-1">
+                    <User size={10} /> Employee
+                  </label>
+                  <select
+                    value={uploadForm.user_id}
+                    onChange={e => setUploadForm(p => ({ ...p, user_id: e.target.value }))}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                  >
+                    <option value="">— Select employee —</option>
+                    {employees.map(e => (
+                      <option key={e.id} value={e.id}>{e.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Month + Year */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Month</label>
+                    <select value={uploadForm.month} onChange={e => setUploadForm(p => ({ ...p, month: e.target.value }))}
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
+                      {MONTH_FULL.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Year</label>
+                    <select value={uploadForm.year} onChange={e => setUploadForm(p => ({ ...p, year: e.target.value }))}
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
+                      {years.map(y => <option key={y} value={y}>{y}</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                {/* File picker */}
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Payslip PDF</label>
+                  <input type="file" accept="application/pdf" ref={newFileRef} className="hidden"
+                    onChange={e => { const f = e.target.files?.[0]; setUploadFile(f ?? null); setUploadError('') }} />
+                  <button type="button" onClick={() => newFileRef.current?.click()}
+                    className={`w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed transition text-sm font-semibold ${
+                      uploadFile
+                        ? 'border-green-500/40 bg-green-500/5 text-green-400'
+                        : 'border-white/[0.15] bg-white/[0.02] text-gray-400 hover:border-[#F47B35]/40 hover:text-[#F47B35]'
+                    }`}>
+                    {uploadFile ? (
+                      <><CheckCircle2 size={16} /> {uploadFile.name}</>
+                    ) : (
+                      <><Upload size={16} /> Click to select PDF</>
+                    )}
+                  </button>
+                  {uploadFile && (
+                    <p className="text-[10px] text-gray-600 mt-1">{(uploadFile.size / 1024).toFixed(0)} KB</p>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/15 text-blue-400 text-xs">
+                  The employee will receive an email notification and the payslip will be visible in their Finance section.
+                </div>
+
+                {uploadError && <p className="text-red-400 text-xs">{uploadError}</p>}
+
+                <div className="flex gap-2 pt-1">
+                  <button onClick={handleNewUpload} disabled={uploadLoading || !uploadForm.user_id || !uploadFile}
+                    className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-50 transition hover:from-[#FF9A5C] hover:to-[#F47B35]">
+                    {uploadLoading
+                      ? <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Uploading…</>
+                      : <><Upload size={14} /> Upload & Notify Employee</>
+                    }
+                  </button>
+                  <button onClick={() => { setShowUpload(false); setUploadFile(null) }}
+                    className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </AppLayout>
   )

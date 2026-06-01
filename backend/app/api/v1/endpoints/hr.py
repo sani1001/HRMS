@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_
 from datetime import date, datetime, timezone, timedelta
@@ -823,6 +823,74 @@ async def upload_slip_pdf(
         )
 
     return {"pdf_url": url}
+
+
+@router.post("/salary/slips/upload-new")
+async def upload_new_slip(
+    user_id: int = Form(...),
+    month: int = Form(...),
+    year: int = Form(...),
+    file: UploadFile = File(...),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    """Create (or update) a salary slip record and upload the PDF in one step."""
+    from app.core.storage import upload_file as _upload
+    import uuid as _uuid
+    import calendar as _cal
+
+    employee = db.query(User).filter(User.id == user_id, User.is_system == False).first()  # noqa: E712
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    if not 1 <= month <= 12:
+        raise HTTPException(status_code=400, detail="Month must be 1–12")
+
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (max 20 MB)")
+    if (file.content_type or "").lower() != "application/pdf":
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+
+    # Find existing slip or create a minimal one
+    slip = db.query(SalarySlip).filter(
+        SalarySlip.user_id == user_id,
+        SalarySlip.month == month,
+        SalarySlip.year == year,
+    ).first()
+    if not slip:
+        slip = SalarySlip(
+            user_id=user_id, month=month, year=year,
+            basic=0, hra=0, food_allowance=0, lta=0, conveyance=0, special_allowance=0,
+            provident_fund=0, professional_tax=0, income_tax=0, advance_loan=0, other_deduction=0,
+            is_published=True,
+        )
+        db.add(slip)
+        db.commit()
+        db.refresh(slip)
+
+    object_name = f"salary-slips/{year}/{month}/{user_id}-{_uuid.uuid4().hex[:8]}.pdf"
+    url = _upload(object_name, data, "application/pdf")
+    slip.pdf_url = url
+    slip.is_published = True
+    db.commit()
+
+    month_name = _cal.month_name[month]
+    if employee.email:
+        send_email(
+            employee.email,
+            f"Salary Slip Available — {month_name} {year}",
+            salary_slip_pdf_email_html(employee.first_name, month_name, year),
+        )
+
+    return {
+        "id": slip.id,
+        "user_id": user_id,
+        "employee_name": f"{employee.first_name} {employee.last_name}",
+        "month": month,
+        "year": year,
+        "pdf_url": url,
+        "is_published": True,
+    }
 
 
 # ─────────────────────────────────────────────────────────────

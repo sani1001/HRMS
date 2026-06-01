@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Edit2, X } from 'lucide-react'
+import { Edit2, X, Search } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface AttRecord {
@@ -25,6 +25,7 @@ export default function HRAttendancePage() {
     return d.toISOString().slice(0, 10)
   })
   const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [search, setSearch] = useState('')
   const [editRec, setEditRec] = useState<AttRecord | null>(null)
   const [editForm, setEditForm] = useState({ punch_in: '', punch_out: '', notes: '' })
   const [saving, setSaving] = useState(false)
@@ -63,12 +64,16 @@ export default function HRAttendancePage() {
     setSaving(false)
   }
 
+  const filtered = search.trim()
+    ? records.filter(r => r.employee_name.toLowerCase().includes(search.trim().toLowerCase()))
+    : records
+
   const showLoading = useDelayedLoading(loading)
   return (
     <AppLayout title="Attendance Regulation">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
 
-        <div className="flex flex-wrap gap-3 mb-5">
+        <div className="flex flex-wrap gap-3 mb-5 items-end">
           {[
             { label: 'From', value: fromDate, set: setFromDate },
             { label: 'To', value: toDate, set: setToDate },
@@ -79,8 +84,30 @@ export default function HRAttendancePage() {
                 className="px-3 py-2 rounded-xl bg-[#111827] border border-white/[0.07] text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]" />
             </div>
           ))}
-          <div className="flex items-end">
-            <span className="text-xs text-gray-500 pb-2">{records.length} records</span>
+          {/* Employee search */}
+          <div className="flex-1 min-w-48">
+            <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1">Employee</label>
+            <div className="relative">
+              <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+              <input
+                type="text"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search by name…"
+                className="w-full pl-8 pr-8 py-2 rounded-xl bg-[#111827] border border-white/[0.07] text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60 transition"
+              />
+              {search && (
+                <button onClick={() => setSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-white transition">
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="pb-0.5">
+            <span className="text-xs text-gray-500">
+              {search ? `${filtered.length} / ${records.length}` : `${records.length}`} records
+            </span>
           </div>
         </div>
 
@@ -89,8 +116,10 @@ export default function HRAttendancePage() {
             <div className="flex items-center justify-center py-16">
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>
-          ) : records.length === 0 ? (
-            <div className="text-center py-16 text-gray-600 text-sm">No attendance records</div>
+          ) : filtered.length === 0 ? (
+            <div className="text-center py-16 text-gray-600 text-sm">
+              {search ? `No records found for "${search}"` : 'No attendance records'}
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -102,7 +131,7 @@ export default function HRAttendancePage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {records.map(r => (
+                  {filtered.map(r => (
                     <tr key={r.id} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition">
                       <td className="px-4 py-3 font-semibold text-white">{r.employee_name}</td>
                       <td className="px-4 py-3 text-gray-400">{r.date}</td>
