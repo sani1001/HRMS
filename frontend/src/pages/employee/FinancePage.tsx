@@ -20,6 +20,8 @@ interface SlipData {
   provident_fund: number; professional_tax: number; income_tax: number
   advance_loan: number; other_deduction: number
   employee_name: string | null; designation: string | null
+  bank_name: string | null; account_number: string | null
+  ifsc_code: string | null; branch_name: string | null
   pdf_url: string | null
 }
 interface FYSummary {
@@ -49,70 +51,117 @@ function generateSlipHTML(s: SlipData): string {
   const net = totalE - totalD
   const fmt = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
   const mon = `${MONTHS_S[s.month - 1]}-${String(s.year).slice(2)}`
+  const bankDisplay = [s.bank_name, s.branch_name].filter(Boolean).join(', ') || '—'
 
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Salary Slip ${MONTHS_F[s.month-1]} ${s.year}</title>
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<title>Salary Slip ${MONTHS_F[s.month-1]} ${s.year}</title>
 <style>
-@page{size:A4;margin:15mm}
+@page{size:A4;margin:12mm}
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Arial,sans-serif;font-size:11px;color:#000;background:#fff}
-.outer{border:1px solid #bbb}
-.hdr{display:flex;align-items:center;gap:16px;padding:10px 14px;border-bottom:1px solid #bbb}
-.logo{font-size:28px;font-weight:900;color:#C85C1A;letter-spacing:-1px}
-.logo span{font-size:15px;font-weight:700}
+body{font-family:Arial,sans-serif;font-size:10.5px;color:#000;background:#fff}
+.outer{border:1px solid #aaa;width:100%}
+.hdr{display:flex;align-items:center;padding:10px 14px;border-bottom:2px solid #aaa;gap:12px}
+.logo-wrap{display:flex;align-items:center;gap:6px;min-width:120px}
+.logo-a{font-size:32px;font-weight:900;color:#C85C1A;line-height:1}
+.logo-txt{font-size:14px;font-weight:800;color:#C85C1A;letter-spacing:1px}
 .co{flex:1;text-align:center}
-.co-name{font-size:13px;font-weight:bold}
-.co-addr{font-size:10px;color:#444;margin-top:2px}
-table.emp{width:100%;border-collapse:collapse;border-bottom:1px solid #bbb}
-table.emp td{padding:4px 10px;border:1px solid #ddd;font-size:10.5px;vertical-align:middle}
-table.emp td.lbl{font-weight:600;color:#333;background:#fafafa;width:18%}
-.es{display:flex}
-.ec{flex:1}
-.ec+.ec{border-left:1px solid #bbb}
-.eh{background:#f4f4f4;font-weight:bold;font-size:11px;padding:5px 10px;border-bottom:1px solid #ccc}
-.er{display:flex;justify-content:space-between;padding:3.5px 10px;border-bottom:1px solid #eee;font-size:10.5px}
-.er.tot{background:#f9f9f9;font-weight:bold;border-top:1px solid #bbb;border-bottom:none}
-.net{display:flex;justify-content:space-between;padding:7px 10px;background:#fff7f0;border-top:1px solid #e0a070;font-weight:bold}
-.net-v{color:#C85C1A;font-size:13px}
-.foot{text-align:center;font-size:9.5px;color:#777;padding:7px;border-top:1px solid #ddd}
+.co-name{font-size:12.5px;font-weight:bold;margin-bottom:3px}
+.co-addr{font-size:9.5px;color:#444;line-height:1.5}
+table.emp{width:100%;border-collapse:collapse;border-bottom:1px solid #aaa}
+table.emp td{padding:4px 8px;border:1px solid #ccc;font-size:10px;vertical-align:top}
+table.emp td.lbl{font-weight:700;background:#f5f5f5;width:19%;white-space:nowrap;color:#222}
+table.emp td.val{width:31%}
+.earnings-section{display:table;width:100%;border-collapse:collapse;border-bottom:1px solid #aaa}
+.col-half{display:table-cell;width:50%;vertical-align:top;border-right:1px solid #aaa}
+.col-half:last-child{border-right:none}
+.col-head{background:#e8e8e8;font-weight:bold;font-size:10.5px;padding:5px 10px;border-bottom:1px solid #aaa;display:table;width:100%}
+.col-head span:last-child{float:right}
+.row{display:table;width:100%;border-bottom:1px solid #eee;font-size:10px}
+.row span{display:table-cell;padding:3.5px 10px}
+.row span:last-child{text-align:right;width:35%}
+.row.tot{background:#f0f0f0;font-weight:bold;border-top:1px solid #aaa;border-bottom:1px solid #aaa}
+.net-row{display:table;width:100%;background:#fff3eb;border-bottom:1px solid #aaa}
+.net-row span{display:table-cell;padding:7px 10px;font-weight:bold;font-size:11px}
+.net-row span:last-child{text-align:right;color:#C85C1A;font-size:13px}
+.foot{text-align:center;font-size:9px;color:#777;padding:6px;background:#fafafa}
 </style></head><body>
 <div class="outer">
+
+<!-- HEADER -->
 <div class="hdr">
-  <div class="logo">A<span>RTELUS</span></div>
+  <div class="logo-wrap">
+    <div class="logo-a">&#9651;</div>
+    <div class="logo-txt">ARTELUS</div>
+  </div>
   <div class="co">
     <div class="co-name">Artificial Learning Systems India Pvt Ltd</div>
     <div class="co-addr">16665/A, 14th Main Road, Sector 7, HSR Layout, Bengaluru, Karnataka-560102</div>
     <div class="co-addr">www.artelus.com</div>
   </div>
 </div>
+
+<!-- EMPLOYEE INFO -->
 <table class="emp">
-  <tr><td class="lbl">Employee Name</td><td>${s.employee_name??''}</td><td class="lbl">PAN</td><td>${s.pan??'0'}</td></tr>
-  <tr><td class="lbl">Employee ID</td><td>${s.employee_code??''}</td><td class="lbl">AADHAR</td><td>${s.aadhar??'0'}</td></tr>
-  <tr><td class="lbl">Designation</td><td>${s.designation??''}</td><td class="lbl">Date of Joining</td><td>${s.date_of_joining??''}</td></tr>
-  <tr><td class="lbl">Month</td><td>${mon}</td><td class="lbl">UAN</td><td>${s.uan??''}</td></tr>
+  <tr>
+    <td class="lbl">Employee Name</td><td class="val">${s.employee_name ?? ''}</td>
+    <td class="lbl">PAN</td><td class="val">${s.pan ?? '—'}</td>
+  </tr>
+  <tr>
+    <td class="lbl">Employee ID</td><td class="val">${s.employee_code ?? '—'}</td>
+    <td class="lbl">AADHAR</td><td class="val">${s.aadhar ?? '—'}</td>
+  </tr>
+  <tr>
+    <td class="lbl">Designation</td><td class="val">${s.designation ?? '—'}</td>
+    <td class="lbl">Date of Joining</td><td class="val">${s.date_of_joining ?? '—'}</td>
+  </tr>
+  <tr>
+    <td class="lbl">Month</td><td class="val">${mon}</td>
+    <td class="lbl">UAN</td><td class="val">${s.uan ?? '—'}</td>
+  </tr>
+  <tr>
+    <td class="lbl" colspan="2"></td>
+    <td class="lbl">Bank Name &amp; Branch</td><td class="val">${bankDisplay}</td>
+  </tr>
+  <tr>
+    <td class="lbl" colspan="2"></td>
+    <td class="lbl">Bank Account Number</td><td class="val">${s.account_number ?? '—'}</td>
+  </tr>
+  <tr>
+    <td class="lbl" colspan="2"></td>
+    <td class="lbl">IFSC Code</td><td class="val">${s.ifsc_code ?? '—'}</td>
+  </tr>
 </table>
-<div class="es">
-  <div class="ec">
-    <div class="eh">Earnings &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Amount</div>
-    <div class="er"><span>Basic</span><span>&#8377; ${fmt(s.basic)}</span></div>
-    <div class="er"><span>HRA</span><span>&#8377; ${fmt(s.hra)}</span></div>
-    <div class="er"><span>Food Allowance</span><span>&#8377; ${fmt(s.food_allowance)}</span></div>
-    <div class="er"><span>LTA</span><span>&#8377; ${fmt(s.lta)}</span></div>
-    <div class="er"><span>Conveyance</span><span>&#8377; ${fmt(s.conveyance)}</span></div>
-    <div class="er"><span>Special Allowance</span><span>&#8377; ${fmt(s.special_allowance)}</span></div>
-    <div class="er tot"><span>Total Earnings</span><span>&#8377; ${fmt(totalE)}</span></div>
+
+<!-- EARNINGS & DEDUCTIONS -->
+<div class="earnings-section">
+  <div class="col-half">
+    <div class="col-head"><span>Earnings</span><span>Amount</span></div>
+    <div class="row"><span>Basic</span><span>&#8377; ${fmt(s.basic)}</span></div>
+    <div class="row"><span>HRA</span><span>&#8377; ${fmt(s.hra)}</span></div>
+    <div class="row"><span>Food Allowance</span><span>&#8377; ${fmt(s.food_allowance)}</span></div>
+    <div class="row"><span>LTA</span><span>&#8377; ${fmt(s.lta)}</span></div>
+    <div class="row"><span>Conveyance</span><span>&#8377; ${fmt(s.conveyance)}</span></div>
+    <div class="row"><span>Special Allowance</span><span>&#8377; ${fmt(s.special_allowance)}</span></div>
+    <div class="row tot"><span>Total Earnings</span><span>&#8377; ${fmt(totalE)}</span></div>
   </div>
-  <div class="ec">
-    <div class="eh">Deductions &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; Amount</div>
-    <div class="er"><span>Provident Fund</span><span>${fmt(s.provident_fund)}</span></div>
-    <div class="er"><span>Professional Tax</span><span>${fmt(s.professional_tax)}</span></div>
-    <div class="er"><span>Income Tax</span><span>${fmt(s.income_tax)}</span></div>
-    <div class="er"><span>Advance / Loan</span><span>${fmt(s.advance_loan)}</span></div>
-    <div class="er"><span>Other Deduction</span><span>${fmt(s.other_deduction)}</span></div>
-    <div style="flex:1;border-bottom:1px solid #eee"></div>
-    <div class="er tot"><span>Total Deductions</span><span>&#8377; ${fmt(totalD)}</span></div>
+  <div class="col-half">
+    <div class="col-head"><span>Deductions</span><span>Amount</span></div>
+    <div class="row"><span>Provident Fund</span><span>${fmt(s.provident_fund)}</span></div>
+    <div class="row"><span>Professional Tax</span><span>${fmt(s.professional_tax)}</span></div>
+    <div class="row"><span>Income Tax</span><span>${fmt(s.income_tax)}</span></div>
+    <div class="row"><span>Advance / Loan</span><span>${fmt(s.advance_loan)}</span></div>
+    <div class="row"><span>Other Deduction</span><span>${fmt(s.other_deduction)}</span></div>
+    <div style="height:${Math.max(0,6-5)*22}px"></div>
+    <div class="row tot"><span>Total Deductions</span><span>&#8377; ${fmt(totalD)}</span></div>
   </div>
 </div>
-<div class="net"><span style="font-size:12px">Net Pay for the Month</span><span class="net-v">&#8377; ${fmt(net)}</span></div>
+
+<!-- NET PAY -->
+<div class="net-row">
+  <span>Net Pay for the Month</span>
+  <span>&#8377; ${fmt(net)}</span>
+</div>
+
 <div class="foot">This is a system generated payslip and does not require signature</div>
 </div>
 <script>window.onload=function(){window.print()}</script>

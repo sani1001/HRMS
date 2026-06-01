@@ -57,6 +57,10 @@ def _migrate_db() -> None:
         "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS rating INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS docs INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS date_of_joining VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS bank_name VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS account_number VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS ifsc_code VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS branch_name VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

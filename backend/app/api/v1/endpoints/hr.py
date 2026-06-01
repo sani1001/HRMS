@@ -831,6 +831,21 @@ async def upload_new_slip(
     month: int = Form(...),
     year: int = Form(...),
     file: UploadFile = File(...),
+    employee_code: str = Form(''),
+    pan: str = Form(''),
+    aadhar: str = Form(''),
+    uan: str = Form(''),
+    basic: float = Form(0),
+    hra: float = Form(0),
+    food_allowance: float = Form(0),
+    lta: float = Form(0),
+    conveyance: float = Form(0),
+    special_allowance: float = Form(0),
+    provident_fund: float = Form(0),
+    professional_tax: float = Form(0),
+    income_tax: float = Form(0),
+    advance_loan: float = Form(0),
+    other_deduction: float = Form(0),
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
@@ -860,13 +875,29 @@ async def upload_new_slip(
     if not slip:
         slip = SalarySlip(
             user_id=user_id, month=month, year=year,
-            basic=0, hra=0, food_allowance=0, lta=0, conveyance=0, special_allowance=0,
-            provident_fund=0, professional_tax=0, income_tax=0, advance_loan=0, other_deduction=0,
+            employee_code=employee_code or None,
+            pan=pan or None, aadhar=aadhar or None, uan=uan or None,
+            basic=basic, hra=hra, food_allowance=food_allowance, lta=lta,
+            conveyance=conveyance, special_allowance=special_allowance,
+            provident_fund=provident_fund, professional_tax=professional_tax,
+            income_tax=income_tax, advance_loan=advance_loan, other_deduction=other_deduction,
             is_published=True,
         )
         db.add(slip)
         db.commit()
         db.refresh(slip)
+    else:
+        # Update fields on existing slip
+        if employee_code: slip.employee_code = employee_code
+        if pan: slip.pan = pan
+        if aadhar: slip.aadhar = aadhar
+        if uan: slip.uan = uan
+        if basic or hra or special_allowance or provident_fund or income_tax:
+            slip.basic = basic; slip.hra = hra; slip.food_allowance = food_allowance
+            slip.lta = lta; slip.conveyance = conveyance; slip.special_allowance = special_allowance
+            slip.provident_fund = provident_fund; slip.professional_tax = professional_tax
+            slip.income_tax = income_tax; slip.advance_loan = advance_loan
+            slip.other_deduction = other_deduction
 
     object_name = f"salary-slips/{year}/{month}/{user_id}-{_uuid.uuid4().hex[:8]}.pdf"
     url = _upload(object_name, data, "application/pdf")

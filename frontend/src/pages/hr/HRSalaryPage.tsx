@@ -41,10 +41,20 @@ export default function HRSalaryPage() {
     month: String(new Date().getMonth() + 1),
     year: String(new Date().getFullYear()),
   })
+  const [empDetails, setEmpDetails] = useState({ employee_code: '', pan: '', aadhar: '', uan: '' })
+  const [salary, setSalary] = useState({
+    basic: '', hra: '', food_allowance: '', lta: '', conveyance: '', special_allowance: '',
+    provident_fund: '', professional_tax: '', income_tax: '', advance_loan: '', other_deduction: '',
+  })
+  const [showSalaryDetails, setShowSalaryDetails] = useState(false)
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [uploadLoading, setUploadLoading] = useState(false)
   const [uploadError, setUploadError] = useState('')
   const newFileRef = useRef<HTMLInputElement>(null)
+
+  const gross = ['basic','hra','food_allowance','lta','conveyance','special_allowance'].reduce((s, k) => s + (parseFloat(salary[k as keyof typeof salary]) || 0), 0)
+  const deductions = ['provident_fund','professional_tax','income_tax','advance_loan','other_deduction'].reduce((s, k) => s + (parseFloat(salary[k as keyof typeof salary]) || 0), 0)
+  const net = gross - deductions
 
   const load = () => {
     setLoading(true)
@@ -107,6 +117,8 @@ export default function HRSalaryPage() {
       fd.append('month', uploadForm.month)
       fd.append('year', uploadForm.year)
       fd.append('file', uploadFile)
+      Object.entries(empDetails).forEach(([k, v]) => fd.append(k, v))
+      Object.entries(salary).forEach(([k, v]) => fd.append(k, v || '0'))
       const token = sessionStorage.getItem('access_token')
       const res = await fetch('/api/v1/hr/salary/slips/upload-new', {
         method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
@@ -115,6 +127,9 @@ export default function HRSalaryPage() {
       setShowUpload(false)
       setUploadFile(null)
       setUploadForm({ user_id: '', month: String(new Date().getMonth() + 1), year: String(new Date().getFullYear()) })
+      setEmpDetails({ employee_code: '', pan: '', aadhar: '', uan: '' })
+      setSalary({ basic: '', hra: '', food_allowance: '', lta: '', conveyance: '', special_allowance: '', provident_fund: '', professional_tax: '', income_tax: '', advance_loan: '', other_deduction: '' })
+      setShowSalaryDetails(false)
       load()
     } catch (e: unknown) {
       setUploadError(e instanceof Error ? e.message : 'Upload failed')
@@ -316,6 +331,63 @@ export default function HRSalaryPage() {
                   </button>
                   {uploadFile && (
                     <p className="text-[10px] text-gray-600 mt-1">{(uploadFile.size / 1024).toFixed(0)} KB</p>
+                  )}
+                </div>
+
+                {/* Employee Details */}
+                <div className="grid grid-cols-2 gap-3">
+                  {[['employee_code','Employee ID'],['pan','PAN'],['aadhar','AADHAR'],['uan','UAN']].map(([k,l]) => (
+                    <div key={k}>
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">{l} <span className="text-gray-700 normal-case font-normal">(optional)</span></label>
+                      <input value={empDetails[k as keyof typeof empDetails]}
+                        onChange={e => setEmpDetails(p => ({ ...p, [k]: e.target.value }))}
+                        placeholder={k === 'employee_code' ? 'e.g. ART121' : ''}
+                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 transition" />
+                    </div>
+                  ))}
+                </div>
+
+                {/* Optional salary breakdown */}
+                <div className="rounded-xl border border-white/[0.08] overflow-hidden">
+                  <button type="button" onClick={() => setShowSalaryDetails(v => !v)}
+                    className="w-full flex items-center justify-between px-4 py-2.5 bg-white/[0.03] hover:bg-white/[0.05] transition text-sm font-semibold text-gray-300">
+                    <span>Salary Breakdown <span className="text-[10px] text-gray-600 font-normal">(optional — fills Finance page details)</span></span>
+                    <ChevronDown size={14} className={`text-gray-500 transition-transform ${showSalaryDetails ? 'rotate-180' : ''}`} />
+                  </button>
+                  {showSalaryDetails && (
+                    <div className="p-4 space-y-3 border-t border-white/[0.07]">
+                      <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest">Earnings</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[['basic','Basic'],['hra','HRA'],['food_allowance','Food Allowance'],['lta','LTA'],['conveyance','Conveyance'],['special_allowance','Special Allowance']].map(([k,l]) => (
+                          <div key={k}>
+                            <label className="block text-[9px] text-gray-600 uppercase mb-1">{l}</label>
+                            <input type="number" min="0" placeholder="0"
+                              value={salary[k as keyof typeof salary]}
+                              onChange={e => setSalary(p => ({ ...p, [k]: e.target.value }))}
+                              className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#F47B35]/50" />
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest mt-2">Deductions</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {[['provident_fund','PF'],['professional_tax','Prof. Tax'],['income_tax','Income Tax'],['advance_loan','Advance/Loan'],['other_deduction','Other']].map(([k,l]) => (
+                          <div key={k}>
+                            <label className="block text-[9px] text-gray-600 uppercase mb-1">{l}</label>
+                            <input type="number" min="0" placeholder="0"
+                              value={salary[k as keyof typeof salary]}
+                              onChange={e => setSalary(p => ({ ...p, [k]: e.target.value }))}
+                              className="w-full bg-white/[0.04] border border-white/[0.10] rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#F47B35]/50" />
+                          </div>
+                        ))}
+                      </div>
+                      {gross > 0 && (
+                        <div className="flex justify-between text-xs pt-2 border-t border-white/[0.07]">
+                          <span className="text-gray-400">Gross: <span className="text-white font-bold">₹{gross.toLocaleString('en-IN')}</span></span>
+                          <span className="text-gray-400">Deductions: <span className="text-red-400 font-bold">₹{deductions.toLocaleString('en-IN')}</span></span>
+                          <span className="text-gray-400">Net: <span className="text-green-400 font-bold">₹{net.toLocaleString('en-IN')}</span></span>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
 

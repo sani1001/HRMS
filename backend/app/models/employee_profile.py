@@ -16,6 +16,12 @@ class EmployeeProfile(Base):
     # Org
     date_of_joining = Column(String, nullable=True)   # YYYY-MM-DD, set by HR only
 
+    # Bank
+    bank_name = Column(String, nullable=True)
+    account_number = Column(String, nullable=True)
+    ifsc_code = Column(String, nullable=True)
+    branch_name = Column(String, nullable=True)
+
     # Personal
     phone = Column(String, nullable=True)
     date_of_birth = Column(Date, nullable=True)
