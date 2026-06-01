@@ -653,18 +653,25 @@ export default function DashboardPage() {
 
           {/* ── TEAM HIERARCHY ── */}
           <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <Crown size={14} className="text-[#F47B35]" />
-              <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C] text-sm">Team Details</h2>
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <Crown size={14} className="text-[#F47B35]" />
+                <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C] text-sm">Team Details</h2>
+              </div>
+              {hierarchy && (hierarchy.chain.length > 1 || hierarchy.direct_reports.length > 0) && (
+                <button
+                  onClick={() => navigate('/hierarchy')}
+                  className="text-[10px] text-[#F47B35]/70 hover:text-[#F47B35] transition font-semibold"
+                >
+                  View full tree →
+                </button>
+              )}
             </div>
 
-            {!hierarchy || hierarchy.chain.length <= 1 && hierarchy.direct_reports.length === 0 ? (
+            {!hierarchy || (hierarchy.chain.length <= 1 && hierarchy.direct_reports.length === 0) ? (
               <div className="text-center py-4">
                 <p className="text-gray-600 text-xs">No hierarchy configured.</p>
-                <button onClick={() => navigate('/profile')}
-                  className="mt-2 text-[10px] text-[#F47B35]/70 hover:text-[#F47B35] transition">
-                  Set manager in profile →
-                </button>
+                <p className="text-[10px] text-gray-700 mt-1">Contact your Project Manager to set up your reporting structure.</p>
               </div>
             ) : (
               <div>
@@ -704,6 +711,13 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 )}
+
+                <button
+                  onClick={() => navigate('/hierarchy')}
+                  className="w-full mt-3 py-2 rounded-xl border border-white/[0.08] text-gray-500 hover:text-[#F47B35] hover:border-[#F47B35]/30 text-[10px] font-semibold transition"
+                >
+                  View full org chart →
+                </button>
               </div>
             )}
           </div>

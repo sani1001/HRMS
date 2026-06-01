@@ -712,3 +712,62 @@ def pm_reject_leave(
             ),
         )
     return {"status": "pm_rejected"}
+
+
+# ─────────────────────────────────────────────────────────────
+# PM HIERARCHY MANAGEMENT
+# ─────────────────────────────────────────────────────────────
+
+class SetManagerRequest(BaseModel):
+    manager_id: int | None = None
+
+
+@router.get("/hierarchy/employees")
+def pm_hierarchy_employees(
+    current_user: User = Depends(_pm_required),
+    db: Session = Depends(get_db),
+):
+    """Return all active non-system employees with their current manager info."""
+    from app.models.employee_profile import EmployeeProfile
+    users = (
+        db.query(User)
+        .filter(User.is_active == True, User.is_system == False)  # noqa: E712
+        .order_by(User.first_name)
+        .all()
+    )
+    result = []
+    for u in users:
+        p = u.profile
+        result.append({
+            "id": u.id,
+            "name": f"{u.first_name} {u.last_name}",
+            "role": u.role,
+            "designation": p.designation if p else None,
+            "department": p.department if p else None,
+            "photo_url": p.photo_url if p else None,
+            "manager_id": p.manager_id if p else None,
+        })
+    return result
+
+
+@router.put("/employees/{user_id}/set-manager")
+def set_employee_manager(
+    user_id: int,
+    payload: SetManagerRequest,
+    current_user: User = Depends(_pm_required),
+    db: Session = Depends(get_db),
+):
+    from app.models.employee_profile import EmployeeProfile
+    target = db.query(User).filter(User.id == user_id, User.is_system == False).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    # Prevent circular reference
+    if payload.manager_id == user_id:
+        raise HTTPException(status_code=400, detail="An employee cannot be their own manager")
+    profile = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == user_id).first()
+    if not profile:
+        profile = EmployeeProfile(user_id=user_id)
+        db.add(profile)
+    profile.manager_id = payload.manager_id
+    db.commit()
+    return {"user_id": user_id, "manager_id": payload.manager_id}

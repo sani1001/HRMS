@@ -30,6 +30,8 @@ import PMTasksPage from './pages/pm/TasksPage'
 import PMReportsPage from './pages/pm/ReportsPage'
 import PMProductivityPage from './pages/pm/ProductivityPage'
 import PMLeaveRequestsPage from './pages/pm/PMLeaveRequestsPage'
+import PMHierarchyPage from './pages/pm/PMHierarchyPage'
+import HierarchyPage from './pages/HierarchyPage'
 import ITManagerPage from './pages/it/ITManagerPage'
 import { DoorOpen } from 'lucide-react'
 
@@ -165,6 +167,8 @@ function AppRoutes() {
       <Route path="/pm/reports" element={<RequirePM><PMReportsPage /></RequirePM>} />
       <Route path="/pm/productivity" element={<RequirePM><PMProductivityPage /></RequirePM>} />
       <Route path="/pm/leaves" element={<RequirePM><PMLeaveRequestsPage /></RequirePM>} />
+      <Route path="/pm/hierarchy" element={<RequirePM><PMHierarchyPage /></RequirePM>} />
+      <Route path="/hierarchy" element={<RequireEmployee><HierarchyPage /></RequireEmployee>} />
 
       {/* IT Panel */}
       <Route path="/it-manager" element={<RequireIT><ITManagerPage /></RequireIT>} />

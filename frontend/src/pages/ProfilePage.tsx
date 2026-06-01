@@ -45,8 +45,6 @@ function Field({
   )
 }
 
-interface Colleague { id: number; name: string; role: string; designation: string | null; department: string | null }
-
 type FormState = Omit<EmployeeProfile, 'id' | 'user_id'> & { first_name: string; last_name: string }
 
 function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
@@ -90,7 +88,6 @@ export default function ProfilePage() {
   const [photoUploading, setPhotoUploading] = useState(false)
   const [photoClearing, setPhotoClearing] = useState(false)
   const [sameAsPersonal, setSameAsPersonal] = useState(false)
-  const [colleagues, setColleagues] = useState<Colleague[]>([])
 
   // Identity doc editing state
   const [editingDoc, setEditingDoc] = useState<DocFormState | null>(null)
@@ -104,12 +101,10 @@ export default function ProfilePage() {
       api.get<IUser>('/auth/me'),
       api.get<EmployeeProfile>('/profile/me').catch(() => null),
       api.get<IdentityDocument[]>('/identity-docs/').catch(() => []),
-      api.get<Colleague[]>('/profile/employees').catch(() => []),
-    ]).then(([u, p, d, c]) => {
+    ]).then(([u, p, d]) => {
       setUser(u as IUser)
       setForm(toFormState(u as IUser, p as EmployeeProfile | null))
       setDocs(d as IdentityDocument[])
-      setColleagues(c as Colleague[])
     }).catch(() => { clearToken(); navigate('/login') })
     .finally(() => setLoading(false))
   }, [navigate])
@@ -226,15 +221,13 @@ export default function ProfilePage() {
   async function handleReload() {
     setReloading(true); setError('')
     try {
-      const [u, p, d, c] = await Promise.all([
+      const [u, p, d] = await Promise.all([
         api.get<IUser>('/auth/me'),
         api.get<EmployeeProfile>('/profile/me').catch(() => null),
         api.get<IdentityDocument[]>('/identity-docs/').catch(() => []),
-        api.get<Colleague[]>('/profile/employees').catch(() => []),
       ])
       setUser(u); setForm(toFormState(u, p as EmployeeProfile | null))
       setDocs(d as IdentityDocument[])
-      setColleagues(c as Colleague[])
       setSaved(false)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to reload')
@@ -391,26 +384,6 @@ export default function ProfilePage() {
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />
                 <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" />
                 <Field label="Designation" name="designation" value={form.designation ?? ''} onChange={handleChange} placeholder="e.g. Senior Developer" />
-                <div className="sm:col-span-2">
-                  <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500 mb-1.5">Reporting Manager</label>
-                  <select
-                    value={form.manager_id ?? ''}
-                    onChange={e => {
-                      const val = e.target.value
-                      setForm(prev => prev ? { ...prev, manager_id: val ? Number(val) : null } : prev)
-                      setSaved(false)
-                    }}
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
-                  >
-                    <option value="">— No manager set —</option>
-                    {colleagues.map(c => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}{c.designation ? ` — ${c.designation}` : ''}{c.department ? ` (${c.department})` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="text-[10px] text-gray-600 mt-1">Your direct reporting manager. Used for leave approval hierarchy.</p>
-                </div>
               </div>
             </div>
           )}
