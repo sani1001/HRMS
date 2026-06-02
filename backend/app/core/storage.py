@@ -41,6 +41,15 @@ def ensure_bucket() -> None:
     _bucket_ready = True
 
 
+def delete_file(object_name: str) -> None:
+    ensure_bucket()
+    client = get_minio()
+    try:
+        client.remove_object(settings.MINIO_BUCKET, object_name)
+    except S3Error:
+        pass
+
+
 def upload_file(object_name: str, data: bytes, content_type: str) -> str:
     ensure_bucket()
     client = get_minio()

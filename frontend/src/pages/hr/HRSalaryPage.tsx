@@ -3,7 +3,7 @@ import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import {
   Eye, EyeOff, ChevronDown, FileText, Upload,
-  ExternalLink, CheckCircle2, Plus, X, User, Edit2,
+  ExternalLink, CheckCircle2, Plus, X, User, Edit2, Trash2,
 } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
@@ -76,6 +76,10 @@ export default function HRSalaryPage() {
   })
   const [editSaving, setEditSaving] = useState(false)
   const [editError, setEditError] = useState('')
+
+  // Delete confirmation state
+  const [deleteConfirm, setDeleteConfirm] = useState<SlipRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const v = (n: number) => n > 0 ? String(n) : ''
   const openEditSalary = (s: SlipRow) => {
@@ -167,6 +171,22 @@ export default function HRSalaryPage() {
       const res = await api.patch<{ is_published: boolean }>(`/hr/salary/slips/${id}/publish`)
       setSlips(prev => prev.map(s => s.id === id ? { ...s, is_published: res.is_published } : s))
     } catch {} finally { setToggling(null) }
+  }
+
+  const deleteSlip = async () => {
+    if (!deleteConfirm) return
+    setDeleting(true)
+    try {
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch(`/api/v1/hr/salary/slips/${deleteConfirm.id}`, {
+        method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed') }
+      setSlips(prev => prev.filter(s => s.id !== deleteConfirm.id))
+      setDeleteConfirm(null)
+    } catch (e: unknown) {
+      alert(e instanceof Error ? e.message : 'Failed to delete')
+    } finally { setDeleting(false) }
   }
 
   const handlePdfUpload = async (slipId: number, file: File) => {
@@ -338,13 +358,19 @@ export default function HRSalaryPage() {
                           className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.05] border border-white/10 text-gray-400 hover:text-white text-[10px] font-bold transition">
                           <Edit2 size={11} /> Edit
                         </button>
-                        <button disabled={toggling === s.id} onClick={() => togglePublish(s.id)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 border ${
-                            s.is_published
-                              ? 'bg-red-500/10 border-red-500/20 text-red-400 hover:bg-red-500/20'
-                              : 'bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20'
-                          }`}>
-                          {s.is_published ? <><EyeOff size={11} /> Unpublish</> : <><Eye size={11} /> Publish</>}
+                        {s.is_published ? (
+                          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border bg-green-500/10 border-green-500/20 text-green-400 cursor-default">
+                            <Eye size={11} /> Published
+                          </span>
+                        ) : (
+                          <button disabled={toggling === s.id} onClick={() => togglePublish(s.id)}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition disabled:opacity-50 border bg-green-500/10 border-green-500/20 text-green-400 hover:bg-green-500/20">
+                            {toggling === s.id ? 'Publishing…' : <><Eye size={11} /> Publish</>}
+                          </button>
+                        )}
+                        <button onClick={() => setDeleteConfirm(s)} title="Delete payslip"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 text-[10px] font-bold transition">
+                          <Trash2 size={11} /> Delete
                         </button>
                         </div>
                       </td>
@@ -421,6 +447,38 @@ export default function HRSalaryPage() {
                     Cancel
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Confirmation Modal */}
+        {deleteConfirm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+            <div className="w-full max-w-sm rounded-2xl bg-[#111827] border border-red-500/30 shadow-2xl p-6">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center flex-shrink-0">
+                  <Trash2 size={18} className="text-red-400" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-white text-sm">Delete Payslip?</h3>
+                  <p className="text-[11px] text-gray-400 mt-0.5">
+                    {deleteConfirm.employee_name} — {MONTHS[deleteConfirm.month - 1]} {deleteConfirm.year}
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs text-gray-400 mb-5">
+                This will permanently delete the payslip and its PDF. The employee will no longer be able to view it. This action cannot be undone.
+              </p>
+              <div className="flex gap-2">
+                <button onClick={deleteSlip} disabled={deleting}
+                  className="flex-1 py-2.5 rounded-xl bg-red-500 hover:bg-red-600 text-white font-bold text-sm disabled:opacity-50 transition">
+                  {deleting ? 'Deleting…' : 'Yes, Delete'}
+                </button>
+                <button onClick={() => setDeleteConfirm(null)} disabled={deleting}
+                  className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">
+                  Cancel
+                </button>
               </div>
             </div>
           </div>

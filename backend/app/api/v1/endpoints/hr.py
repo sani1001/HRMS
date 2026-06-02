@@ -788,8 +788,10 @@ def toggle_publish(
     s = db.query(SalarySlip).filter(SalarySlip.id == slip_id).first()
     if not s:
         raise HTTPException(status_code=404, detail="Salary slip not found")
-    was_published = s.is_published
-    s.is_published = not s.is_published
+    if s.is_published:
+        raise HTTPException(status_code=400, detail="Payslip is already published and cannot be unpublished")
+    was_published = False
+    s.is_published = True
     db.commit()
     if s.is_published and not was_published:
         employee = db.query(User).filter(User.id == s.user_id).first()
@@ -1013,6 +1015,27 @@ async def update_slip_details(
     gross = basic + hra + food_allowance + lta + conveyance + special_allowance
     net = gross - (provident_fund + professional_tax + income_tax + advance_loan + other_deduction)
     return {"id": slip_id, "gross": gross, "net": net}
+
+
+@router.delete("/salary/slips/{slip_id}", status_code=204)
+def delete_salary_slip(
+    slip_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    slip = db.query(SalarySlip).filter(SalarySlip.id == slip_id).first()
+    if not slip:
+        raise HTTPException(status_code=404, detail="Salary slip not found")
+
+    if slip.pdf_url:
+        from app.core.storage import delete_file as _delete_file
+        from app.core.config import settings as _settings
+        prefix = f"/minio/{_settings.MINIO_BUCKET}/"
+        if slip.pdf_url.startswith(prefix):
+            _delete_file(slip.pdf_url[len(prefix):])
+
+    db.delete(slip)
+    db.commit()
 
 # ─────────────────────────────────────────────────────────────
 # RECRUITMENT
