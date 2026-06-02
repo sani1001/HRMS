@@ -45,19 +45,16 @@ def _find_text(text: str, *labels: str) -> Optional[str]:
     return None
 
 
-def _find_amount(text: str, *labels: str) -> float:
+def _find_amount(text: str, *labels: str) -> Optional[float]:
     """Find the first number that appears after a label on the same line.
-    Tolerant of trailing label characters (e.g. 'Food Allowannce' for label
-    'Food Allow'), the ₹/Rs symbol, and arbitrary spacing. Stops at the first
-    digit and never crosses a line break."""
+    Returns None when no label matched at all (caller can then fall back to
+    table lookup). Returns 0.0 when the label WAS found but the value is 0."""
     for label in labels:
         pattern = rf'{re.escape(label)}[^\d\n\r]*?([\d][\d,]*(?:\.\d+)?)'
         m = re.search(pattern, text, re.IGNORECASE)
         if m:
-            v = _to_float(m.group(1))
-            if v > 0:
-                return v
-    return 0.0
+            return _to_float(m.group(1))
+    return None
 
 
 def _table_lookup(tables: list) -> dict:
@@ -80,9 +77,9 @@ def _table_lookup(tables: list) -> dict:
         'income tax': 'income_tax',
         'advance / loan': 'advance_loan',
         'advance/loan': 'advance_loan',
-        'advance': 'advance_loan',
+        'advance loan': 'advance_loan',
         'other deduction': 'other_deduction',
-        'other': 'other_deduction',
+        'other deductions': 'other_deduction',
     }
     for table in tables:
         for row in (table or []):
@@ -112,17 +109,17 @@ def parse_salary_pdf(data: bytes) -> dict:
         'pan': None,
         'aadhar': None,
         'uan': None,
-        'basic': 0.0,
-        'hra': 0.0,
-        'food_allowance': 0.0,
-        'lta': 0.0,
-        'conveyance': 0.0,
-        'special_allowance': 0.0,
-        'provident_fund': 0.0,
-        'professional_tax': 0.0,
-        'income_tax': 0.0,
-        'advance_loan': 0.0,
-        'other_deduction': 0.0,
+        'basic': None,
+        'hra': None,
+        'food_allowance': None,
+        'lta': None,
+        'conveyance': None,
+        'special_allowance': None,
+        'provident_fund': None,
+        'professional_tax': None,
+        'income_tax': None,
+        'advance_loan': None,
+        'other_deduction': None,
     }
 
     try:
@@ -162,25 +159,35 @@ def parse_salary_pdf(data: bytes) -> dict:
                 result['uan'] = digits
 
         # ── Earnings ─────────────────────────────────────────────────
-        result['basic'] = _find_amount(text, 'Basic')
-        result['hra'] = _find_amount(text, 'HRA', 'House Rent Allowance')
-        result['food_allowance'] = _find_amount(text, 'Food Allowance', 'Food Allow', 'Food Allw')
-        result['lta'] = _find_amount(text, 'LTA', 'Leave Travel Allowance')
-        result['conveyance'] = _find_amount(text, 'Conveyance')
-        result['special_allowance'] = _find_amount(text, 'Special Allowance')
-
-        # ── Deductions ────────────────────────────────────────────────
-        result['provident_fund'] = _find_amount(text, 'Provident Fund', 'PF')
-        result['professional_tax'] = _find_amount(text, 'Professional Tax', 'Prof Tax', 'Prof. Tax')
-        result['income_tax'] = _find_amount(text, 'Income Tax')
-        result['advance_loan'] = _find_amount(text, 'Advance / Loan', 'Advance/Loan', 'Advance')
-        result['other_deduction'] = _find_amount(text, 'Other Deduction', 'Other Deductions')
+        TEXT_FIELDS = [
+            ('basic',            ('Basic',)),
+            ('hra',              ('HRA', 'House Rent Allowance')),
+            ('food_allowance',   ('Food Allowance', 'Food Allow', 'Food Allw')),
+            ('lta',              ('LTA', 'Leave Travel Allowance')),
+            ('conveyance',       ('Conveyance',)),
+            ('special_allowance',('Special Allowance',)),
+            ('provident_fund',   ('Provident Fund', 'PF')),
+            ('professional_tax', ('Professional Tax', 'Prof Tax', 'Prof. Tax')),
+            ('income_tax',       ('Income Tax',)),
+            ('advance_loan',     ('Advance / Loan', 'Advance/Loan')),
+            ('other_deduction',  ('Other Deduction', 'Other Deductions')),
+        ]
+        for field, labels in TEXT_FIELDS:
+            v = _find_amount(text, *labels)
+            if v is not None:
+                result[field] = v
 
         # ── Table-based extraction (fills gaps missed by text scan) ───
         table_data = _table_lookup(tables)
         for field, value in table_data.items():
-            if result.get(field) == 0.0 or result.get(field) is None:
+            if result.get(field) is None:
                 result[field] = value
+
+        # Ensure all numeric fields have a float value (not None)
+        for field in ('basic','hra','food_allowance','lta','conveyance','special_allowance',
+                      'provident_fund','professional_tax','income_tax','advance_loan','other_deduction'):
+            if result.get(field) is None:
+                result[field] = 0.0
 
         parsed_count = sum(1 for v in result.values() if v)
         logger.info("PDF parsed: %d fields extracted", parsed_count)
