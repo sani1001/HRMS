@@ -825,6 +825,20 @@ async def upload_slip_pdf(
     object_name = f"salary-slips/{slip.year}/{slip.month}/{slip.user_id}-{_uuid.uuid4().hex[:8]}.pdf"
     url = upload_file(object_name, data, "application/pdf")
     slip.pdf_url = url
+
+    # Auto-extract salary fields from the PDF, but only fill blanks —
+    # never overwrite figures HR has already entered/corrected.
+    from app.core.pdf_parser import parse_salary_pdf
+    parsed = parse_salary_pdf(data)
+    _num_fields = ["basic", "hra", "food_allowance", "lta", "conveyance", "special_allowance",
+                   "provident_fund", "professional_tax", "income_tax", "advance_loan", "other_deduction"]
+    for f in _num_fields:
+        if not getattr(slip, f, 0) and parsed.get(f):
+            setattr(slip, f, parsed[f])
+    for f in ("employee_code", "pan", "aadhar", "uan"):
+        if not getattr(slip, f, None) and parsed.get(f):
+            setattr(slip, f, parsed[f])
+
     db.commit()
 
     # Email notification to the employee
@@ -838,7 +852,9 @@ async def upload_slip_pdf(
             salary_slip_pdf_email_html(employee.first_name, month_name, slip.year),
         )
 
-    return {"pdf_url": url}
+    gross = slip.basic + slip.hra + slip.food_allowance + slip.lta + slip.conveyance + slip.special_allowance
+    ded = slip.provident_fund + slip.professional_tax + slip.income_tax + slip.advance_loan + slip.other_deduction
+    return {"pdf_url": url, "gross": gross, "net": gross - ded}
 
 
 @router.post("/salary/slips/upload-new")
@@ -882,44 +898,55 @@ async def upload_new_slip(
     if (file.content_type or "").lower() != "application/pdf":
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
 
-    # Find existing slip or create a minimal one
+    # ── Auto-extract salary fields from the PDF ──────────────────────
+    from app.core.pdf_parser import parse_salary_pdf
+    parsed = parse_salary_pdf(data)
+
+    # Merge: a value the HR typed in the form wins; otherwise use what we
+    # parsed from the PDF. (Form numeric default is 0, text default is '').
+    def _num(form_val: float, key: str) -> float:
+        return form_val if form_val else float(parsed.get(key) or 0)
+
+    def _txt(form_val: str, key: str):
+        return form_val if form_val else (parsed.get(key) or None)
+
+    final = {
+        "employee_code": _txt(employee_code, "employee_code"),
+        "pan": _txt(pan, "pan"),
+        "aadhar": _txt(aadhar, "aadhar"),
+        "uan": _txt(uan, "uan"),
+        "basic": _num(basic, "basic"),
+        "hra": _num(hra, "hra"),
+        "food_allowance": _num(food_allowance, "food_allowance"),
+        "lta": _num(lta, "lta"),
+        "conveyance": _num(conveyance, "conveyance"),
+        "special_allowance": _num(special_allowance, "special_allowance"),
+        "provident_fund": _num(provident_fund, "provident_fund"),
+        "professional_tax": _num(professional_tax, "professional_tax"),
+        "income_tax": _num(income_tax, "income_tax"),
+        "advance_loan": _num(advance_loan, "advance_loan"),
+        "other_deduction": _num(other_deduction, "other_deduction"),
+    }
+
+    # Find existing slip or create one
     slip = db.query(SalarySlip).filter(
         SalarySlip.user_id == user_id,
         SalarySlip.month == month,
         SalarySlip.year == year,
     ).first()
     if not slip:
-        slip = SalarySlip(
-            user_id=user_id, month=month, year=year,
-            employee_code=employee_code or None,
-            pan=pan or None, aadhar=aadhar or None, uan=uan or None,
-            basic=basic, hra=hra, food_allowance=food_allowance, lta=lta,
-            conveyance=conveyance, special_allowance=special_allowance,
-            provident_fund=provident_fund, professional_tax=professional_tax,
-            income_tax=income_tax, advance_loan=advance_loan, other_deduction=other_deduction,
-            is_published=True,
-        )
+        slip = SalarySlip(user_id=user_id, month=month, year=year, is_published=True)
         db.add(slip)
-        db.commit()
-        db.refresh(slip)
-    else:
-        # Update fields on existing slip
-        if employee_code: slip.employee_code = employee_code
-        if pan: slip.pan = pan
-        if aadhar: slip.aadhar = aadhar
-        if uan: slip.uan = uan
-        if basic or hra or special_allowance or provident_fund or income_tax:
-            slip.basic = basic; slip.hra = hra; slip.food_allowance = food_allowance
-            slip.lta = lta; slip.conveyance = conveyance; slip.special_allowance = special_allowance
-            slip.provident_fund = provident_fund; slip.professional_tax = professional_tax
-            slip.income_tax = income_tax; slip.advance_loan = advance_loan
-            slip.other_deduction = other_deduction
+
+    for field, value in final.items():
+        setattr(slip, field, value)
 
     object_name = f"salary-slips/{year}/{month}/{user_id}-{_uuid.uuid4().hex[:8]}.pdf"
     url = _upload(object_name, data, "application/pdf")
     slip.pdf_url = url
     slip.is_published = True
     db.commit()
+    db.refresh(slip)
 
     month_name = _cal.month_name[month]
     if employee.email:
@@ -929,6 +956,11 @@ async def upload_new_slip(
             salary_slip_pdf_email_html(employee.first_name, month_name, year),
         )
 
+    gross = (final["basic"] + final["hra"] + final["food_allowance"] + final["lta"]
+             + final["conveyance"] + final["special_allowance"])
+    ded = (final["provident_fund"] + final["professional_tax"] + final["income_tax"]
+           + final["advance_loan"] + final["other_deduction"])
+
     return {
         "id": slip.id,
         "user_id": user_id,
@@ -937,6 +969,9 @@ async def upload_new_slip(
         "year": year,
         "pdf_url": url,
         "is_published": True,
+        "gross": gross,
+        "net": gross - ded,
+        **final,
     }
 
 

@@ -180,8 +180,12 @@ export default function HRSalaryPage() {
         method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
       })
       if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
-      const { pdf_url } = await res.json()
-      setSlips(prev => prev.map(s => s.id === slipId ? { ...s, pdf_url } : s))
+      const { pdf_url, gross, net } = await res.json()
+      setSlips(prev => prev.map(s => s.id === slipId
+        ? { ...s, pdf_url, ...(gross != null ? { gross } : {}), ...(net != null ? { net } : {}) }
+        : s))
+      // Refresh so newly-parsed component fields populate the Edit modal
+      load()
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : 'Upload failed')
     } finally { setUploading(null) }
@@ -509,7 +513,7 @@ export default function HRSalaryPage() {
                 <div className="rounded-xl border border-white/[0.08] overflow-hidden">
                   <button type="button" onClick={() => setShowSalaryDetails(v => !v)}
                     className="w-full flex items-center justify-between px-4 py-2.5 bg-white/[0.03] hover:bg-white/[0.05] transition text-sm font-semibold text-gray-300">
-                    <span>Salary Breakdown <span className="text-[10px] text-gray-600 font-normal">(optional — fills Finance page details)</span></span>
+                    <span>Salary Breakdown <span className="text-[10px] text-gray-600 font-normal">(optional — auto-filled from PDF, override only if needed)</span></span>
                     <ChevronDown size={14} className={`text-gray-500 transition-transform ${showSalaryDetails ? 'rotate-180' : ''}`} />
                   </button>
                   {showSalaryDetails && (
@@ -550,7 +554,7 @@ export default function HRSalaryPage() {
                 </div>
 
                 <div className="p-3 rounded-xl bg-blue-500/5 border border-blue-500/15 text-blue-400 text-xs">
-                  The employee will receive an email notification and the payslip will be visible in their Finance section.
+                  Salary figures are read automatically from the uploaded PDF. The employee will be emailed and the payslip appears in their Finance section. Use the <strong>Edit</strong> button later if any value needs correcting.
                 </div>
 
                 {uploadError && <p className="text-red-400 text-xs">{uploadError}</p>}
