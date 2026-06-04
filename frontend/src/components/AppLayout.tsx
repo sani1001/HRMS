@@ -318,7 +318,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
   )
 }
 
-const SIDEBAR_BG = 'linear-gradient(180deg, #130600 0%, #0d1525 100%)'
+const SIDEBAR_BG = '#0d1117'
 
 export default function AppLayout({ children, title }: { children: ReactNode; title?: string }) {
   const [collapsed, setCollapsed] = useState(false)
@@ -363,7 +363,7 @@ export default function AppLayout({ children, title }: { children: ReactNode; ti
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <header
           className="h-14 flex items-center gap-3 px-4 border-b border-white/[0.07] flex-shrink-0"
-          style={{ background: 'linear-gradient(135deg, #1a0800 0%, #0f172a 60%)' }}
+          style={{ background: '#0d1117' }}
         >
           <button onClick={() => setMobileOpen(true)}
             className="lg:hidden p-2 rounded-lg hover:bg-white/[0.07] text-gray-400 hover:text-white transition">
