@@ -8,6 +8,7 @@ from app.models.user import User
 from app.models.support_ticket import SupportTicket, TicketComment
 from app.schemas.support_ticket import TicketCreate, TicketOut, TicketStatusUpdate, CommentCreate, CommentOut
 from app.utils.email import send_it_ticket_notification, send_it_ticket_comment_notification
+from app.core.permissions import require_ticket_access
 from datetime import timezone
 import datetime
 
@@ -239,6 +240,7 @@ def add_comment(
     )
     if not ticket:
         raise HTTPException(404, "Ticket not found")
+    require_ticket_access(current_user, ticket)
     if ticket.status == "closed":
         raise HTTPException(400, "Cannot add comments to a closed ticket")
     comment = TicketComment(

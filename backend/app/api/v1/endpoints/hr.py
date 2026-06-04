@@ -24,6 +24,7 @@ from app.models.resignation import Resignation
 from app.models.reimbursement import Reimbursement
 from app.models.salary_slip import SalarySlip
 from app.models.support_ticket import SupportTicket
+from app.core.permissions import validate_role_assignment
 from app.models.recruitment import JobOpening, Candidate
 from app.models.vendor import Vendor
 from app.models.holiday import Holiday
@@ -288,6 +289,7 @@ def update_employee(
     if data.last_name is not None:
         u.last_name = data.last_name
     if data.role is not None:
+        validate_role_assignment(current_user, data.role)
         u.role = data.role
 
     p = u.profile
@@ -1293,10 +1295,9 @@ async def upload_candidate_cv(
     data = await file.read()
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
-    ct = (file.content_type or "").lower()
-    if ct not in ("application/pdf", "image/jpeg", "image/png"):
-        raise HTTPException(status_code=400, detail="Only PDF, JPG, and PNG files are allowed")
-    ext = "pdf" if ct == "application/pdf" else ("jpg" if ct == "image/jpeg" else "png")
+    from app.core.permissions import validate_document_upload
+    ext = validate_document_upload(data, {"pdf", "jpeg", "png"})
+    ct = "application/pdf" if ext == "pdf" else ("image/jpeg" if ext == "jpg" else "image/png")
     object_name = f"cvs/{candidate_id}-{_uuid.uuid4().hex[:8]}.{ext}"
     url = upload_file(object_name, data, ct)
     c.resume_url = url
@@ -1422,15 +1423,14 @@ async def upload_vendor_contract(
     if len(data) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
 
-    allowed = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png"}
-    ext = allowed.get((file.content_type or "").lower())
-    if not ext:
-        raise HTTPException(status_code=400, detail="Only PDF, JPG and PNG files are allowed")
+    from app.core.permissions import validate_document_upload
+    ext = validate_document_upload(data, {"pdf", "jpeg", "png"})
+    ct = "application/pdf" if ext == "pdf" else ("image/jpeg" if ext == "jpg" else "image/png")
 
     from app.core.storage import upload_file as _upload
     import uuid as _uuid
     object_name = f"vendor-contracts/{vendor_id}/{_uuid.uuid4().hex[:8]}.{ext}"
-    url = _upload(object_name, data, file.content_type)
+    url = _upload(object_name, data, ct)
     v.contract_url = url
     db.commit()
     return {"contract_url": url}

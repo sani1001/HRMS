@@ -6,6 +6,7 @@ from pydantic import BaseModel
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
+from app.core.permissions import require_task_access
 from app.models.user import User
 from app.models.pm_project import Project
 from app.models.pm_team import PMTeam
@@ -452,6 +453,7 @@ def add_task_comment(
     task = db.query(PMTask).filter(PMTask.id == task_id).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
+    require_task_access(current_user, task, db)
     comment = PMTaskComment(
         task_id=task_id,
         author_id=current_user.id,
