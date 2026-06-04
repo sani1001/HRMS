@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { XCircle } from 'lucide-react'
+import { XCircle, CheckCircle2 } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface ResignationRow {
@@ -28,6 +28,7 @@ export default function HRExitPage() {
   const [rows, setRows] = useState<ResignationRow[]>([])
   const [loading, setLoading] = useState(true)
   const [rejecting, setRejecting] = useState<number | null>(null)
+  const [accepting, setAccepting] = useState<number | null>(null)
 
   const load = () => {
     setLoading(true)
@@ -38,6 +39,16 @@ export default function HRExitPage() {
   }
 
   useEffect(() => { load() }, [])
+
+  const accept = async (id: number) => {
+    if (!confirm('Accept this resignation? The employee will be notified and moved to notice period.')) return
+    setAccepting(id)
+    try {
+      await api.post(`/hr/exit/${id}/accept`)
+      load()
+    } catch {}
+    setAccepting(null)
+  }
 
   const reject = async (id: number) => {
     if (!confirm('Reject this resignation? The employee account will be set back to active.')) return
@@ -98,14 +109,24 @@ export default function HRExitPage() {
                     </div>
                     {r.reason && <p className="text-xs text-gray-500 mt-2 italic">"{r.reason}"</p>}
                   </div>
-                  {(r.status === 'pending' || r.status === 'accepted') && (
-                    <button
-                      disabled={rejecting === r.id}
-                      onClick={() => reject(r.id)}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/20 transition disabled:opacity-50 flex-shrink-0">
-                      <XCircle size={13} /> Reject
-                    </button>
-                  )}
+                  <div className="flex gap-2 flex-shrink-0">
+                    {r.status === 'pending' && (
+                      <button
+                        disabled={accepting === r.id}
+                        onClick={() => accept(r.id)}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-green-500/10 border border-green-500/20 text-green-400 text-xs font-bold hover:bg-green-500/20 transition disabled:opacity-50">
+                        <CheckCircle2 size={13} /> {accepting === r.id ? 'Approving…' : 'Approve'}
+                      </button>
+                    )}
+                    {(r.status === 'pending' || r.status === 'accepted') && (
+                      <button
+                        disabled={rejecting === r.id}
+                        onClick={() => reject(r.id)}
+                        className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/20 transition disabled:opacity-50">
+                        <XCircle size={13} /> {rejecting === r.id ? 'Rejecting…' : 'Reject'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

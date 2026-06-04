@@ -610,6 +610,39 @@ def list_resignations(
     return result
 
 
+@router.post("/exit/{resignation_id}/accept")
+def accept_resignation_hr(
+    resignation_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from datetime import timedelta
+    r = db.query(Resignation).filter(Resignation.id == resignation_id).first()
+    if not r:
+        raise HTTPException(status_code=404, detail="Resignation not found")
+    if r.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Cannot accept a {r.status} resignation")
+    now = datetime.now(timezone.utc)
+    r.status = "accepted"
+    r.accepted_at = now
+    r.notice_end_date = now + timedelta(days=r.notice_days)
+    employee = db.query(User).filter(User.id == r.user_id).first()
+    if employee:
+        employee.account_status = "notice_period"
+    db.commit()
+    try:
+        from app.utils.email import send_resignation_accepted
+        if employee:
+            send_resignation_accepted(
+                f"{employee.first_name} {employee.last_name}",
+                employee.email,
+                r.notice_end_date.strftime("%d %B %Y"),
+            )
+    except Exception:
+        pass
+    return {"status": "accepted"}
+
+
 @router.post("/exit/{resignation_id}/reject")
 def reject_resignation(
     resignation_id: int,

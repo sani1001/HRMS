@@ -668,7 +668,7 @@ export default function FinancePage() {
                   <label className="flex flex-col items-center justify-center gap-2 w-full py-5 rounded-xl border-2 border-dashed border-white/20 text-gray-500 hover:border-[#F47B35]/50 hover:text-[#F47B35] cursor-pointer transition">
                     <Upload size={20} />
                     <span className="text-xs font-medium">Click to upload PDF, JPG or PNG</span>
-                    <span className="text-[10px] text-gray-600">Max 10 MB</span>
+                    <span className="text-[10px] text-gray-600">Max 3 MB</span>
                     <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={handleBillFile} />
                   </label>
                 ) : (
