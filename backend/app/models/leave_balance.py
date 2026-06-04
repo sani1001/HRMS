@@ -10,10 +10,10 @@ class LeaveBalance(Base):
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
     year = Column(Integer, nullable=False)
 
-    casual_total = Column(Integer, default=12, nullable=False)
+    casual_total = Column(Integer, default=5, nullable=False)
     casual_used = Column(Integer, default=0, nullable=False)
 
-    sick_total = Column(Integer, default=7, nullable=False)
+    sick_total = Column(Integer, default=5, nullable=False)
     sick_used = Column(Integer, default=0, nullable=False)
 
     # Paid/earned leave — 0 until employee completes 1 year of service

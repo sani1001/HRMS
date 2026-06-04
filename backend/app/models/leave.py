@@ -27,6 +27,7 @@ class Leave(Base):
     leave_type = Column(String, default="casual", nullable=False)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
+    working_days = Column(Integer, nullable=True)  # actual working days, excludes weekends
     reason = Column(String, nullable=True)
     status = Column(String, default="pending", nullable=False)
 

@@ -26,4 +26,5 @@ class ReimbursementResponse(BaseModel):
     status: str
     submitted_at: datetime
     updated_at: Optional[datetime] = None
+    paid_at: Optional[datetime] = None
     model_config = {"from_attributes": True}

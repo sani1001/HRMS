@@ -794,6 +794,7 @@ def toggle_publish(
     s.is_published = True
     db.commit()
     if s.is_published and not was_published:
+        from datetime import datetime, timezone as _tz
         employee = db.query(User).filter(User.id == s.user_id).first()
         if employee:
             gross = s.basic + s.hra + s.food_allowance + s.lta + s.conveyance + s.special_allowance
@@ -804,6 +805,20 @@ def toggle_publish(
                 f"Salary Slip Available — {months[s.month - 1]} {s.year}",
                 salary_published_email_html(employee.first_name, months[s.month - 1], s.year, float(gross), float(gross - ded)),
             )
+
+            # Auto-settle all approved reimbursements for this employee
+            from app.models.reimbursement import Reimbursement as _Reimb
+            now = datetime.now(_tz.utc)
+            pending = db.query(_Reimb).filter(
+                _Reimb.user_id == s.user_id,
+                _Reimb.status == "approved",
+            ).all()
+            for r in pending:
+                r.status = "paid"
+                r.paid_at = now
+            if pending:
+                db.commit()
+
     return {"is_published": s.is_published}
 
 
@@ -949,6 +964,15 @@ async def upload_new_slip(
     slip.is_published = True
     db.commit()
     db.refresh(slip)
+
+    # Auto-settle all approved reimbursements for this employee
+    from app.models.reimbursement import Reimbursement as _Reimb2
+    from datetime import datetime as _dt2, timezone as _tz2
+    _now2 = _dt2.now(_tz2.utc)
+    for _r in db.query(_Reimb2).filter(_Reimb2.user_id == user_id, _Reimb2.status == "approved").all():
+        _r.status = "paid"
+        _r.paid_at = _now2
+    db.commit()
 
     month_name = _cal.month_name[month]
     if employee.email:

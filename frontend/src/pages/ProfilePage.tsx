@@ -53,6 +53,8 @@ function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
     phone: p?.phone ?? '', date_of_birth: p?.date_of_birth ?? '',
     department: p?.department ?? '', designation: p?.designation ?? '',
     photo_url: p?.photo_url ?? '', manager_id: p?.manager_id ?? null,
+    emergency_contact_name: p?.emergency_contact_name ?? '',
+    emergency_contact_phone: p?.emergency_contact_phone ?? '',
     personal_address_line1: p?.personal_address_line1 ?? '',
     personal_address_line2: p?.personal_address_line2 ?? '',
     personal_city: p?.personal_city ?? '', personal_state: p?.personal_state ?? '',
@@ -207,6 +209,8 @@ export default function ProfilePage() {
         permanent_address_line2: nullify(form.permanent_address_line2),
         permanent_city: nullify(form.permanent_city), permanent_state: nullify(form.permanent_state),
         permanent_pincode: nullify(form.permanent_pincode), permanent_country: nullify(form.permanent_country),
+        emergency_contact_name: nullify(form.emergency_contact_name),
+        emergency_contact_phone: nullify(form.emergency_contact_phone),
       })
       // Refresh user so header name updates immediately
       const updatedUser = await api.get<IUser>('/auth/me')
@@ -384,6 +388,16 @@ export default function ProfilePage() {
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />
                 <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" />
                 <Field label="Designation" name="designation" value={form.designation ?? ''} onChange={handleChange} placeholder="e.g. Senior Developer" />
+              </div>
+
+              <div className="mt-6 mb-3 flex items-center gap-2">
+                <div className="flex-1 h-px bg-white/[0.07]" />
+                <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest">Emergency Contact</p>
+                <div className="flex-1 h-px bg-white/[0.07]" />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Field label="Contact Person Name" name="emergency_contact_name" value={form.emergency_contact_name ?? ''} onChange={handleChange} placeholder="e.g. Rahul Satpati" />
+                <Field label="Contact Person Phone" name="emergency_contact_phone" value={form.emergency_contact_phone ?? ''} onChange={handleChange} placeholder="+91 98765 43210" />
               </div>
             </div>
           )}

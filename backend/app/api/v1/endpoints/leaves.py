@@ -18,9 +18,9 @@ from app.models.leave_balance import LeaveBalance
 
 router = APIRouter()
 
-CASUAL_LEAVE_TOTAL = 12
-SICK_LEAVE_TOTAL = 7
-PAID_LEAVE_TOTAL = 15
+CASUAL_LEAVE_TOTAL = 5
+SICK_LEAVE_TOTAL = 5
+PAID_LEAVE_TOTAL = 12
 PAID_LEAVE_SERVICE_YEARS = 1.0
 
 # Leave types that consume a balance bucket
@@ -47,9 +47,10 @@ def _casual_leave_for_year(user: User, year: int, db: Session) -> int:
         created = user.created_at
         joining_date = created.date() if hasattr(created, 'date') else None
     if not joining_date or joining_date.year < year:
-        return CASUAL_LEAVE_TOTAL          # full year — 12
+        return CASUAL_LEAVE_TOTAL
     elif joining_date.year == year:
-        return max(1, 13 - joining_date.month)   # e.g. June → 13-6 = 7
+        months_remaining = 12 - joining_date.month + 1
+        return max(1, round(CASUAL_LEAVE_TOTAL * months_remaining / 12))
     return 0  # joined after this year
 
 
@@ -160,6 +161,7 @@ class LeaveRequest(BaseModel):
     leave_type: str = "casual"
     start_date: str
     end_date: str
+    specific_dates: Optional[list[str]] = None  # individual working days selected
     reason: Optional[str] = None
 
 
@@ -205,7 +207,7 @@ def my_leaves(
             "end_date": lv.end_date.isoformat(),
             "reason": lv.reason,
             "status": lv.status,
-            "days": (lv.end_date - lv.start_date).days + 1,
+            "days": lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1,
         }
         for lv in leaves
     ]
@@ -225,7 +227,18 @@ def apply_leave(
     if end < start:
         raise HTTPException(status_code=400, detail="End date must be on or after start date")
 
-    days = (end - start).days + 1
+    if data.specific_dates:
+        # Validate no weekends in the submitted list
+        for ds in data.specific_dates:
+            d_obj = date.fromisoformat(ds)
+            if d_obj.weekday() >= 5:
+                raise HTTPException(status_code=400, detail=f"{ds} is a weekend and cannot be taken as leave")
+        days = len(data.specific_dates)
+    else:
+        # Fallback: count working days in range
+        days = sum(1 for i in range((end - start).days + 1)
+                   if (start.toordinal() + i) % 7 not in (5, 6))  # 5=Sat, 6=Sun
+        days = max(days, 1)
     leave_type = data.leave_type.lower()
 
     # Check and deduct balance for tracked leave types
@@ -262,6 +275,7 @@ def apply_leave(
         leave_type=leave_type,
         start_date=start,
         end_date=end,
+        working_days=days,
         reason=data.reason,
         status="pending",
     )

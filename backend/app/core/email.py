@@ -196,6 +196,21 @@ def salary_slip_pdf_email_html(first_name: str, month: str, year: int) -> str:
     return _base_html(f"Salary Slip Available — {month} {year}", rows)
 
 
+def new_claim_email_html(employee_name: str, claim_type: str, amount: float, claim_date: str, description: str | None) -> str:
+    desc_row = f'<tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Description</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{description}</td></tr>' if description else ""
+    rows = f"""
+<p>A new reimbursement claim has been submitted and requires your approval.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Claim Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{claim_type.replace('_', ' ').title()}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Amount</td><td style="padding:8px 0;font-weight:bold;color:#333;border-top:1px solid #f0f0f0;">&#8377;{amount:,.2f}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Date</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{claim_date}</td></tr>
+  {desc_row}
+</table>
+<p>Log in to the HR Portal to approve or reject this claim.</p>"""
+    return _base_html(f"New Expense Claim — {employee_name}", rows)
+
+
 def claim_status_email_html(first_name: str, claim_type: str, amount: float, new_status: str) -> str:
     labels = {
         "submitted": ("Submitted", "#6b7280"),

@@ -12,6 +12,7 @@ class WallPost(Base):
     # Optional: if manager praises an employee
     target_employee_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     content = Column(String, nullable=False)
+    image_url = Column(String, nullable=True)
     # "update" | "achievement" | "praise"
     post_type = Column(String, default="update", nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

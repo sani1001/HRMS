@@ -32,6 +32,8 @@ export interface EmployeeProfile {
   permanent_pincode: string | null
   permanent_country: string | null
   manager_id: number | null
+  emergency_contact_name: string | null
+  emergency_contact_phone: string | null
 }
 
 export interface Reimbursement {
@@ -45,6 +47,7 @@ export interface Reimbursement {
   status: 'submitted' | 'approved' | 'paid' | 'rejected'
   submitted_at: string
   updated_at: string | null
+  paid_at: string | null
 }
 
 export interface AttendanceRecord {
@@ -126,16 +129,24 @@ export interface WallAuthor {
   photo_url: string | null
 }
 
+export interface WallReactionGroup {
+  emoji: string
+  count: number
+  reacted_by_me: boolean
+}
+
 export interface WallPost {
   id: number
   author_id: number
   target_employee_id: number | null
   content: string
+  image_url: string | null
   post_type: 'update' | 'achievement' | 'praise'
   created_at: string
   author: WallAuthor
   target_employee: WallAuthor | null
   comment_count: number
+  reactions: WallReactionGroup[]
 }
 
 export interface WallComment {

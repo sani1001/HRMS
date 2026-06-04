@@ -4,13 +4,13 @@ import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import {
   Clock, Users, Cake, Star, MessageSquare, Trophy,
   Send, Award, ArrowUp, Crown, Mail, MapPin, Wifi,
-  LogIn, LogOut, CheckCircle2,
+  LogIn, LogOut, CheckCircle2, ImagePlus, X,
 } from 'lucide-react'
 import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type {
   User as IUser, AttendanceRecord, EmployeeOnLeave,
-  EmployeeBirthday, WallPost, WallComment, EmployeeProfile, HierarchyResponse, TeamMember,
+  EmployeeBirthday, WallPost, WallComment, WallReactionGroup, EmployeeProfile, HierarchyResponse, TeamMember,
 } from '../types'
 
 function getRoleDescription(role?: string, designation?: string | null): string {
@@ -138,6 +138,14 @@ export default function DashboardPage() {
   const [commentTexts, setCommentTexts] = useState<Record<number, string>>({})
   const [commentLoading, setCommentLoading] = useState<Record<number, boolean>>({})
 
+  // Image upload state
+  const [postImageUrl, setPostImageUrl] = useState<string | null>(null)
+  const [postImageLoading, setPostImageLoading] = useState(false)
+  const imageInputRef = useRef<HTMLInputElement>(null)
+
+  // Reaction hover state
+  const [reactionPickerOpen, setReactionPickerOpen] = useState<number | null>(null)
+
   const loadAll = useCallback(async () => {
     try {
       const [u, p, att, leave, bday, wallPosts, hier] = await Promise.all([
@@ -229,21 +237,56 @@ export default function DashboardPage() {
   async function handlePunchOut() {
     setPunchLoading(true); setPunchError('')
     try {
-      const res = await api.post<{ record: AttendanceRecord }>('/attendance/punch-out')
-      setAttendance(res.record)
+      await api.post<{ record: AttendanceRecord }>('/attendance/punch-out')
+      // Reload today's record — the closed record may be from a previous day
+      const today = await api.get<AttendanceRecord>('/attendance/today').catch(() => null)
+      setAttendance(today as AttendanceRecord | null)
     } catch (e: unknown) { setPunchError(e instanceof Error ? e.message : 'Failed') }
     finally { setPunchLoading(false) }
   }
 
+  async function handleWallImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setPostImageLoading(true)
+    try {
+      const fd = new FormData(); fd.append('file', file)
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch('/api/v1/upload/wall-image', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+      if (!res.ok) throw new Error('Upload failed')
+      const { url } = await res.json()
+      setPostImageUrl(url)
+    } catch { /* silent */ } finally { setPostImageLoading(false); e.target.value = '' }
+  }
+
   async function handlePostSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!postContent.trim()) return
+    if (!postContent.trim() && !postImageUrl) return
     setPostLoading(true)
     try {
-      const newPost = await api.post<WallPost>('/wall/posts', { content: postContent.trim(), post_type: postType })
+      const newPost = await api.post<WallPost>('/wall/posts', {
+        content: postContent.trim() || ' ',
+        post_type: postType,
+        image_url: postImageUrl ?? undefined,
+      })
       setPosts(prev => [newPost, ...prev])
-      setPostContent('')
+      setPostContent(''); setPostImageUrl(null)
     } catch { /* silent */ } finally { setPostLoading(false) }
+  }
+
+  async function handleReact(postId: number, emoji: string) {
+    setReactionPickerOpen(null)
+    try {
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch(`/api/v1/wall/posts/${postId}/react`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emoji }),
+      })
+      if (!res.ok) return
+      const reactions: WallReactionGroup[] = await res.json()
+      setPosts(prev => prev.map(p => p.id === postId ? { ...p, reactions } : p))
+    } catch { /* silent */ }
   }
 
   async function toggleComments(postId: number) {
@@ -431,7 +474,24 @@ export default function DashboardPage() {
                 <button onClick={() => setAutoClosedWarning(false)} className="text-yellow-400/60 hover:text-yellow-300 ml-1 flex-shrink-0">✕</button>
               </div>
             )}
-            {punchError && <p className="text-red-400 text-xs mb-3">{punchError}</p>}
+            {punchError && (
+              punchError.includes('previous shift') ? (
+                <div className="mb-3 flex items-start gap-2 px-3 py-2.5 rounded-xl bg-orange-500/10 border border-orange-500/30 text-orange-300 text-xs">
+                  <span className="text-base leading-none">⚠</span>
+                  <div className="flex-1">
+                    <span className="font-semibold">Previous shift is still open.</span> Punch out now, or it will be auto-closed at 10:30 AM IST.
+                  </div>
+                  <button onClick={handlePunchOut} disabled={punchLoading}
+                    className="flex-shrink-0 flex items-center gap-1 px-3 py-1 rounded-lg bg-orange-500 hover:bg-orange-400 text-white text-[11px] font-bold transition disabled:opacity-50">
+                    {punchLoading
+                      ? <span className="w-3 h-3 border border-white/30 border-t-white rounded-full animate-spin" />
+                      : <><LogOut size={11} /> Punch Out Now</>}
+                  </button>
+                </div>
+              ) : (
+                <p className="text-red-400 text-xs mb-3">{punchError}</p>
+              )
+            )}
             <div className="flex gap-3">
               {!hasPunchedIn && (
                 <button onClick={handlePunchIn} disabled={punchLoading}
@@ -480,12 +540,33 @@ export default function DashboardPage() {
                 })}
               </div>
               <div className="flex gap-2">
-                <textarea rows={2} value={postContent} onChange={e => setPostContent(e.target.value)}
-                  placeholder={postType === 'praise' ? 'Praise a colleague…' : postType === 'achievement' ? 'Share an achievement…' : 'Share an update…'}
-                  className="flex-1 bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition resize-none"
-                />
-                <button type="submit" disabled={postLoading || !postContent.trim()}
-                  className="px-4 rounded-xl bg-gradient-to-b from-[#F47B35] to-[#E8561E] text-white hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-40 self-stretch">
+                <div className="flex-1 flex flex-col gap-2">
+                  <textarea rows={2} value={postContent} onChange={e => setPostContent(e.target.value)}
+                    placeholder={postType === 'praise' ? 'Praise a colleague…' : postType === 'achievement' ? 'Share an achievement…' : 'Share an update…'}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition resize-none"
+                  />
+                  {/* Image preview */}
+                  {postImageUrl && (
+                    <div className="relative w-full rounded-xl overflow-hidden border border-white/10">
+                      <img src={postImageUrl} alt="attachment" className="w-full max-h-48 object-cover" />
+                      <button type="button" onClick={() => setPostImageUrl(null)}
+                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition">
+                        <X size={12} />
+                      </button>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2">
+                    <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallImageSelect} />
+                    <button type="button" onClick={() => imageInputRef.current?.click()} disabled={postImageLoading}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.10] text-gray-400 hover:text-white text-xs font-semibold transition disabled:opacity-40">
+                      {postImageLoading
+                        ? <><span className="w-3 h-3 border border-gray-400/30 border-t-gray-400 rounded-full animate-spin" /> Uploading…</>
+                        : <><ImagePlus size={13} /> Add Photo</>}
+                    </button>
+                  </div>
+                </div>
+                <button type="submit" disabled={postLoading || (!postContent.trim() && !postImageUrl)}
+                  className="px-4 rounded-xl bg-gradient-to-b from-[#F47B35] to-[#E8561E] text-white hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-40 self-start mt-0 h-[74px]">
                   <Send size={16} />
                 </button>
               </div>
@@ -512,9 +593,41 @@ export default function DashboardPage() {
                             <Icon size={10} /> {meta.label}
                           </span>
                         </div>
-                        <p className="text-gray-300 text-sm leading-relaxed">{post.content}</p>
-                        <div className="flex items-center gap-3 mt-2">
-                          <p className="text-gray-600 text-[10px]">{timeAgo(post.created_at)}</p>
+                        {post.content.trim() && <p className="text-gray-300 text-sm leading-relaxed">{post.content}</p>}
+                        {post.image_url && (
+                          <div className="mt-2 rounded-xl overflow-hidden border border-white/10">
+                            <img src={post.image_url} alt="post attachment" className="w-full max-h-72 object-cover" />
+                          </div>
+                        )}
+                        {/* Reaction bar */}
+                        <div className="flex items-center gap-2 mt-2 flex-wrap">
+                          {post.reactions.map(r => (
+                            <button key={r.emoji} onClick={() => handleReact(post.id, r.emoji)}
+                              className={`flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border transition ${
+                                r.reacted_by_me
+                                  ? 'bg-[#F47B35]/20 border-[#F47B35]/40 text-[#F47B35]'
+                                  : 'bg-white/[0.04] border-white/10 text-gray-400 hover:border-white/20'
+                              }`}>
+                              {r.emoji} <span className="font-semibold">{r.count}</span>
+                            </button>
+                          ))}
+                          <div className="relative">
+                            <button onClick={() => setReactionPickerOpen(reactionPickerOpen === post.id ? null : post.id)}
+                              className="px-2 py-0.5 rounded-full text-xs border border-white/10 bg-white/[0.04] text-gray-500 hover:text-white hover:border-white/20 transition">
+                              {reactionPickerOpen === post.id ? '✕' : '＋'}
+                            </button>
+                            {reactionPickerOpen === post.id && (
+                              <div className="absolute bottom-full left-0 mb-1 flex gap-1 bg-[#1a2235] border border-white/10 rounded-xl px-2 py-1.5 shadow-xl z-10">
+                                {['👍','❤️','🎉','👏'].map(emoji => (
+                                  <button key={emoji} onClick={() => handleReact(post.id, emoji)}
+                                    className="text-lg hover:scale-125 transition-transform">
+                                    {emoji}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          <p className="text-gray-600 text-[10px] ml-auto">{timeAgo(post.created_at)}</p>
                           <button
                             onClick={() => toggleComments(post.id)}
                             className={`flex items-center gap-1 text-[10px] font-semibold transition ${expandedComments.has(post.id) ? 'text-[#F47B35]' : 'text-gray-500 hover:text-gray-300'}`}

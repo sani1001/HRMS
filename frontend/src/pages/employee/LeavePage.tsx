@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Calendar, Plus, Clock, X, Shield } from 'lucide-react'
+import { Calendar, Plus, Clock, X, Shield, ChevronLeft, ChevronRight } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 
@@ -48,6 +48,74 @@ const STATUS_LABEL: Record<string, string> = {
   pm_rejected: 'Rejected by PM',
 }
 
+const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
+const DAY_HEADERS = ['Mo','Tu','We','Th','Fr','Sa','Su']
+
+function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange: (d: Set<string>) => void }) {
+  const [view, setView] = useState(() => { const n = new Date(); return { year: n.getFullYear(), month: n.getMonth() } })
+  const { year, month } = view
+
+  const firstDow = (new Date(year, month, 1).getDay() + 6) % 7  // Mon=0
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+
+  const cells: (Date | null)[] = []
+  for (let i = 0; i < firstDow; i++) cells.push(null)
+  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
+
+  const toggle = (d: Date) => {
+    const dow = d.getDay()
+    if (dow === 0 || dow === 6) return
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+    const next = new Set(selected)
+    if (next.has(key)) next.delete(key) else next.add(key)
+    onChange(next)
+  }
+
+  return (
+    <div className="bg-white/[0.03] border border-white/10 rounded-xl p-3">
+      <div className="flex items-center justify-between mb-3">
+        <button type="button" onClick={() => setView(v => { const d = new Date(v.year, v.month - 1, 1); return { year: d.getFullYear(), month: d.getMonth() } })}
+          className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition">
+          <ChevronLeft size={14} />
+        </button>
+        <span className="text-sm font-semibold text-white">{MONTH_NAMES[month]} {year}</span>
+        <button type="button" onClick={() => setView(v => { const d = new Date(v.year, v.month + 1, 1); return { year: d.getFullYear(), month: d.getMonth() } })}
+          className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition">
+          <ChevronRight size={14} />
+        </button>
+      </div>
+      <div className="grid grid-cols-7 gap-0.5">
+        {DAY_HEADERS.map(h => (
+          <div key={h} className={`text-center text-[10px] font-bold pb-1.5 ${h === 'Sa' || h === 'Su' ? 'text-gray-700' : 'text-gray-500'}`}>{h}</div>
+        ))}
+        {cells.map((d, i) => {
+          if (!d) return <div key={`e${i}`} />
+          const dow = d.getDay()
+          const isWeekend = dow === 0 || dow === 6
+          const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+          const isSelected = selected.has(key)
+          return (
+            <button key={key} type="button" onClick={() => toggle(d)} disabled={isWeekend}
+              className={`aspect-square flex items-center justify-center text-xs rounded-lg transition ${
+                isWeekend ? 'text-gray-700 cursor-not-allowed' :
+                isSelected ? 'bg-[#F47B35] text-white font-bold shadow-[0_0_8px_rgba(244,123,53,0.4)]' :
+                'text-gray-300 hover:bg-white/10 hover:text-white'
+              }`}>
+              {d.getDate()}
+            </button>
+          )
+        })}
+      </div>
+      {selected.size > 0 && (
+        <div className="mt-2 flex items-center justify-between">
+          <span className="text-[10px] text-gray-500">{selected.size} working day{selected.size !== 1 ? 's' : ''} selected</span>
+          <button type="button" onClick={() => onChange(new Set())} className="text-[10px] text-red-400 hover:text-red-300 transition">Clear</button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function getBalanceForType(balance: LeaveBalance | null, type: string): { remaining: number; total: number } | null {
   if (!balance) return null
   if (type === 'casual') return { remaining: balance.casual_remaining, total: balance.casual_total }
@@ -65,7 +133,8 @@ function getRequestedDays(from: string, to: string): number {
 
 export default function LeavePage() {
   const [showApply, setShowApply] = useState(false)
-  const [applyForm, setApplyForm] = useState({ type: 'casual', from: '', to: '', reason: '' })
+  const [applyForm, setApplyForm] = useState({ type: 'casual', reason: '' })
+  const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set())
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [balance, setBalance] = useState<LeaveBalance | null>(null)
   const [holidays, setHolidays] = useState<HolidayEntry[]>([])
@@ -84,14 +153,18 @@ export default function LeavePage() {
     loadLeaves()
     loadBalance()
     const yr = new Date().getFullYear()
-    api.get<HolidayEntry[]>(`/leaves/holidays?year=${yr}`).then(setHolidays).catch(() => {})
+    api.get<HolidayEntry[]>(`/leaves/holidays?year=${yr}`)
+      .then(data => {
+        const today = new Date(); today.setHours(0, 0, 0, 0)
+        setHolidays(data.filter(h => new Date(h.date) >= today))
+      }).catch(() => {})
   }, [])
 
   const handleSubmit = async () => {
     setFormError('')
-    if (!applyForm.from || !applyForm.to) { setFormError('Please select dates'); return }
-    if (applyForm.to < applyForm.from) { setFormError('End date must be after start date'); return }
-    const requestedDays = getRequestedDays(applyForm.from, applyForm.to)
+    if (selectedDates.size === 0) { setFormError('Please select at least one date'); return }
+    const sortedDates = Array.from(selectedDates).sort()
+    const requestedDays = sortedDates.length
     const currentBalance = getBalanceForType(balance, applyForm.type)
     if (currentBalance) {
       if (currentBalance.total === 0) {
@@ -109,12 +182,14 @@ export default function LeavePage() {
     try {
       await api.post('/leaves/', {
         leave_type: applyForm.type,
-        start_date: applyForm.from,
-        end_date: applyForm.to,
+        start_date: sortedDates[0],
+        end_date: sortedDates[sortedDates.length - 1],
+        specific_dates: sortedDates,
         reason: applyForm.reason || null,
       })
       setShowApply(false)
-      setApplyForm({ type: 'casual', from: '', to: '', reason: '' })
+      setApplyForm({ type: 'casual', reason: '' })
+      setSelectedDates(new Set())
       loadLeaves()
       loadBalance()
     } catch (e: unknown) {
@@ -128,7 +203,7 @@ export default function LeavePage() {
   const approved = leaves.filter(l => l.status === 'approved').length
 
   const selectedBalance = getBalanceForType(balance, applyForm.type)
-  const requestedDays = getRequestedDays(applyForm.from, applyForm.to)
+  const requestedDays = selectedDates.size
   const hasInsufficientBalance = Boolean(
     selectedBalance
     && requestedDays > 0
@@ -253,7 +328,7 @@ export default function LeavePage() {
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm hover:from-[#FF9A5C] hover:to-[#F47B35] transition"
           >
             <Plus size={16} />
-            Apply for Leave
+            New Application
           </button>
         </div>
 
@@ -263,13 +338,13 @@ export default function LeavePage() {
             <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
               <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
                 <h3 className="font-bold text-white">New Application</h3>
-                <button onClick={() => setShowApply(false)} className="text-gray-500 hover:text-white transition">
+                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError('') }} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
               </div>
               <div className="p-6 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="sm:col-span-2">
+                <div className="space-y-4">
+                  <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Application Type</label>
                       {selectedBalance && selectedBalance.total > 0 && (
@@ -299,19 +374,16 @@ export default function LeavePage() {
                       ))}
                     </select>
                   </div>
+
                   <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">From Date</label>
-                    <input type="date" value={applyForm.from}
-                      onChange={e => setApplyForm(f => ({ ...f, from: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]" />
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Select Dates</label>
+                      <span className="text-[10px] text-gray-600">Click individual working days · Weekends are disabled</span>
+                    </div>
+                    <MiniCalendar selected={selectedDates} onChange={setSelectedDates} />
                   </div>
+
                   <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">To Date</label>
-                    <input type="date" value={applyForm.to}
-                      onChange={e => setApplyForm(f => ({ ...f, to: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]" />
-                  </div>
-                  <div className="sm:col-span-2">
                     <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Reason</label>
                     <textarea rows={2} value={applyForm.reason}
                       onChange={e => setApplyForm(f => ({ ...f, reason: e.target.value }))}
@@ -333,7 +405,7 @@ export default function LeavePage() {
                 <div className="flex gap-2">
                   <button
                     onClick={handleSubmit}
-                    disabled={submitting || !applyForm.from || !applyForm.to || hasInsufficientBalance}
+                    disabled={submitting || selectedDates.size === 0 || hasInsufficientBalance}
                     className="flex-1 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition disabled:opacity-50 hover:from-[#FF9A5C] hover:to-[#F47B35]"
                   >
                     {submitting ? 'Submitting…' : 'Submit Application'}
@@ -356,7 +428,7 @@ export default function LeavePage() {
           {/* Leave History */}
           <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
             <h3 className="font-bold text-white mb-4 flex items-center gap-2">
-              <Clock size={16} className="text-[#F47B35]" /> My Leave History
+              <Clock size={16} className="text-[#F47B35]" /> Application History
             </h3>
             {leaves.length === 0 ? (
               <p className="text-gray-600 text-sm text-center py-6">No leave requests yet</p>
@@ -391,7 +463,7 @@ export default function LeavePage() {
             {holidays.length === 0 ? (
               <p className="text-gray-600 text-sm text-center py-4">No upcoming holidays.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
                 {holidays.map(h => (
                   <div key={h.id} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
                     <div className="w-12 text-center flex-shrink-0">

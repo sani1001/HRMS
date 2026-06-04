@@ -1,12 +1,13 @@
 from pydantic import BaseModel
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 
 class WallPostCreate(BaseModel):
     content: str
     post_type: str = "update"
     target_employee_id: Optional[int] = None
+    image_url: Optional[str] = None
 
 
 class WallPostAuthor(BaseModel):
@@ -17,16 +18,24 @@ class WallPostAuthor(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class WallReactionGroup(BaseModel):
+    emoji: str
+    count: int
+    reacted_by_me: bool
+
+
 class WallPostResponse(BaseModel):
     id: int
     author_id: int
     target_employee_id: Optional[int] = None
     content: str
+    image_url: Optional[str] = None
     post_type: str
     created_at: datetime
     author: WallPostAuthor
     target_employee: Optional[WallPostAuthor] = None
     comment_count: int = 0
+    reactions: List[WallReactionGroup] = []
 
     model_config = {"from_attributes": True}
 
@@ -44,3 +53,7 @@ class WallCommentResponse(BaseModel):
     author: WallPostAuthor
 
     model_config = {"from_attributes": True}
+
+
+class WallReactRequest(BaseModel):
+    emoji: str

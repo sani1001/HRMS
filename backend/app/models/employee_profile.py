@@ -29,6 +29,10 @@ class EmployeeProfile(Base):
     designation = Column(String, nullable=True)
     photo_url = Column(String, nullable=True)
 
+    # Emergency contact
+    emergency_contact_name = Column(String, nullable=True)
+    emergency_contact_phone = Column(String, nullable=True)
+
     # Personal address
     personal_address_line1 = Column(String, nullable=True)
     personal_address_line2 = Column(String, nullable=True)

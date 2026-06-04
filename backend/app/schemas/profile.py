@@ -12,6 +12,8 @@ class ProfileUpdate(BaseModel):
     designation: Optional[str] = None
     photo_url: Optional[str] = None
     manager_id: Optional[int] = None
+    emergency_contact_name: Optional[str] = None
+    emergency_contact_phone: Optional[str] = None
 
     personal_address_line1: Optional[str] = None
     personal_address_line2: Optional[str] = None
