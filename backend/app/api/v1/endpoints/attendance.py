@@ -20,17 +20,23 @@ def _ist_today() -> date:
 
 def _next_auto_close_utc(punch_in_utc: datetime) -> datetime:
     """
-    Return the next 10:30 AM IST (as UTC) after the given punch_in time.
-    - Punch-in at 12:01 AM IST May 28 → auto-close 10:30 AM IST May 28
-    - Punch-in at 11:59 PM IST May 27 → auto-close 10:30 AM IST May 28
-    - Punch-in at 2:00 PM IST May 28 → auto-close 10:30 AM IST May 29
+    Return 10:30 AM IST on the calendar day after punch-in, as UTC.
+    - Punch-in at 6:00 AM IST May 28 -> auto-close 10:30 AM IST May 29
+    - Punch-in at 11:59 PM IST May 27 -> auto-close 10:30 AM IST May 28
+    - Punch-in at 2:00 PM IST May 28 -> auto-close 10:30 AM IST May 29
     """
     if punch_in_utc.tzinfo is None:
         punch_in_utc = punch_in_utc.replace(tzinfo=timezone.utc)
     punch_in_ist = punch_in_utc.astimezone(_IST)
-    candidate = punch_in_ist.replace(hour=10, minute=30, second=0, microsecond=0)
-    if punch_in_ist >= candidate:
-        candidate += timedelta(days=1)
+    candidate_date = punch_in_ist.date() + timedelta(days=1)
+    candidate = datetime(
+        candidate_date.year,
+        candidate_date.month,
+        candidate_date.day,
+        10,
+        30,
+        tzinfo=_IST,
+    )
     return candidate.astimezone(timezone.utc)
 
 

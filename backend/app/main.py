@@ -170,6 +170,9 @@ _migrate_db()
 _seed_admin()
 _seed_holidays()
 
+from app.core.scheduler import start_scheduler
+start_scheduler()
+
 app = FastAPI(
     title="Artelus HRM API",
     version="1.0.0",
