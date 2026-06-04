@@ -76,6 +76,7 @@ def _migrate_db() -> None:
             CONSTRAINT uq_wall_reaction_post_user UNIQUE (post_id, user_id)
         )""",
         "CREATE INDEX IF NOT EXISTS ix_wall_reactions_post_id ON wall_reactions(post_id)",
+        "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS contract_url VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

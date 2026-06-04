@@ -1329,6 +1329,7 @@ def list_vendors(
         "status": v.status,
         "rating": getattr(v, "rating", 0),
         "docs": getattr(v, "docs", 0),
+        "contract_url": getattr(v, "contract_url", None),
         "notes": v.notes,
         "created_at": v.created_at.isoformat() if v.created_at else None,
     } for v in vendors]
@@ -1350,6 +1351,7 @@ class VendorRequest(BaseModel):
     status: str = "active"
     rating: int = 0
     docs: int = 0
+    contract_url: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -1394,6 +1396,35 @@ def delete_vendor(
     db.delete(v)
     db.commit()
     return {"status": "deleted"}
+
+
+@router.post("/vendors/{vendor_id}/upload-contract")
+async def upload_vendor_contract(
+    vendor_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    v = db.query(Vendor).filter(Vendor.id == vendor_id).first()
+    if not v:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+
+    data = await file.read()
+    if len(data) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
+
+    allowed = {"application/pdf": "pdf", "image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png"}
+    ext = allowed.get((file.content_type or "").lower())
+    if not ext:
+        raise HTTPException(status_code=400, detail="Only PDF, JPG and PNG files are allowed")
+
+    from app.core.storage import upload_file as _upload
+    import uuid as _uuid
+    object_name = f"vendor-contracts/{vendor_id}/{_uuid.uuid4().hex[:8]}.{ext}"
+    url = _upload(object_name, data, file.content_type)
+    v.contract_url = url
+    db.commit()
+    return {"contract_url": url}
 
 
 # ─────────────────────────────────────────────────────────────

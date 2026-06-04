@@ -5,7 +5,7 @@ import {
   Plus, Edit2, Trash2, X, ChevronDown, Search,
   LayoutGrid, List, Mail, Phone, Star, FileText,
   TrendingUp, AlertTriangle, Building2, DollarSign,
-  ChevronRight,
+  ChevronRight, Upload, ExternalLink, CheckCircle2,
 } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
@@ -26,6 +26,7 @@ interface Vendor {
   status: string
   rating: number
   docs: number
+  contract_url: string | null
   notes: string | null
   created_at: string | null
 }
@@ -34,7 +35,8 @@ interface VendorForm {
   name: string; category: string; purpose: string; contact_person: string
   email: string; phone: string; gstin: string; address: string
   contract_value: string; billing: string; contract_start: string
-  contract_end: string; status: string; rating: number; docs: string; notes: string
+  contract_end: string; status: string; rating: number; docs: string
+  contract_url: string; notes: string
 }
 
 const CATEGORIES = [
@@ -136,7 +138,8 @@ function RatingPips({ value, onChange }: { value: number; onChange?: (n: number)
 const BLANK: VendorForm = {
   name: '', category: '', purpose: '', contact_person: '', email: '', phone: '',
   gstin: '', address: '', contract_value: '0', billing: 'Monthly',
-  contract_start: '', contract_end: '', status: 'active', rating: 0, docs: '0', notes: '',
+  contract_start: '', contract_end: '', status: 'active', rating: 0, docs: '0',
+  contract_url: '', notes: '',
 }
 
 export default function HRVendorsPage() {
@@ -153,6 +156,8 @@ export default function HRVendorsPage() {
   const [form, setForm] = useState<VendorForm>({ ...BLANK })
   const [saving, setSaving] = useState(false)
   const [detail, setDetail] = useState<Vendor | null>(null)
+  const [contractUploading, setContractUploading] = useState(false)
+  const [contractFileName, setContractFileName] = useState('')
 
   const load = () => {
     setLoading(true)
@@ -194,15 +199,46 @@ export default function HRVendorsPage() {
   const openModal = (v?: Vendor) => {
     setEditV(v ?? null)
     setDetail(null)
+    setContractFileName('')
     setForm(v ? {
       name: v.name, category: v.category ?? '', purpose: v.purpose ?? '',
       contact_person: v.contact_person ?? '', email: v.email ?? '', phone: v.phone ?? '',
       gstin: v.gstin ?? '', address: v.address ?? '',
       contract_value: String(v.contract_value), billing: v.billing || 'Monthly',
       contract_start: v.contract_start ?? '', contract_end: v.contract_end ?? '',
-      status: v.status, rating: v.rating, docs: String(v.docs), notes: v.notes ?? '',
+      status: v.status, rating: v.rating, docs: String(v.docs),
+      contract_url: v.contract_url ?? '', notes: v.notes ?? '',
     } : { ...BLANK })
     setShowModal(true)
+  }
+
+  const handleContractUpload = async (e: React.ChangeEvent<HTMLInputElement>, vendorId?: number) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setContractUploading(true)
+    try {
+      const fd = new FormData(); fd.append('file', file)
+      const token = sessionStorage.getItem('access_token')
+      // For new vendors: upload after save via temp endpoint; for existing: upload directly
+      if (vendorId) {
+        const res = await fetch(`/api/v1/hr/vendors/${vendorId}/upload-contract`, {
+          method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
+        })
+        if (!res.ok) throw new Error('Upload failed')
+        const { contract_url } = await res.json()
+        setForm(p => ({ ...p, contract_url }))
+        setContractFileName(file.name)
+      } else {
+        // New vendor: upload to /upload/bill as temp, store URL in form
+        const res = await fetch('/api/v1/upload/bill', {
+          method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
+        })
+        if (!res.ok) throw new Error('Upload failed')
+        const { url } = await res.json()
+        setForm(p => ({ ...p, contract_url: url }))
+        setContractFileName(file.name)
+      }
+    } catch { /* silent */ } finally { setContractUploading(false); e.target.value = '' }
   }
 
   const save = async () => {
@@ -225,6 +261,7 @@ export default function HRVendorsPage() {
         status: form.status,
         rating: form.rating,
         docs: Number(form.docs) || 0,
+        contract_url: form.contract_url || null,
         notes: form.notes || null,
       }
       if (editV) await api.patch(`/hr/vendors/${editV.id}`, body)
@@ -578,6 +615,16 @@ export default function HRVendorsPage() {
                 </div>
               )}
 
+              {detail.contract_url && (
+                <div>
+                  <p className="text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-2">Contract Document</p>
+                  <a href={detail.contract_url} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 hover:bg-blue-500/20 text-xs font-bold transition">
+                    <FileText size={13} /> View / Download Contract <ExternalLink size={11} />
+                  </a>
+                </div>
+              )}
+
               {detail.notes && (
                 <div>
                   <p className="text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-2">Notes</p>
@@ -679,6 +726,38 @@ export default function HRVendorsPage() {
                     <ChevronDown size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
                   </div>
                 </div>
+              </div>
+
+              {/* Contract Document Upload */}
+              <div>
+                <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
+                  Contract Document <span className="text-gray-600 normal-case font-normal">(PDF, JPG or PNG — max 10 MB)</span>
+                </label>
+                {form.contract_url ? (
+                  <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-green-500/10 border border-green-500/20">
+                    <CheckCircle2 size={14} className="text-green-400 flex-shrink-0" />
+                    <span className="text-xs text-green-400 flex-1 truncate">{contractFileName || 'Contract uploaded'}</span>
+                    <a href={form.contract_url} target="_blank" rel="noopener noreferrer"
+                      className="text-green-400 hover:text-green-300 transition flex-shrink-0" title="View contract">
+                      <ExternalLink size={13} />
+                    </a>
+                    <button type="button" onClick={() => { setForm(p => ({ ...p, contract_url: '' })); setContractFileName('') }}
+                      className="text-gray-500 hover:text-red-400 transition flex-shrink-0" title="Remove">
+                      <X size={13} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className={`flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed cursor-pointer transition ${
+                    contractUploading ? 'border-[#F47B35]/40 bg-[#F47B35]/5' : 'border-white/[0.12] hover:border-[#F47B35]/40 hover:bg-white/[0.02]'
+                  }`}>
+                    {contractUploading
+                      ? <><div className="w-4 h-4 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" /><span className="text-xs text-[#F47B35]">Uploading…</span></>
+                      : <><Upload size={14} className="text-gray-500" /><span className="text-xs text-gray-400">Click to upload contract document</span></>}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden"
+                      disabled={contractUploading}
+                      onChange={e => handleContractUpload(e, editV?.id)} />
+                  </label>
+                )}
               </div>
 
               {/* Contact */}

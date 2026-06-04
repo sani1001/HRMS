@@ -22,5 +22,6 @@ class Vendor(Base):
     status = Column(String, default="active")       # active, expiring, expired, pending, inactive
     rating = Column(Integer, default=0)             # 0-5
     docs = Column(Integer, default=0)
+    contract_url = Column(String, nullable=True)
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
