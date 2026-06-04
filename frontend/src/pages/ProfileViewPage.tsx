@@ -122,26 +122,28 @@ export default function ProfileViewPage() {
                 </button>
               </p>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
-                <InfoRow icon={Mail}      label="Email"          value={user.email} />
-                <InfoRow icon={Phone}     label="Phone"          value={profile?.phone} />
-                <InfoRow icon={Calendar}  label="Date of Birth"  value={profile?.date_of_birth} />
-                <InfoRow icon={Building2} label="Department"     value={profile?.department} />
-                <InfoRow icon={Briefcase} label="Designation"    value={profile?.designation} />
-                <InfoRow icon={Calendar}  label="Date of Joining" value={profile?.date_of_joining} />
-              </div>
-              {(profile?.emergency_contact_name || profile?.emergency_contact_phone) && (
-                <div className="mt-4 pt-4 border-t border-white/[0.04]">
-                  <div className="flex items-center gap-2 mb-3">
-                    <HeartHandshake size={13} className="text-red-400" />
-                    <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest">Emergency Contact</p>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
-                    <InfoRow icon={User}  label="Contact Name"  value={profile?.emergency_contact_name} />
-                    <InfoRow icon={Phone} label="Contact Phone" value={profile?.emergency_contact_phone} />
-                  </div>
+              <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
+                  <InfoRow icon={Mail}      label="Email"          value={user.email} />
+                  <InfoRow icon={Phone}     label="Phone"          value={profile?.phone} />
+                  <InfoRow icon={Calendar}  label="Date of Birth"  value={profile?.date_of_birth} />
+                  <InfoRow icon={Building2} label="Department"     value={profile?.department} />
+                  <InfoRow icon={Briefcase} label="Designation"    value={profile?.designation} />
+                  <InfoRow icon={Calendar}  label="Date of Joining" value={profile?.date_of_joining} />
                 </div>
-              )}
+                {(profile?.emergency_contact_name || profile?.emergency_contact_phone) && (
+                  <div className="mt-4 pt-4 border-t border-white/[0.04]">
+                    <div className="flex items-center gap-2 mb-3">
+                      <HeartHandshake size={13} className="text-red-400" />
+                      <p className="text-[10px] font-bold text-red-400 uppercase tracking-widest">Emergency Contact</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
+                      <InfoRow icon={User}  label="Contact Name"  value={profile?.emergency_contact_name} />
+                      <InfoRow icon={Phone} label="Contact Phone" value={profile?.emergency_contact_phone} />
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
