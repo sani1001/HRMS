@@ -32,6 +32,7 @@ export interface EmployeeProfile {
   permanent_pincode: string | null
   permanent_country: string | null
   manager_id: number | null
+  date_of_joining: string | null
   emergency_contact_name: string | null
   emergency_contact_phone: string | null
 }

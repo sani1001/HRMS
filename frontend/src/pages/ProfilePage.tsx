@@ -53,6 +53,7 @@ function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
     phone: p?.phone ?? '', date_of_birth: p?.date_of_birth ?? '',
     department: p?.department ?? '', designation: p?.designation ?? '',
     photo_url: p?.photo_url ?? '', manager_id: p?.manager_id ?? null,
+    date_of_joining: p?.date_of_joining ?? '',
     emergency_contact_name: p?.emergency_contact_name ?? '',
     emergency_contact_phone: p?.emergency_contact_phone ?? '',
     personal_address_line1: p?.personal_address_line1 ?? '',
@@ -209,6 +210,7 @@ export default function ProfilePage() {
         permanent_address_line2: nullify(form.permanent_address_line2),
         permanent_city: nullify(form.permanent_city), permanent_state: nullify(form.permanent_state),
         permanent_pincode: nullify(form.permanent_pincode), permanent_country: nullify(form.permanent_country),
+        date_of_joining: nullify(form.date_of_joining),
         emergency_contact_name: nullify(form.emergency_contact_name),
         emergency_contact_phone: nullify(form.emergency_contact_phone),
       })
@@ -388,6 +390,7 @@ export default function ProfilePage() {
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />
                 <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" />
                 <Field label="Designation" name="designation" value={form.designation ?? ''} onChange={handleChange} placeholder="e.g. Senior Developer" />
+                <Field label="Date of Joining" name="date_of_joining" value={form.date_of_joining ?? ''} onChange={handleChange} type="date" />
               </div>
 
               <div className="mt-6 mb-3 flex items-center gap-2">
