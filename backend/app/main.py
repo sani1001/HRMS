@@ -27,6 +27,7 @@ import app.models.pm_task  # noqa: F401
 import app.models.leave_balance  # noqa: F401
 import app.models.email_otp  # noqa: F401
 import app.models.holiday  # noqa: F401
+import app.models.wall_reaction  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -61,6 +62,20 @@ def _migrate_db() -> None:
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS account_number VARCHAR",
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS ifsc_code VARCHAR",
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS branch_name VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS emergency_contact_name VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS emergency_contact_phone VARCHAR",
+        "ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ",
+        "ALTER TABLE wall_posts ADD COLUMN IF NOT EXISTS image_url VARCHAR",
+        "ALTER TABLE leaves ADD COLUMN IF NOT EXISTS working_days INTEGER",
+        """CREATE TABLE IF NOT EXISTS wall_reactions (
+            id SERIAL PRIMARY KEY,
+            post_id INTEGER NOT NULL REFERENCES wall_posts(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            emoji VARCHAR NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            CONSTRAINT uq_wall_reaction_post_user UNIQUE (post_id, user_id)
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_wall_reactions_post_id ON wall_reactions(post_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:
