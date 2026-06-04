@@ -221,13 +221,25 @@ export default function ITManagerPage() {
         {/* ── Stats ── */}
         {stats && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {STAT_CARDS.map(c => (
-              <div key={c.key} className="rounded-2xl bg-[#111827] border border-white/[0.07] p-4">
-                <div className={`w-2 h-2 rounded-full ${c.dot} mb-2`} />
-                <p className="text-2xl font-bold text-white">{stats[c.key as keyof TicketStats]}</p>
-                <p className="text-[11px] text-gray-500 mt-0.5">{c.label}</p>
-              </div>
-            ))}
+            {STAT_CARDS.map(c => {
+              const isActive = filterStatus === c.key
+              return (
+                <button
+                  key={c.key}
+                  onClick={() => setFilterStatus(isActive ? '' : c.key)}
+                  className={`rounded-2xl p-4 text-left transition border ${
+                    isActive
+                      ? 'bg-[#F47B35]/10 border-[#F47B35]/40 ring-1 ring-[#F47B35]/30'
+                      : 'bg-[#111827] border-white/[0.07] hover:border-white/20'
+                  }`}
+                >
+                  <div className={`w-2 h-2 rounded-full ${c.dot} mb-2`} />
+                  <p className="text-2xl font-bold text-white">{stats[c.key as keyof TicketStats]}</p>
+                  <p className={`text-[11px] mt-0.5 ${isActive ? 'text-[#F47B35]' : 'text-gray-500'}`}>{c.label}</p>
+                  {isActive && <p className="text-[9px] text-[#F47B35]/60 mt-1">Click to clear filter</p>}
+                </button>
+              )
+            })}
           </div>
         )}
 
