@@ -98,6 +98,35 @@ def _table_lookup(tables: list) -> dict:
     return found
 
 
+def validate_payslip_pdf(data: bytes) -> tuple[bool, str]:
+    """
+    Check that the PDF looks like an Artelus salary slip.
+    Returns (True, "") on success or (False, reason) on failure.
+    """
+    try:
+        text, _ = _extract_text(data)
+    except Exception:
+        return False, "Could not read the PDF. Make sure it is a valid, text-based PDF file."
+
+    text_lower = text.lower()
+
+    # Must contain the company identifier
+    company_ok = "artelus" in text_lower or "artificial learning systems" in text_lower
+    if not company_ok:
+        return False, "Invalid payslip: company name not found. Please upload an Artelus salary slip."
+
+    # Must contain core payslip structure
+    required = ["basic", "net pay", "total earnings", "total deductions", "provident fund"]
+    missing = [kw for kw in required if kw not in text_lower]
+    if missing:
+        return False, (
+            f"Invalid payslip format: required fields missing ({', '.join(missing)}). "
+            "Please upload the correct Artelus salary slip PDF."
+        )
+
+    return True, ""
+
+
 def parse_salary_pdf(data: bytes) -> dict:
     """
     Parse a salary slip PDF and return a dict of extracted fields.

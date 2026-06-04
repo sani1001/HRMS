@@ -872,6 +872,10 @@ async def upload_slip_pdf(
         raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
     if (file.content_type or "").lower() != "application/pdf":
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+    from app.core.pdf_parser import validate_payslip_pdf, parse_salary_pdf
+    ok, reason = validate_payslip_pdf(data)
+    if not ok:
+        raise HTTPException(status_code=400, detail=reason)
     object_name = f"salary-slips/{slip.year}/{slip.month}/{slip.user_id}-{_uuid.uuid4().hex[:8]}.pdf"
     url = upload_file(object_name, data, "application/pdf")
     slip.pdf_url = url
@@ -947,9 +951,12 @@ async def upload_new_slip(
         raise HTTPException(status_code=400, detail="File too large (max 20 MB)")
     if (file.content_type or "").lower() != "application/pdf":
         raise HTTPException(status_code=400, detail="Only PDF files are allowed")
+    from app.core.pdf_parser import validate_payslip_pdf, parse_salary_pdf
+    ok, reason = validate_payslip_pdf(data)
+    if not ok:
+        raise HTTPException(status_code=400, detail=reason)
 
     # ── Auto-extract salary fields from the PDF ──────────────────────
-    from app.core.pdf_parser import parse_salary_pdf
     parsed = parse_salary_pdf(data)
 
     # Merge: a value the HR typed in the form wins; otherwise use what we
