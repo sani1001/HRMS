@@ -8,7 +8,6 @@ from app.models.user import User
 from app.models.support_ticket import SupportTicket, TicketComment
 from app.schemas.support_ticket import TicketCreate, TicketOut, TicketStatusUpdate, CommentCreate, CommentOut
 from app.utils.email import send_it_ticket_notification, send_it_ticket_comment_notification
-from app.core.config import settings
 from datetime import timezone
 import datetime
 
@@ -22,6 +21,15 @@ def _require_it_manager(current_user: User = Depends(get_current_user)) -> User:
     if current_user.role not in IT_MANAGER_ROLES:
         raise HTTPException(status_code=403, detail="IT Manager access required")
     return current_user
+
+
+def _it_team_emails(db: Session) -> list[str]:
+    """Return emails of all active IT managers / product owners / admins."""
+    users = db.query(User).filter(
+        User.role.in_(IT_MANAGER_ROLES),
+        User.is_active == True,  # noqa: E712
+    ).all()
+    return [u.email for u in users if u.email]
 
 
 def _build_ticket_out(ticket: SupportTicket) -> TicketOut:
@@ -81,20 +89,22 @@ def create_ticket(
     # Load relationships for response
     db.refresh(ticket)
 
-    # Send email alert to IT team
-    if settings.IT_TEAM_EMAIL:
+    # Send email alert to all IT team members
+    it_emails = _it_team_emails(db)
+    if it_emails:
         now_str = datetime.datetime.now(timezone.utc).strftime("%d %b %Y, %I:%M %p UTC")
-        send_it_ticket_notification(
-            ticket_number=ticket.ticket_number,
-            employee_name=f"{current_user.first_name} {current_user.last_name}",
-            employee_email=current_user.email,
-            category=payload.category,
-            priority=payload.priority,
-            subject=payload.subject,
-            description=payload.description or "",
-            submitted_at=now_str,
-            it_team_email=settings.IT_TEAM_EMAIL,
-        )
+        for it_email in it_emails:
+            send_it_ticket_notification(
+                ticket_number=ticket.ticket_number,
+                employee_name=f"{current_user.first_name} {current_user.last_name}",
+                employee_email=current_user.email,
+                category=payload.category,
+                priority=payload.priority,
+                subject=payload.subject,
+                description=payload.description or "",
+                submitted_at=now_str,
+                it_team_email=it_email,
+            )
 
     return _build_ticket_out(ticket)
 
@@ -240,17 +250,34 @@ def add_comment(
     db.commit()
     db.refresh(comment)
 
-    # Notify the ticket owner (only if commenter is not the owner themselves)
-    if ticket.user and ticket.user.id != current_user.id:
-        send_it_ticket_comment_notification(
-            ticket_number=ticket.ticket_number,
-            ticket_subject=ticket.subject,
-            category=ticket.category,
-            commenter_name=f"{current_user.first_name} {current_user.last_name}",
-            comment_content=payload.content,
-            employee_name=f"{ticket.user.first_name} {ticket.user.last_name}",
-            employee_email=ticket.user.email,
-        )
+    commenter_name = f"{current_user.first_name} {current_user.last_name}"
+    commenter_is_it = current_user.role in IT_MANAGER_ROLES
+
+    if commenter_is_it:
+        # IT person commented — notify the employee who raised the ticket
+        if ticket.user and ticket.user.id != current_user.id:
+            send_it_ticket_comment_notification(
+                ticket_number=ticket.ticket_number,
+                ticket_subject=ticket.subject,
+                category=ticket.category,
+                commenter_name=commenter_name,
+                comment_content=payload.content,
+                employee_name=f"{ticket.user.first_name} {ticket.user.last_name}",
+                employee_email=ticket.user.email,
+            )
+    else:
+        # Employee commented — notify the IT team
+        it_emails = _it_team_emails(db)
+        for it_email in it_emails:
+            send_it_ticket_comment_notification(
+                ticket_number=ticket.ticket_number,
+                ticket_subject=ticket.subject,
+                category=ticket.category,
+                commenter_name=commenter_name,
+                comment_content=payload.content,
+                employee_name=f"{ticket.user.first_name} {ticket.user.last_name}" if ticket.user else "Employee",
+                employee_email=it_email,
+            )
 
     return CommentOut(
         id=comment.id,
