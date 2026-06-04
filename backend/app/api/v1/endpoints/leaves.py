@@ -24,12 +24,15 @@ PAID_LEAVE_TOTAL = 12
 PAID_LEAVE_SERVICE_YEARS = 1.0
 
 # Leave types that consume a balance bucket
+# lop/unpaid is intentionally excluded — no balance deducted
 _BALANCE_MAP: dict[str, tuple[str, str]] = {
     "casual":  ("casual_total",  "casual_used"),
     "sick":    ("sick_total",    "sick_used"),
     "earned":  ("paid_total",    "paid_used"),
     "paid":    ("paid_total",    "paid_used"),
 }
+
+MAX_EARNED_CARRY_FORWARD = 15  # max days that can be carried forward
 
 
 def _casual_leave_for_year(user: User, year: int, db: Session) -> int:
@@ -77,13 +80,24 @@ def _years_of_service(user: User, db: Session = None) -> float:
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
-    paid_total = PAID_LEAVE_TOTAL if _years_of_service(user, db) >= PAID_LEAVE_SERVICE_YEARS else 0
+    base_paid = PAID_LEAVE_TOTAL if _years_of_service(user, db) >= PAID_LEAVE_SERVICE_YEARS else 0
     casual_total = _casual_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
         LeaveBalance.year == year,
     ).first()
     if not balance:
+        # Carry forward unused earned leaves from previous year
+        carry_forward = 0
+        if base_paid > 0:
+            prev = db.query(LeaveBalance).filter(
+                LeaveBalance.user_id == user.id,
+                LeaveBalance.year == year - 1,
+            ).first()
+            if prev:
+                unused = max(0, prev.paid_total - prev.paid_used)
+                carry_forward = min(unused, MAX_EARNED_CARRY_FORWARD)
+        paid_total = base_paid + carry_forward
         balance = LeaveBalance(
             user_id=user.id, year=year,
             casual_total=casual_total, casual_used=0,
@@ -100,9 +114,6 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
             changed = True
         if balance.sick_total != SICK_LEAVE_TOTAL:
             balance.sick_total = SICK_LEAVE_TOTAL
-            changed = True
-        if balance.paid_total != paid_total:
-            balance.paid_total = paid_total
             changed = True
         if changed:
             db.commit()

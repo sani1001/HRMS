@@ -26,7 +26,7 @@ interface LeaveBalance {
   paid_remaining: number
 }
 
-const LEAVE_TYPES = ['casual', 'sick', 'earned', 'maternity', 'paternity', 'work_from_home', 'other']
+const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'other']
 
 const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid']
 
@@ -121,6 +121,7 @@ function getBalanceForType(balance: LeaveBalance | null, type: string): { remain
   if (type === 'casual') return { remaining: balance.casual_remaining, total: balance.casual_total }
   if (type === 'sick') return { remaining: balance.sick_remaining, total: balance.sick_total }
   if (type === 'earned' || type === 'paid') return { remaining: balance.paid_remaining, total: balance.paid_total }
+  // lop/wfh/maternity/paternity/other have no balance limit
   return null
 }
 
@@ -275,7 +276,7 @@ export default function LeavePage() {
                   border: 'border-purple-500/20',
                 },
                 {
-                  label: 'Paid / Earned',
+                  label: 'Earned Leave',
                   remaining: balance.paid_remaining,
                   total: balance.paid_total,
                   color: balance.paid_total === 0
@@ -312,6 +313,9 @@ export default function LeavePage() {
                 </div>
               ))}
             </div>
+            <p className="text-[10px] text-gray-600 mt-2">
+              Unused earned leaves carry forward to the next year (max 15 days). LOP / Unpaid leaves are unlimited but require HR approval.
+            </p>
           </div>
         )}
 
