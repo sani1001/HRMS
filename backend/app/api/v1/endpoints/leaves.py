@@ -20,8 +20,8 @@ router = APIRouter()
 
 CASUAL_LEAVE_TOTAL = 5
 SICK_LEAVE_TOTAL = 5
-PAID_LEAVE_TOTAL = 12
-PAID_LEAVE_SERVICE_YEARS = 1.0
+PAID_LEAVE_TOTAL = 12          # max earned leaves per year (1 per month)
+PROBATION_MONTHS = 6           # earned leave unlocks after this many months
 
 # Leave types that consume a balance bucket
 # lop/unpaid is intentionally excluded — no balance deducted
@@ -35,26 +35,56 @@ _BALANCE_MAP: dict[str, tuple[str, str]] = {
 MAX_EARNED_CARRY_FORWARD = 15  # max days that can be carried forward
 
 
-def _casual_leave_for_year(user: User, year: int, db: Session) -> int:
-    """1 casual leave per month. Prorated from joining month if joined in current year."""
+def _get_joining_date(user: User, db: Session):
+    """Return the employee's joining date (from profile or account creation)."""
     from app.models.employee_profile import EmployeeProfile
-    joining_date = None
+    from datetime import date as _date
     profile = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == user.id).first()
     if profile and getattr(profile, 'date_of_joining', None):
         try:
-            from datetime import date as _date
-            joining_date = _date.fromisoformat(str(profile.date_of_joining))
+            return _date.fromisoformat(str(profile.date_of_joining))
         except Exception:
             pass
-    if not joining_date and user.created_at:
+    if user.created_at:
         created = user.created_at
-        joining_date = created.date() if hasattr(created, 'date') else None
-    if not joining_date or joining_date.year < year:
-        return CASUAL_LEAVE_TOTAL
-    elif joining_date.year == year:
-        months_remaining = 12 - joining_date.month + 1
-        return max(1, round(CASUAL_LEAVE_TOTAL * months_remaining / 12))
-    return 0  # joined after this year
+        return created.date() if hasattr(created, 'date') else None
+    return None
+
+
+def _earned_leave_for_year(user: User, year: int, db: Session) -> int:
+    """
+    1 earned leave per month after PROBATION_MONTHS of service.
+    For past years: full entitlement based on when probation ended.
+    For current year: accrued up to today's month (so balance grows monthly).
+    """
+    joining_date = _get_joining_date(user, db)
+    if not joining_date:
+        return 0
+
+    # When does probation end?
+    prob_month = joining_date.month + PROBATION_MONTHS
+    prob_year = joining_date.year
+    if prob_month > 12:
+        prob_month -= 12
+        prob_year += 1
+
+    if prob_year > year:
+        return 0  # Probation not completed by this year
+
+    today = datetime.now(timezone.utc).date()
+
+    if year < today.year:
+        # Past year — full entitlement (probation done)
+        if prob_year < year:
+            return PAID_LEAVE_TOTAL        # Full 12 leaves
+        # Probation ended mid-year: count months from probation end to December
+        months = 12 - prob_month + 1
+        return min(PAID_LEAVE_TOTAL, max(1, months))
+    else:
+        # Current year — accrue 1 per month up to today
+        start_month = 1 if prob_year < year else prob_month
+        months_accrued = max(0, today.month - start_month + 1)
+        return min(PAID_LEAVE_TOTAL, months_accrued)
 
 
 def _years_of_service(user: User, db: Session = None) -> float:
@@ -80,16 +110,18 @@ def _years_of_service(user: User, db: Session = None) -> float:
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
-    base_paid = PAID_LEAVE_TOTAL if _years_of_service(user, db) >= PAID_LEAVE_SERVICE_YEARS else 0
-    casual_total = _casual_leave_for_year(user, year, db)
+    casual_total = CASUAL_LEAVE_TOTAL          # flat 5 for all employees, no proration
+    earned_total = _earned_leave_for_year(user, year, db)
+
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
         LeaveBalance.year == year,
     ).first()
+
     if not balance:
         # Carry forward unused earned leaves from previous year
         carry_forward = 0
-        if base_paid > 0:
+        if earned_total > 0:
             prev = db.query(LeaveBalance).filter(
                 LeaveBalance.user_id == user.id,
                 LeaveBalance.year == year - 1,
@@ -97,12 +129,11 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
             if prev:
                 unused = max(0, prev.paid_total - prev.paid_used)
                 carry_forward = min(unused, MAX_EARNED_CARRY_FORWARD)
-        paid_total = base_paid + carry_forward
         balance = LeaveBalance(
             user_id=user.id, year=year,
             casual_total=casual_total, casual_used=0,
             sick_total=SICK_LEAVE_TOTAL, sick_used=0,
-            paid_total=paid_total, paid_used=0,
+            paid_total=earned_total + carry_forward, paid_used=0,
         )
         db.add(balance)
         db.commit()
@@ -114,6 +145,11 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
             changed = True
         if balance.sick_total != SICK_LEAVE_TOTAL:
             balance.sick_total = SICK_LEAVE_TOTAL
+            changed = True
+        # Always sync earned total — grows monthly, never shrink below what's used
+        new_paid = max(balance.paid_used, earned_total)
+        if balance.paid_total != new_paid:
+            balance.paid_total = new_paid
             changed = True
         if changed:
             db.commit()
