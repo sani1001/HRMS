@@ -91,6 +91,22 @@ def send_resignation_accepted(employee_name: str, employee_email: str, notice_en
     send_email([employee_email], subject, body)
 
 
+def send_resignation_rejected(employee_name: str, employee_email: str) -> None:
+    subject = "Your Resignation Request Has Been Rejected"
+    body = f"""
+    <div style="font-family:sans-serif;max-width:600px;margin:auto;padding:24px;background:#f9f9f9;border-radius:8px;">
+      <h2 style="color:#dc2626;">Resignation Request Rejected</h2>
+      <p>Dear <strong>{employee_name}</strong>,</p>
+      <p>Your resignation request has been reviewed and <strong>rejected</strong> by HR.</p>
+      <p>Your account status has been restored to <strong>Active</strong>. You are expected to continue your duties as normal.</p>
+      <p>If you have any questions or concerns, please reach out to your HR team directly.</p>
+      <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
+      <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
+    </div>
+    """
+    send_email([employee_email], subject, body)
+
+
 def send_resignation_withdrawn(employee_name: str, employee_email: str, recipient_emails: list[str]) -> None:
     subject = f"Resignation Withdrawn — {employee_name}"
     body = f"""

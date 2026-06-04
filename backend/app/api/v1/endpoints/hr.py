@@ -660,6 +660,15 @@ def reject_resignation(
     if employee:
         employee.account_status = "active"
     db.commit()
+    try:
+        from app.utils.email import send_resignation_rejected
+        if employee and employee.email:
+            send_resignation_rejected(
+                f"{employee.first_name} {employee.last_name}",
+                employee.email,
+            )
+    except Exception:
+        pass
     return {"status": "rejected"}
 
 
