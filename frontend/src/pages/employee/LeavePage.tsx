@@ -68,8 +68,7 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
     const dow = d.getDay()
     if (dow === 0 || dow === 6) return
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
-    if (key < todayStr) return  // block past dates
-    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+    if (key < todayStr) return
     const next = new Set(selected)
     if (next.has(key)) { next.delete(key) } else { next.add(key) }
     onChange(next)
