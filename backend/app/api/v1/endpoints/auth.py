@@ -1,8 +1,12 @@
 import secrets
 import random
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 from sqlalchemy.orm import Session
+
+limiter = Limiter(key_func=get_remote_address)
 from pydantic import BaseModel, EmailStr
 from app.core.database import get_db
 from app.core.security import hash_password, verify_password, create_access_token
@@ -30,7 +34,8 @@ class VerifyOTPRequest(BaseModel):
 
 
 @router.post("/send-otp")
-def send_registration_otp(payload: SendOTPRequest, db: Session = Depends(get_db)):
+@limiter.limit("30/minute")
+def send_registration_otp(request: Request, payload: SendOTPRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
     if not email or '@' not in email:
         raise HTTPException(status_code=400, detail="Enter a valid email address")
@@ -51,7 +56,8 @@ def send_registration_otp(payload: SendOTPRequest, db: Session = Depends(get_db)
 
 
 @router.post("/verify-otp")
-def verify_registration_otp(payload: VerifyOTPRequest, db: Session = Depends(get_db)):
+@limiter.limit("60/minute")
+def verify_registration_otp(request: Request, payload: VerifyOTPRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
     record = (
         db.query(EmailOTP)
@@ -140,7 +146,8 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)):
+@limiter.limit("100/minute")
+def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
     user = (
         db.query(User).filter(User.username == payload.username).first()
         or db.query(User).filter(User.email == payload.username).first()
@@ -171,7 +178,8 @@ class ResetPasswordRequest(BaseModel):
 
 
 @router.post("/forgot-password", status_code=200)
-def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+def forgot_password(request: Request, payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
     # Always return 200 to prevent email enumeration
     user = db.query(User).filter(User.email == payload.email).first()
     if not user:
@@ -207,7 +215,8 @@ def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db
 
 
 @router.post("/reset-password", status_code=200)
-def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+@limiter.limit("20/minute")
+def reset_password(request: Request, payload: ResetPasswordRequest, db: Session = Depends(get_db)):
     if len(payload.new_password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
 
