@@ -67,7 +67,7 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
     if (dow === 0 || dow === 6) return
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
     const next = new Set(selected)
-    if (next.has(key)) next.delete(key) else next.add(key)
+    if (next.has(key)) { next.delete(key) } else { next.add(key) }
     onChange(next)
   }
 
