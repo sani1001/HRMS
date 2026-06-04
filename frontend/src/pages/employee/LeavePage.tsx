@@ -62,9 +62,13 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
   for (let i = 0; i < firstDow; i++) cells.push(null)
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
 
+  const todayStr = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}` })()
+
   const toggle = (d: Date) => {
     const dow = d.getDay()
     if (dow === 0 || dow === 6) return
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+    if (key < todayStr) return  // block past dates
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
     const next = new Set(selected)
     if (next.has(key)) { next.delete(key) } else { next.add(key) }
@@ -74,8 +78,10 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
   return (
     <div className="bg-white/[0.03] border border-white/10 rounded-xl p-3">
       <div className="flex items-center justify-between mb-3">
-        <button type="button" onClick={() => setView(v => { const d = new Date(v.year, v.month - 1, 1); return { year: d.getFullYear(), month: d.getMonth() } })}
-          className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition">
+        <button type="button"
+          disabled={year === new Date().getFullYear() && month === new Date().getMonth()}
+          onClick={() => setView(v => { const d = new Date(v.year, v.month - 1, 1); return { year: d.getFullYear(), month: d.getMonth() } })}
+          className="p-1 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition disabled:opacity-20 disabled:cursor-not-allowed">
           <ChevronLeft size={14} />
         </button>
         <span className="text-sm font-semibold text-white">{MONTH_NAMES[month]} {year}</span>
@@ -93,11 +99,13 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
           const dow = d.getDay()
           const isWeekend = dow === 0 || dow === 6
           const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+          const isPast = key < todayStr
+          const isDisabled = isWeekend || isPast
           const isSelected = selected.has(key)
           return (
-            <button key={key} type="button" onClick={() => toggle(d)} disabled={isWeekend}
+            <button key={key} type="button" onClick={() => toggle(d)} disabled={isDisabled}
               className={`aspect-square flex items-center justify-center text-xs rounded-lg transition ${
-                isWeekend ? 'text-gray-700 cursor-not-allowed' :
+                isDisabled ? 'text-gray-700 cursor-not-allowed' :
                 isSelected ? 'bg-[#F47B35] text-white font-bold shadow-[0_0_8px_rgba(244,123,53,0.4)]' :
                 'text-gray-300 hover:bg-white/10 hover:text-white'
               }`}>
