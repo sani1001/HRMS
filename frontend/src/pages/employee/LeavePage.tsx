@@ -374,7 +374,7 @@ export default function LeavePage() {
                     >
                       {LEAVE_TYPES.map(t => (
                         <option key={t} value={t} className="bg-[#111827] text-white">
-                          {t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                          {t === 'lop' ? 'LOP' : t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
                         </option>
                       ))}
                     </select>
@@ -445,7 +445,7 @@ export default function LeavePage() {
                       leave.status === 'approved' ? 'bg-green-400' : leave.status === 'rejected' ? 'bg-red-400' : 'bg-yellow-400'
                     }`} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type.replace(/_/g, ' ')}
+                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type === 'lop' ? 'LOP' : leave.leave_type.replace(/_/g, ' ')}
                         <span className="ml-2 text-[9px] text-gray-600 normal-case font-normal">Application</span>
                       </p>
                       <p className="text-[10px] text-gray-500">{leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}</p>
