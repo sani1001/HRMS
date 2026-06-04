@@ -384,7 +384,7 @@ def approve_leave(
     db.commit()
     employee = lv.user
     if employee:
-        days = (lv.end_date - lv.start_date).days + 1
+        days = lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1
         send_email(
             employee.email,
             "Your Leave Request Has Been Approved",
@@ -408,12 +408,13 @@ def reject_leave(
         raise HTTPException(status_code=404, detail="Leave not found")
     if lv.status not in ("pending", "pm_approved"):
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
-    days = (lv.end_date - lv.start_date).days + 1
+    # Use working_days (stored at application time) so weekends are not counted
+    days = lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1
     leave_type = lv.leave_type.lower()
     lv.status = "rejected"
     db.commit()
 
-    # Restore balance (was deducted on application)
+    # Restore exact balance that was deducted on application
     if leave_type in _BALANCE_MAP:
         balance = db.query(LeaveBalance).filter(
             LeaveBalance.user_id == lv.user_id,

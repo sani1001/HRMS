@@ -344,7 +344,7 @@ def cancel_leave(
         ).first()
         if balance:
             _, used_field = _BALANCE_MAP[leave_type]
-            days = (lv.end_date - lv.start_date).days + 1
+            days = lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1
             setattr(balance, used_field, max(0, getattr(balance, used_field) - days))
 
     db.delete(lv)
