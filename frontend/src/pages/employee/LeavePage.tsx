@@ -427,7 +427,7 @@ export default function LeavePage() {
             {leaves.length === 0 ? (
               <p className="text-gray-600 text-sm text-center py-6">No leave requests yet</p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
                 {leaves.map(leave => (
                   <div key={leave.id} className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10">
                     <div className={`w-2 h-2 rounded-full flex-shrink-0 ${
