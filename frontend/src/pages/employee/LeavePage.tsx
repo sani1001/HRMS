@@ -124,12 +124,6 @@ function getBalanceForType(balance: LeaveBalance | null, type: string): { remain
   return null
 }
 
-function getRequestedDays(from: string, to: string): number {
-  if (!from || !to || to < from) return 0
-  const start = new Date(`${from}T00:00:00`)
-  const end = new Date(`${to}T00:00:00`)
-  return Math.floor((end.getTime() - start.getTime()) / 86400000) + 1
-}
 
 export default function LeavePage() {
   const [showApply, setShowApply] = useState(false)
