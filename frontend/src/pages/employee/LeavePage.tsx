@@ -51,7 +51,11 @@ const STATUS_LABEL: Record<string, string> = {
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 const DAY_HEADERS = ['Mo','Tu','We','Th','Fr','Sa','Su']
 
-function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange: (d: Set<string>) => void }) {
+function MiniCalendar({ selected, onChange, blocked = new Set<string>() }: {
+  selected: Set<string>
+  onChange: (d: Set<string>) => void
+  blocked?: Set<string>
+}) {
   const [view, setView] = useState(() => { const n = new Date(); return { year: n.getFullYear(), month: n.getMonth() } })
   const { year, month } = view
 
@@ -69,6 +73,7 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
     if (dow === 0 || dow === 6) return
     const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
     if (key < todayStr) return
+    if (blocked.has(key)) return
     const next = new Set(selected)
     if (next.has(key)) { next.delete(key) } else { next.add(key) }
     onChange(next)
@@ -99,12 +104,15 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
           const isWeekend = dow === 0 || dow === 6
           const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
           const isPast = key < todayStr
-          const isDisabled = isWeekend || isPast
+          const isBlocked = blocked.has(key)
+          const isDisabled = isWeekend || isPast || isBlocked
           const isSelected = selected.has(key)
           return (
             <button key={key} type="button" onClick={() => toggle(d)} disabled={isDisabled}
+              title={isBlocked ? 'Leave already applied for this day' : undefined}
               className={`aspect-square flex items-center justify-center text-xs rounded-lg transition ${
-                isDisabled ? 'text-gray-700 cursor-not-allowed' :
+                isWeekend || isPast ? 'text-gray-700 cursor-not-allowed' :
+                isBlocked ? 'bg-amber-500/20 text-amber-500 cursor-not-allowed font-semibold' :
                 isSelected ? 'bg-[#F47B35] text-white font-bold shadow-[0_0_8px_rgba(244,123,53,0.4)]' :
                 'text-gray-300 hover:bg-white/10 hover:text-white'
               }`}>
@@ -121,6 +129,23 @@ function MiniCalendar({ selected, onChange }: { selected: Set<string>; onChange:
       )}
     </div>
   )
+}
+
+function getBlockedDates(leaves: LeaveRecord[]): Set<string> {
+  const blocked = new Set<string>()
+  const activeStatuses = new Set(['pending', 'approved', 'pm_approved'])
+  for (const leave of leaves) {
+    if (!activeStatuses.has(leave.status)) continue
+    const start = new Date(`${leave.start_date}T00:00:00`)
+    const end = new Date(`${leave.end_date}T00:00:00`)
+    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+      const dow = d.getDay()
+      if (dow === 0 || dow === 6) continue  // skip weekends
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
+      blocked.add(key)
+    }
+  }
+  return blocked
 }
 
 function getBalanceForType(balance: LeaveBalance | null, type: string): { remaining: number; total: number } | null {
@@ -383,9 +408,9 @@ export default function LeavePage() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Select Dates</label>
-                      <span className="text-[10px] text-gray-600">Click individual working days · Weekends are disabled</span>
+                      <span className="text-[10px] text-gray-600">Click working days · <span className="text-amber-500">Amber = already applied</span></span>
                     </div>
-                    <MiniCalendar selected={selectedDates} onChange={setSelectedDates} />
+                    <MiniCalendar selected={selectedDates} onChange={setSelectedDates} blocked={getBlockedDates(leaves)} />
                   </div>
 
                   <div>
