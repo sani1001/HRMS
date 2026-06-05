@@ -336,7 +336,7 @@ export default function ProfilePage() {
                 <MapPin size={16} className="text-[#F47B35]" />
                 <h3 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Address Details</h3>
               </div>
-              <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest mb-3">Personal Address</p>
+              <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest mb-3">Present Address</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
                 <div className="sm:col-span-2"><Field label="Address Line 1" name="personal_address_line1" value={form.personal_address_line1 ?? ''} onChange={handleChange} placeholder="Flat / House No., Building" /></div>
                 <div className="sm:col-span-2"><Field label="Address Line 2" name="personal_address_line2" value={form.personal_address_line2 ?? ''} onChange={handleChange} placeholder="Street, Area, Landmark" /></div>
