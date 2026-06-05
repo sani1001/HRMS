@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Search, Edit2, PauseCircle, PlayCircle, X, ChevronDown } from 'lucide-react'
+import { Search, Edit2, PauseCircle, PlayCircle, X, ChevronDown, FolderOpen } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface Employee {
@@ -31,6 +32,7 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 export default function HREmployeesPage() {
+  const navigate = useNavigate()
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -159,7 +161,10 @@ export default function HREmployeesPage() {
                   {employees.map(emp => (
                     <tr key={emp.id} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition">
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
+                        <button
+                          onClick={() => navigate(`/hr/employees/${emp.id}`)}
+                          className="flex items-center gap-2.5 group text-left"
+                        >
                           {emp.photo_url ? (
                             <img src={emp.photo_url} alt="" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
                           ) : (
@@ -168,10 +173,10 @@ export default function HREmployeesPage() {
                             </div>
                           )}
                           <div>
-                            <p className="font-semibold text-white">{emp.first_name} {emp.last_name}</p>
+                            <p className="font-semibold text-white group-hover:text-[#F47B35] transition">{emp.first_name} {emp.last_name}</p>
                             <p className="text-[10px] text-gray-500">{emp.email}</p>
                           </div>
-                        </div>
+                        </button>
                       </td>
                       <td className="px-4 py-3 text-gray-400 capitalize">{emp.role.replace('_', ' ')}</td>
                       <td className="px-4 py-3 text-gray-400">{emp.department ?? '—'}</td>
@@ -185,6 +190,10 @@ export default function HREmployeesPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5">
+                          <button onClick={() => navigate(`/hr/employees/${emp.id}`)}
+                            className="p-1.5 rounded-lg hover:bg-[#F47B35]/10 text-gray-400 hover:text-[#F47B35] transition" title="View Documents">
+                            <FolderOpen size={13} />
+                          </button>
                           <button onClick={() => openEdit(emp)}
                             className="p-1.5 rounded-lg hover:bg-white/[0.07] text-gray-400 hover:text-white transition" title="Edit">
                             <Edit2 size={13} />

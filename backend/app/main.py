@@ -34,6 +34,7 @@ import app.models.leave_balance  # noqa: F401
 import app.models.email_otp  # noqa: F401
 import app.models.holiday  # noqa: F401
 import app.models.wall_reaction  # noqa: F401
+import app.models.employee_document  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -83,6 +84,16 @@ def _migrate_db() -> None:
         )""",
         "CREATE INDEX IF NOT EXISTS ix_wall_reactions_post_id ON wall_reactions(post_id)",
         "ALTER TABLE vendors ADD COLUMN IF NOT EXISTS contract_url VARCHAR",
+        """CREATE TABLE IF NOT EXISTS employee_documents (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            doc_type VARCHAR NOT NULL,
+            doc_label VARCHAR,
+            original_filename VARCHAR,
+            file_url VARCHAR NOT NULL,
+            uploaded_at TIMESTAMPTZ DEFAULT NOW()
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_employee_documents_user_id ON employee_documents(user_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

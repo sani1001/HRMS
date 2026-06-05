@@ -2,7 +2,7 @@ import { useState, useEffect, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
-  Users, CreditCard, UserPlus, Code2, DoorOpen,
+  Users, CreditCard, UserPlus, Code2, DoorOpen, FileText,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
   Building2, ClipboardList, Briefcase, UserCheck, CheckSquare,
   BarChart2, TrendingUp, Ticket,
@@ -20,6 +20,7 @@ interface NavItem {
 const EMPLOYEE_NAV: NavItem[] = [
   { path: '/dashboard', icon: Home, label: 'Dashboard' },
   { path: '/profile', icon: User, label: 'My Profile' },
+  { path: '/documents', icon: FileText, label: 'My Documents' },
   { path: '/leave', icon: Calendar, label: 'Leave & Holidays' },
   { path: '/finance', icon: DollarSign, label: 'Finance' },
   { path: '/time', icon: Clock, label: 'My Attendance' },

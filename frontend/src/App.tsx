@@ -13,6 +13,8 @@ import TimePage from './pages/employee/TimePage'
 import ITTicketPage from './pages/employee/ITTicketPage'
 import WelfarePage from './pages/employee/WelfarePage'
 import ExitPage from './pages/employee/ExitPage'
+import DocumentsPage from './pages/employee/DocumentsPage'
+import HREmployeeDetailPage from './pages/hr/HREmployeeDetailPage'
 import DeveloperPage from './pages/DeveloperPage'
 import HRDashboardPage from './pages/hr/HRDashboardPage'
 import HREmployeesPage from './pages/hr/HREmployeesPage'
@@ -147,11 +149,13 @@ function AppRoutes() {
       <Route path="/it-support" element={<RequireEmployee><ITTicketPage /></RequireEmployee>} />
       <Route path="/welfare" element={<RequireEmployee><WelfarePage /></RequireEmployee>} />
       <Route path="/exit" element={<RequireEmployee><ExitPage /></RequireEmployee>} />
+      <Route path="/documents" element={<RequireEmployee><DocumentsPage /></RequireEmployee>} />
       <Route path="/developer" element={<RequireAdmin><DeveloperPage /></RequireAdmin>} />
 
       {/* HR Panel */}
       <Route path="/hr" element={<RequireHR><HRDashboardPage /></RequireHR>} />
       <Route path="/hr/employees" element={<RequireHR><HREmployeesPage /></RequireHR>} />
+      <Route path="/hr/employees/:id" element={<RequireHR><HREmployeeDetailPage /></RequireHR>} />
       <Route path="/hr/leaves" element={<RequireHR><HRLeavesPage /></RequireHR>} />
       <Route path="/hr/salary" element={<RequireHR><HRSalaryPage /></RequireHR>} />
       <Route path="/hr/claims" element={<RequireHR><HRClaimsPage /></RequireHR>} />
