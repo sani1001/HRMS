@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, DateTime
+from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from sqlalchemy.sql import func
 from app.core.database import Base
 
@@ -11,4 +11,6 @@ class Holiday(Base):
     date = Column(String, nullable=False)       # YYYY-MM-DD
     type = Column(String, nullable=False, default="National Holiday")
     year = Column(Integer, nullable=False, index=True)
+    # HR can mark any holiday as a floating holiday — employees may avail up to 2 per year
+    is_floating = Column(Boolean, nullable=False, default=False, server_default="false")
     created_at = Column(DateTime(timezone=True), server_default=func.now())

@@ -977,9 +977,13 @@ def upload_vendor_contract(vendor_id: int, file_data: bytes, db: Session) -> dic
 
 # ── HOLIDAYS ─────────────────────────────────────────────────────────────
 
+def _holiday_dict(h: Holiday) -> dict:
+    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating)}
+
+
 def list_hr_holidays(year: int, db: Session) -> list:
     holidays = db.query(Holiday).filter(Holiday.year == year).order_by(Holiday.date).all()
-    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year} for h in holidays]
+    return [_holiday_dict(h) for h in holidays]
 
 
 def create_holiday(name: str, date_str: str, htype: str, year: int, db: Session) -> dict:
@@ -987,7 +991,7 @@ def create_holiday(name: str, date_str: str, htype: str, year: int, db: Session)
     db.add(h)
     db.commit()
     db.refresh(h)
-    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year}
+    return _holiday_dict(h)
 
 
 def update_holiday(holiday_id: int, name: str, date_str: str, htype: str, year: int, db: Session) -> dict:
@@ -999,7 +1003,16 @@ def update_holiday(holiday_id: int, name: str, date_str: str, htype: str, year: 
     h.type = htype
     h.year = year
     db.commit()
-    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year}
+    return _holiday_dict(h)
+
+
+def toggle_floating_holiday(holiday_id: int, db: Session) -> dict:
+    h = db.query(Holiday).filter(Holiday.id == holiday_id).first()
+    if not h:
+        raise HTTPException(status_code=404, detail="Holiday not found")
+    h.is_floating = not bool(h.is_floating)
+    db.commit()
+    return _holiday_dict(h)
 
 
 def delete_holiday(holiday_id: int, db: Session) -> dict:

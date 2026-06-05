@@ -24,13 +24,16 @@ interface LeaveBalance {
   paid_total: number
   paid_used: number
   paid_remaining: number
+  floating_total: number
+  floating_used: number
+  floating_remaining: number
 }
 
 const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'other']
 
-const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid']
+const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid', 'floating']
 
-interface HolidayEntry { id: number; name: string; date: string; type: string }
+interface HolidayEntry { id: number; name: string; date: string; type: string; is_floating: boolean }
 
 const STATUS_STYLES: Record<string, string> = {
   approved:    'text-green-400 bg-green-500/10 border-green-500/20',
@@ -153,6 +156,7 @@ function getBalanceForType(balance: LeaveBalance | null, type: string): { remain
   if (type === 'casual') return { remaining: balance.casual_remaining, total: balance.casual_total }
   if (type === 'sick') return { remaining: balance.sick_remaining, total: balance.sick_total }
   if (type === 'earned' || type === 'paid') return { remaining: balance.paid_remaining, total: balance.paid_total }
+  if (type === 'floating') return { remaining: balance.floating_remaining ?? 2, total: balance.floating_total ?? 2 }
   // lop/wfh/maternity/paternity/other have no balance limit
   return null
 }
@@ -162,6 +166,7 @@ export default function LeavePage() {
   const [showApply, setShowApply] = useState(false)
   const [applyForm, setApplyForm] = useState({ type: 'casual', reason: '' })
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set())
+  const [floatingPreset, setFloatingPreset] = useState<HolidayEntry | null>(null)
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [balance, setBalance] = useState<LeaveBalance | null>(null)
   const [holidays, setHolidays] = useState<HolidayEntry[]>([])
@@ -224,6 +229,14 @@ export default function LeavePage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const applyFloatingHoliday = (h: HolidayEntry) => {
+    setFloatingPreset(h)
+    setApplyForm({ type: 'floating', reason: '' })
+    setSelectedDates(new Set([h.date]))
+    setFormError('')
+    setShowApply(true)
   }
 
   const pending = leaves.filter(l => l.status === 'pending').length
@@ -289,7 +302,7 @@ export default function LeavePage() {
                 Leave Balance — {balance.year}
               </h3>
             </div>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
                 {
                   label: 'Casual Leave',
@@ -316,6 +329,16 @@ export default function LeavePage() {
                     : 'from-green-500/20 to-green-600/10',
                   bar: 'bg-green-500',
                   border: balance.paid_total === 0 ? 'border-white/[0.07]' : 'border-green-500/20',
+                },
+                {
+                  label: 'Floating Holidays',
+                  remaining: balance.floating_remaining ?? 2,
+                  total: balance.floating_total ?? 2,
+                  color: (balance.floating_remaining ?? 2) > 0
+                    ? 'from-orange-500/20 to-orange-600/10'
+                    : 'from-gray-500/10 to-gray-600/5',
+                  bar: 'bg-orange-500',
+                  border: (balance.floating_remaining ?? 2) > 0 ? 'border-orange-500/20' : 'border-white/[0.07]',
                 },
               ].map(card => (
                 <div
@@ -367,8 +390,10 @@ export default function LeavePage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
             <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
               <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
-                <h3 className="font-bold text-white">New Application</h3>
-                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError('') }} className="text-gray-500 hover:text-white transition">
+                <h3 className="font-bold text-white">
+                  {floatingPreset ? `Floating Holiday — ${floatingPreset.name}` : 'New Application'}
+                </h3>
+                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError(''); setFloatingPreset(null) }} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
               </div>
@@ -377,7 +402,7 @@ export default function LeavePage() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Application Type</label>
-                      {selectedBalance && selectedBalance.total > 0 && (
+                      {selectedBalance && selectedBalance.total > 0 && !floatingPreset && (
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                           selectedBalance.remaining >= requestedDays
                             ? 'text-green-400 bg-green-500/10 border-green-500/20'
@@ -392,25 +417,50 @@ export default function LeavePage() {
                         </span>
                       )}
                     </div>
-                    <select
-                      value={applyForm.type}
-                      onChange={e => setApplyForm(f => ({ ...f, type: e.target.value }))}
-                      className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] capitalize"
-                    >
-                      {LEAVE_TYPES.map(t => (
-                        <option key={t} value={t} className="bg-[#111827] text-white">
-                          {t === 'lop' ? 'LOP' : t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
-                        </option>
-                      ))}
-                    </select>
+                    {floatingPreset ? (
+                      <div className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-orange-400 font-semibold">
+                        Floating Holiday
+                        <span className="ml-2 text-[10px] text-gray-500 font-normal">
+                          ({(balance?.floating_remaining ?? 2) - 1} remaining after this)
+                        </span>
+                      </div>
+                    ) : (
+                      <select
+                        value={applyForm.type}
+                        onChange={e => setApplyForm(f => ({ ...f, type: e.target.value }))}
+                        className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] capitalize"
+                      >
+                        {LEAVE_TYPES.map(t => (
+                          <option key={t} value={t} className="bg-[#111827] text-white">
+                            {t === 'lop' ? 'LOP' : t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Select Dates</label>
-                      <span className="text-[10px] text-gray-600">Click working days · <span className="text-amber-500">Amber = already applied</span></span>
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">
+                        {floatingPreset ? 'Holiday Date' : 'Select Dates'}
+                      </label>
+                      {!floatingPreset && (
+                        <span className="text-[10px] text-gray-600">Click working days · <span className="text-amber-500">Amber = already applied</span></span>
+                      )}
                     </div>
-                    <MiniCalendar selected={selectedDates} onChange={setSelectedDates} blocked={getBlockedDates(leaves)} />
+                    {floatingPreset ? (
+                      <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-orange-500/10 border border-orange-500/20">
+                        <Calendar size={15} className="text-orange-400 flex-shrink-0" />
+                        <div>
+                          <p className="text-sm font-semibold text-white">{floatingPreset.name}</p>
+                          <p className="text-[10px] text-orange-400 mt-0.5">
+                            {new Date(floatingPreset.date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <MiniCalendar selected={selectedDates} onChange={setSelectedDates} blocked={getBlockedDates(leaves)} />
+                    )}
                   </div>
 
                   <div>
@@ -442,7 +492,7 @@ export default function LeavePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setShowApply(false)}
+                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFloatingPreset(null) }}
                     className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
                   >
                     Cancel
@@ -494,21 +544,53 @@ export default function LeavePage() {
               <p className="text-gray-600 text-sm text-center py-4">No upcoming holidays.</p>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
-                {holidays.map(h => (
-                  <div key={h.id} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                    <div className="w-12 text-center flex-shrink-0">
-                      <p className="text-[9px] text-gray-600 uppercase">
-                        {new Date(h.date).toLocaleString('default', { month: 'short' })}
-                      </p>
-                      <p className="text-lg font-bold text-[#F47B35]">{new Date(h.date).getDate()}</p>
+                {holidays.map(h => {
+                  const isFloating = h.is_floating
+                  const alreadyApplied = leaves.some(
+                    l => l.leave_type === 'floating' && l.start_date === h.date && l.status !== 'rejected'
+                  )
+                  const noBalance = (balance?.floating_remaining ?? 2) <= 0
+                  return (
+                    <div key={h.id} className={`flex items-center gap-3 p-3 rounded-xl border transition ${
+                      isFloating ? 'bg-orange-500/5 border-orange-500/20' : 'bg-white/[0.04] border-white/10'
+                    }`}>
+                      <div className="w-12 text-center flex-shrink-0">
+                        <p className="text-[9px] text-gray-600 uppercase">
+                          {new Date(h.date).toLocaleString('default', { month: 'short' })}
+                        </p>
+                        <p className={`text-lg font-bold ${isFloating ? 'text-orange-400' : 'text-[#F47B35]'}`}>
+                          {new Date(h.date).getDate()}
+                        </p>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold text-white">{h.name}</p>
+                        <p className={`text-[10px] mt-0.5 ${isFloating ? 'text-orange-400' : 'text-gray-500'}`}>{h.type}</p>
+                      </div>
+                      {isFloating && (
+                        alreadyApplied ? (
+                          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border text-green-400 bg-green-500/10 border-green-500/20 flex-shrink-0">
+                            Applied
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => applyFloatingHoliday(h)}
+                            disabled={noBalance}
+                            title={noBalance ? 'No floating holiday balance remaining' : 'Apply for this floating holiday'}
+                            className="text-[10px] font-bold px-3 py-1.5 rounded-lg bg-orange-500/10 border border-orange-500/30 text-orange-400 hover:bg-orange-500/20 transition disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                          >
+                            Apply
+                          </button>
+                        )
+                      )}
                     </div>
-                    <div>
-                      <p className="text-sm font-semibold text-white">{h.name}</p>
-                      <p className="text-[10px] text-gray-500">{h.type}</p>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
+            )}
+            {holidays.some(h => h.is_floating) && (
+              <p className="text-[10px] text-gray-600 mt-3">
+                You may avail any <span className="text-orange-400 font-semibold">2 floating holidays</span> per year. Remaining: {balance?.floating_remaining ?? 2}.
+              </p>
             )}
           </div>
         </div>

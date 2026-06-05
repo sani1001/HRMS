@@ -20,6 +20,10 @@ class LeaveBalance(Base):
     paid_total = Column(Integer, default=0, nullable=False)
     paid_used = Column(Integer, default=0, nullable=False)
 
+    # Floating holidays — employees may avail any 2 per year
+    floating_total = Column(Integer, default=2, nullable=False)
+    floating_used = Column(Integer, default=0, nullable=False)
+
     user = relationship("User", back_populates="leave_balances")
 
     __table_args__ = (

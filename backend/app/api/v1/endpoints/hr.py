@@ -508,6 +508,11 @@ def update_holiday(holiday_id: int, payload: HolidayRequest, current_user: User 
     return hr_service.update_holiday(holiday_id, payload.name, payload.date, payload.type, payload.year, db)
 
 
+@router.patch("/holidays/{holiday_id}/toggle-floating")
+def toggle_floating_holiday(holiday_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    return hr_service.toggle_floating_holiday(holiday_id, db)
+
+
 @router.delete("/holidays/{holiday_id}")
 def delete_holiday(holiday_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
     return hr_service.delete_holiday(holiday_id, db)

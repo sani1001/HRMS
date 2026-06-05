@@ -19,11 +19,14 @@ PAID_LEAVE_TOTAL = 12
 PROBATION_MONTHS = 6
 
 _BALANCE_MAP: dict[str, tuple[str, str]] = {
-    "casual": ("casual_total", "casual_used"),
-    "sick":   ("sick_total",   "sick_used"),
-    "earned": ("paid_total",   "paid_used"),
-    "paid":   ("paid_total",   "paid_used"),
+    "casual":   ("casual_total",   "casual_used"),
+    "sick":     ("sick_total",     "sick_used"),
+    "earned":   ("paid_total",     "paid_used"),
+    "paid":     ("paid_total",     "paid_used"),
+    "floating": ("floating_total", "floating_used"),
 }
+
+FLOATING_HOLIDAY_TOTAL = 2
 
 MAX_EARNED_CARRY_FORWARD = 15
 
@@ -86,6 +89,7 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
             casual_total=casual_total, casual_used=0,
             sick_total=SICK_LEAVE_TOTAL, sick_used=0,
             paid_total=earned_total + carry_forward, paid_used=0,
+            floating_total=FLOATING_HOLIDAY_TOTAL, floating_used=0,
         )
         db.add(balance)
         db.commit()
@@ -112,6 +116,9 @@ def balance_dict(balance: LeaveBalance) -> dict:
     casual_remaining = balance.casual_total - balance.casual_used
     sick_remaining = balance.sick_total - balance.sick_used
     paid_remaining = balance.paid_total - balance.paid_used
+    floating_total = getattr(balance, "floating_total", FLOATING_HOLIDAY_TOTAL)
+    floating_used = getattr(balance, "floating_used", 0)
+    floating_remaining = floating_total - floating_used
     return {
         "year": balance.year,
         "casual_total": balance.casual_total,
@@ -123,9 +130,13 @@ def balance_dict(balance: LeaveBalance) -> dict:
         "paid_total": balance.paid_total,
         "paid_used": balance.paid_used,
         "paid_remaining": paid_remaining,
-        "casual": {"total": balance.casual_total, "used": balance.casual_used, "remaining": casual_remaining},
-        "sick":   {"total": balance.sick_total,   "used": balance.sick_used,   "remaining": sick_remaining},
-        "paid":   {"total": balance.paid_total,   "used": balance.paid_used,   "remaining": paid_remaining},
+        "floating_total": floating_total,
+        "floating_used": floating_used,
+        "floating_remaining": floating_remaining,
+        "casual":   {"total": balance.casual_total, "used": balance.casual_used, "remaining": casual_remaining},
+        "sick":     {"total": balance.sick_total,   "used": balance.sick_used,   "remaining": sick_remaining},
+        "paid":     {"total": balance.paid_total,   "used": balance.paid_used,   "remaining": paid_remaining},
+        "floating": {"total": floating_total,       "used": floating_used,       "remaining": floating_remaining},
     }
 
 
@@ -199,6 +210,23 @@ def apply_leave(
         days = max(days, 1)
 
     leave_type_lower = leave_type.lower()
+
+    # Floating holiday: validate that HR has marked this date as a floating holiday
+    if leave_type_lower == "floating":
+        if days != 1:
+            raise HTTPException(status_code=400, detail="Floating holiday leave must be for a single day.")
+        from app.models.holiday import Holiday
+        holiday_date = (specific_dates[0] if specific_dates else start_date)
+        floating_holiday = db.query(Holiday).filter(
+            Holiday.date == holiday_date,
+            Holiday.is_floating == True,  # noqa: E712
+        ).first()
+        if not floating_holiday:
+            raise HTTPException(
+                status_code=400,
+                detail="The selected date is not a floating holiday. Please choose from the floating holiday list.",
+            )
+
     if leave_type_lower in _BALANCE_MAP:
         balance = get_or_create_balance(user, start.year, db)
         total_field, used_field = _BALANCE_MAP[leave_type_lower]
@@ -269,4 +297,4 @@ def cancel_leave(leave_id: int, user_id: int, db: Session) -> dict:
 def get_holidays(year: int, db: Session) -> list:
     from app.models.holiday import Holiday
     holidays = db.query(Holiday).filter(Holiday.year == year).order_by(Holiday.date).all()
-    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year} for h in holidays]
+    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating)} for h in holidays]

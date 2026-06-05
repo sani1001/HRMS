@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Plus, Edit2, Trash2, X, Calendar } from 'lucide-react'
+import { Plus, Edit2, Trash2, X, Calendar, Star } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface Holiday {
@@ -10,6 +10,7 @@ interface Holiday {
   date: string
   type: string
   year: number
+  is_floating: boolean
 }
 
 interface HolidayForm {
@@ -52,6 +53,7 @@ export default function HRHolidaysPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState<number | null>(null)
+  const [togglingFloat, setTogglingFloat] = useState<number | null>(null)
 
   const load = () => {
     setLoading(true)
@@ -103,6 +105,14 @@ export default function HRHolidaysPage() {
     } catch {} finally { setDeleting(null) }
   }
 
+  const handleToggleFloating = async (id: number) => {
+    setTogglingFloat(id)
+    try {
+      const updated = await api.patch<Holiday>(`/hr/holidays/${id}/toggle-floating`, {})
+      setHolidays(prev => prev.map(h => h.id === id ? updated : h))
+    } catch {} finally { setTogglingFloat(null) }
+  }
+
   const yearOptions = [currentYear - 1, currentYear, currentYear + 1]
 
   return (
@@ -142,7 +152,7 @@ export default function HRHolidaysPage() {
         ) : (
           <div className="space-y-2">
             {holidays.map(h => (
-              <div key={h.id} className="flex items-center gap-4 p-4 rounded-2xl bg-[#111827] border border-white/[0.07] hover:border-white/[0.12] transition group">
+              <div key={h.id} className={`flex items-center gap-4 p-4 rounded-2xl border transition group ${h.is_floating ? 'bg-orange-500/5 border-orange-500/20 hover:border-orange-500/40' : 'bg-[#111827] border-white/[0.07] hover:border-white/[0.12]'}`}>
                 {/* Date badge */}
                 <div className="w-12 text-center flex-shrink-0">
                   <p className="text-[9px] text-gray-600 uppercase font-bold">{monthLabel(h.date)}</p>
@@ -150,13 +160,25 @@ export default function HRHolidaysPage() {
                 </div>
                 {/* Info */}
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-white">{h.name}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-white">{h.name}</p>
+                    {h.is_floating && (
+                      <span className="text-[9px] font-black uppercase tracking-wider text-orange-400 bg-orange-500/10 border border-orange-500/30 px-1.5 py-0.5 rounded-full">Floater</span>
+                    )}
+                  </div>
                   <span className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${TYPE_COLOR[h.type] ?? 'text-gray-400 bg-white/5 border-white/10'}`}>
                     {h.type}
                   </span>
                 </div>
                 {/* Actions */}
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
+                  <button
+                    onClick={() => handleToggleFloating(h.id)}
+                    disabled={togglingFloat === h.id}
+                    title={h.is_floating ? 'Remove from floating holidays' : 'Mark as floating holiday'}
+                    className={`p-1.5 rounded-lg transition disabled:opacity-40 ${h.is_floating ? 'text-orange-400 hover:bg-orange-500/10' : 'text-gray-500 hover:bg-white/[0.07] hover:text-orange-400'}`}>
+                    <Star size={13} fill={h.is_floating ? 'currentColor' : 'none'} />
+                  </button>
                   <button onClick={() => openEdit(h)}
                     className="p-1.5 rounded-lg hover:bg-white/[0.07] text-gray-500 hover:text-white transition">
                     <Edit2 size={13} />

@@ -73,6 +73,8 @@ def _migrate_db() -> None:
         "ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ",
         "ALTER TABLE wall_posts ADD COLUMN IF NOT EXISTS image_url VARCHAR",
         "ALTER TABLE leaves ADD COLUMN IF NOT EXISTS working_days INTEGER",
+        "ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS floating_total INTEGER NOT NULL DEFAULT 2",
+        "ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS floating_used INTEGER NOT NULL DEFAULT 0",
         """CREATE TABLE IF NOT EXISTS wall_reactions (
             id SERIAL PRIMARY KEY,
             post_id INTEGER NOT NULL REFERENCES wall_posts(id) ON DELETE CASCADE,
@@ -93,6 +95,7 @@ def _migrate_db() -> None:
             uploaded_at TIMESTAMPTZ DEFAULT NOW()
         )""",
         "CREATE INDEX IF NOT EXISTS ix_employee_documents_user_id ON employee_documents(user_id)",
+        "ALTER TABLE holidays ADD COLUMN IF NOT EXISTS is_floating BOOLEAN NOT NULL DEFAULT FALSE",
     ]
     with engine.connect() as conn:
         for stmt in migrations:
