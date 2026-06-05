@@ -2,28 +2,18 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import {
-  User, Building2, MapPin, ShieldCheck,
-  Save, RefreshCw, CheckCircle, Camera, Plus, Trash2, Pencil, X,
+  User, Building2, MapPin,
+  Save, RefreshCw, CheckCircle, Camera, X,
 } from 'lucide-react'
 import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
-import type { User as IUser, EmployeeProfile, IdentityDocument } from '../types'
+import type { User as IUser, EmployeeProfile } from '../types'
 
-type Tab = 'personal' | 'address' | 'identity'
+type Tab = 'personal' | 'address'
 
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'personal', label: 'Personal Info', icon: User },
   { id: 'address', label: 'Address', icon: MapPin },
-  { id: 'identity', label: 'Identity Proof', icon: ShieldCheck },
-]
-
-const DOC_TYPE_OPTIONS = [
-  { value: 'pan', label: 'PAN Card' },
-  { value: 'aadhaar', label: 'Aadhaar Card' },
-  { value: 'voter_id', label: 'Voter ID' },
-  { value: 'driving_license', label: 'Driving Licence' },
-  { value: 'passport', label: 'Passport' },
-  { value: 'other', label: 'Other' },
 ]
 
 function Field({
@@ -67,14 +57,6 @@ function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
   }
 }
 
-interface DocFormState {
-  id?: number
-  doc_type: string
-  doc_number: string
-  doc_label: string
-  isNew?: boolean
-}
-
 export default function ProfilePage() {
   const navigate = useNavigate()
   const photoRef = useRef<HTMLInputElement>(null)
@@ -82,7 +64,6 @@ export default function ProfilePage() {
   const [user, setUser] = useState<IUser | null>(null)
   const [activeTab, setActiveTab] = useState<Tab>('personal')
   const [form, setForm] = useState<FormState | null>(null)
-  const [docs, setDocs] = useState<IdentityDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -92,22 +73,14 @@ export default function ProfilePage() {
   const [photoClearing, setPhotoClearing] = useState(false)
   const [sameAsPersonal, setSameAsPersonal] = useState(false)
 
-  // Identity doc editing state
-  const [editingDoc, setEditingDoc] = useState<DocFormState | null>(null)
-  const [docSaving, setDocSaving] = useState(false)
-  const [showAddDoc, setShowAddDoc] = useState(false)
-  const [newDoc, setNewDoc] = useState<DocFormState>({ doc_type: 'pan', doc_number: '', doc_label: '' })
-
   useEffect(() => {
     if (!sessionStorage.getItem('access_token')) { navigate('/login'); return }
     Promise.all([
       api.get<IUser>('/auth/me'),
       api.get<EmployeeProfile>('/profile/me').catch(() => null),
-      api.get<IdentityDocument[]>('/identity-docs/').catch(() => []),
-    ]).then(([u, p, d]) => {
+    ]).then(([u, p]) => {
       setUser(u as IUser)
       setForm(toFormState(u as IUser, p as EmployeeProfile | null))
-      setDocs(d as IdentityDocument[])
     }).catch(() => { clearToken(); navigate('/login') })
     .finally(() => setLoading(false))
   }, [navigate])
@@ -214,7 +187,6 @@ export default function ProfilePage() {
         emergency_contact_name: nullify(form.emergency_contact_name),
         emergency_contact_phone: nullify(form.emergency_contact_phone),
       })
-      // Refresh user so header name updates immediately
       const updatedUser = await api.get<IUser>('/auth/me')
       setUser(updatedUser)
       setSaved(true)
@@ -227,13 +199,11 @@ export default function ProfilePage() {
   async function handleReload() {
     setReloading(true); setError('')
     try {
-      const [u, p, d] = await Promise.all([
+      const [u, p] = await Promise.all([
         api.get<IUser>('/auth/me'),
         api.get<EmployeeProfile>('/profile/me').catch(() => null),
-        api.get<IdentityDocument[]>('/identity-docs/').catch(() => []),
       ])
       setUser(u); setForm(toFormState(u, p as EmployeeProfile | null))
-      setDocs(d as IdentityDocument[])
       setSaved(false)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to reload')
@@ -251,50 +221,6 @@ export default function ProfilePage() {
     } finally { setPhotoClearing(false) }
   }
 
-  // ── Identity doc handlers ──
-  async function handleAddDoc() {
-    if (!newDoc.doc_number.trim()) return
-    setDocSaving(true)
-    try {
-      const created = await api.post<IdentityDocument>('/identity-docs/', {
-        doc_type: newDoc.doc_type,
-        doc_number: newDoc.doc_number.trim(),
-        doc_label: newDoc.doc_type === 'other' ? newDoc.doc_label : null,
-      })
-      setDocs(prev => [...prev, created])
-      setNewDoc({ doc_type: 'pan', doc_number: '', doc_label: '' })
-      setShowAddDoc(false)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to add document')
-    } finally { setDocSaving(false) }
-  }
-
-  async function handleUpdateDoc() {
-    if (!editingDoc || !editingDoc.id) return
-    setDocSaving(true)
-    try {
-      const updated = await api.put<IdentityDocument>(`/identity-docs/${editingDoc.id}`, {
-        doc_type: editingDoc.doc_type,
-        doc_number: editingDoc.doc_number.trim(),
-        doc_label: editingDoc.doc_type === 'other' ? editingDoc.doc_label : null,
-      })
-      setDocs(prev => prev.map(d => d.id === updated.id ? updated : d))
-      setEditingDoc(null)
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Failed to update document')
-    } finally { setDocSaving(false) }
-  }
-
-  async function handleDeleteDoc(id: number) {
-    try {
-      await fetch(`/api/v1/identity-docs/${id}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${sessionStorage.getItem('access_token')}` },
-      })
-      setDocs(prev => prev.filter(d => d.id !== id))
-    } catch { /* silent */ }
-  }
-
   const showLoading = useDelayedLoading(loading)
   if (loading || !form || !user) {
     return (
@@ -308,8 +234,6 @@ export default function ProfilePage() {
 
   const fullName = `${user.first_name} ${user.last_name}`
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-  const docLabel = (d: IdentityDocument) =>
-    d.doc_type === 'other' ? (d.doc_label || 'Other') : (DOC_TYPE_OPTIONS.find(o => o.value === d.doc_type)?.label ?? d.doc_type)
 
   return (
     <AppLayout title="Edit Profile">
@@ -445,138 +369,6 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
-
-          {/* Identity Proof — dynamic docs */}
-          {activeTab === 'identity' && (
-            <div>
-              <div className="flex items-center gap-2 mb-5">
-                <ShieldCheck size={16} className="text-[#F47B35]" />
-                <h3 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Identity Documents</h3>
-              </div>
-
-              {/* Existing docs list */}
-              <div className="space-y-3 mb-4">
-                {docs.length === 0 && !showAddDoc && (
-                  <p className="text-gray-600 text-sm text-center py-4">No documents added yet. Click "+ Add Document" below.</p>
-                )}
-                {docs.map(doc => (
-                  <div key={doc.id}>
-                    {editingDoc?.id === doc.id ? (
-                      /* ── Inline edit form ── */
-                      <div className="rounded-xl border border-[#F47B35]/30 bg-white/[0.04] p-4">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                          <div>
-                            <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Document Type</label>
-                            <select value={editingDoc.doc_type}
-                              onChange={e => setEditingDoc(prev => prev ? { ...prev, doc_type: e.target.value } : prev)}
-                              className="w-full bg-[#111827] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/50 transition">
-                              {DOC_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                            </select>
-                          </div>
-                          <div className={editingDoc.doc_type === 'other' ? '' : 'sm:col-span-2'}>
-                            <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Document Number</label>
-                            <input value={editingDoc.doc_number}
-                              onChange={e => setEditingDoc(prev => prev ? { ...prev, doc_number: e.target.value } : prev)}
-                              className="w-full bg-[#111827] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/50 transition"
-                              placeholder="Enter document number" />
-                          </div>
-                          {editingDoc.doc_type === 'other' && (
-                            <div>
-                              <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Label</label>
-                              <input value={editingDoc.doc_label}
-                                onChange={e => setEditingDoc(prev => prev ? { ...prev, doc_label: e.target.value } : prev)}
-                                className="w-full bg-[#111827] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/50 transition"
-                                placeholder="e.g. Work Permit" />
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          <button onClick={handleUpdateDoc} disabled={docSaving}
-                            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white text-xs font-bold disabled:opacity-50">
-                            <Save size={13} /> {docSaving ? 'Saving…' : 'Save'}
-                          </button>
-                          <button onClick={() => setEditingDoc(null)}
-                            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/10 text-gray-400 text-xs hover:text-white transition">
-                            <X size={13} /> Cancel
-                          </button>
-                        </div>
-                      </div>
-                    ) : (
-                      /* ── Display row ── */
-                      <div className="flex items-center gap-3 p-3.5 rounded-xl bg-white/[0.04] border border-white/10 group">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[10px] font-bold text-[#F47B35] uppercase tracking-widest">{docLabel(doc)}</p>
-                          <p className="text-white font-mono text-sm mt-0.5">{doc.doc_number}</p>
-                        </div>
-                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition">
-                          <button onClick={() => setEditingDoc({ id: doc.id, doc_type: doc.doc_type, doc_number: doc.doc_number, doc_label: doc.doc_label ?? '' })}
-                            className="p-2 rounded-lg hover:bg-white/[0.07] text-gray-500 hover:text-[#F47B35] transition">
-                            <Pencil size={14} />
-                          </button>
-                          <button onClick={() => handleDeleteDoc(doc.id)}
-                            className="p-2 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition">
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {/* Add Document form */}
-              {showAddDoc ? (
-                <div className="rounded-xl border border-dashed border-[#F47B35]/40 bg-white/[0.04] p-4">
-                  <p className="text-xs font-bold text-[#F47B35] mb-3">Add New Document</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-                    <div>
-                      <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Document Type</label>
-                      <select value={newDoc.doc_type}
-                        onChange={e => setNewDoc(prev => ({ ...prev, doc_type: e.target.value }))}
-                        className="w-full bg-[#111827] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/50 transition">
-                        {DOC_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                      </select>
-                    </div>
-                    <div className={newDoc.doc_type === 'other' ? '' : 'sm:col-span-2'}>
-                      <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Document Number</label>
-                      <input value={newDoc.doc_number}
-                        onChange={e => setNewDoc(prev => ({ ...prev, doc_number: e.target.value }))}
-                        className="w-full bg-[#111827] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/50 transition"
-                        placeholder="Enter document number" />
-                    </div>
-                    {newDoc.doc_type === 'other' && (
-                      <div>
-                        <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Label</label>
-                        <input value={newDoc.doc_label}
-                          onChange={e => setNewDoc(prev => ({ ...prev, doc_label: e.target.value }))}
-                          className="w-full bg-[#111827] border border-white/[0.1] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/50 transition"
-                          placeholder="e.g. Work Permit" />
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <button onClick={handleAddDoc} disabled={docSaving || !newDoc.doc_number.trim()}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white text-xs font-bold disabled:opacity-50">
-                      <Plus size={13} /> {docSaving ? 'Adding…' : 'Add Document'}
-                    </button>
-                    <button onClick={() => setShowAddDoc(false)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/10 text-gray-400 text-xs hover:text-white transition">
-                      <X size={13} /> Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button onClick={() => setShowAddDoc(true)}
-                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-white/20 text-gray-500 hover:border-[#F47B35]/50 hover:text-[#F47B35] text-sm font-semibold transition">
-                  <Plus size={16} /> Add Document
-                </button>
-              )}
-
-              <div className="mt-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
-                Identity documents are kept confidential and used only for verification and compliance purposes.
-              </div>
-            </div>
-          )}
         </div>
 
         {/* ── ACTION BUTTONS ── */}
@@ -584,31 +376,22 @@ export default function ProfilePage() {
           <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
         )}
 
-        {(activeTab === 'personal' || activeTab === 'address') && (
-          <div className="mt-5 flex flex-wrap gap-3">
-            <button onClick={handleSave} disabled={saving || reloading}
-              className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] hover:from-[#FF9A5C] hover:to-[#F47B35] text-white font-bold text-sm transition disabled:opacity-50 shadow-[0_4px_20px_rgba(232,86,30,0.3)]">
-              {saving ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : saved ? <CheckCircle size={16} /> : <Save size={16} />}
-              {saving ? 'Saving…' : saved ? 'Saved!' : 'Update Profile'}
-            </button>
-            <button onClick={handleReload} disabled={reloading || saving}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition disabled:opacity-50">
-              <RefreshCw size={15} className={reloading ? 'animate-spin' : ''} /> Reload
-            </button>
-            <button onClick={() => navigate('/profile')}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition ml-auto">
-              Cancel
-            </button>
-          </div>
-        )}
-        {activeTab === 'identity' && (
-          <div className="mt-5 flex justify-end">
-            <button onClick={() => navigate('/profile')}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition">
-              Cancel
-            </button>
-          </div>
-        )}
+        <div className="mt-5 flex flex-wrap gap-3">
+          <button onClick={handleSave} disabled={saving || reloading}
+            className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] hover:from-[#FF9A5C] hover:to-[#F47B35] text-white font-bold text-sm transition disabled:opacity-50 shadow-[0_4px_20px_rgba(232,86,30,0.3)]">
+            {saving ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : saved ? <CheckCircle size={16} /> : <Save size={16} />}
+            {saving ? 'Saving…' : saved ? 'Saved!' : 'Update Profile'}
+          </button>
+          <button onClick={handleReload} disabled={reloading || saving}
+            className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition disabled:opacity-50">
+            <RefreshCw size={15} className={reloading ? 'animate-spin' : ''} /> Reload
+          </button>
+          <button onClick={() => navigate('/profile')}
+            className="flex items-center gap-2 px-5 py-3 rounded-xl border border-white/[0.1] text-gray-400 hover:text-white hover:border-white/20 font-semibold text-sm transition ml-auto">
+            Cancel
+          </button>
+        </div>
+
       </div>
     </AppLayout>
   )

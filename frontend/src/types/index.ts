@@ -78,15 +78,6 @@ export interface Resignation {
   withdrawn_at: string | null
 }
 
-export interface IdentityDocument {
-  id: number
-  user_id: number
-  doc_type: string
-  doc_number: string
-  doc_label: string | null
-  created_at: string
-}
-
 export interface EmployeeDocument {
   id: number
   user_id: number

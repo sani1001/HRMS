@@ -24,6 +24,5 @@ class User(Base):
     leaves = relationship("Leave", back_populates="user", cascade="all, delete-orphan")
     wall_posts_authored = relationship("WallPost", foreign_keys="WallPost.author_id", back_populates="author", cascade="all, delete-orphan")
     wall_posts_received = relationship("WallPost", foreign_keys="WallPost.target_employee_id", back_populates="target_employee")
-    identity_documents = relationship("IdentityDocument", back_populates="user", cascade="all, delete-orphan")
     leave_balances = relationship("LeaveBalance", back_populates="user", cascade="all, delete-orphan")
     employee_documents = relationship("EmployeeDocument", back_populates="user", cascade="all, delete-orphan")

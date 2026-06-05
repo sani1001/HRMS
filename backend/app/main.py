@@ -16,7 +16,6 @@ import app.models.attendance  # noqa: F401
 import app.models.employee_profile  # noqa: F401
 import app.models.leave  # noqa: F401
 import app.models.wall_post  # noqa: F401
-import app.models.identity_document  # noqa: F401
 import app.models.registration_token  # noqa: F401
 import app.models.resignation  # noqa: F401
 import app.models.wall_comment  # noqa: F401
