@@ -83,6 +83,7 @@ services:
       - /app/node_modules
     environment:
       - VITE_API_TARGET=http://backend:8000
+      - VITE_MINIO_TARGET=http://minio:9000
     depends_on:
       - backend
     command: npm run dev -- --host

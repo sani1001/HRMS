@@ -17,6 +17,11 @@ export default defineConfig({
         target: process.env.VITE_API_TARGET || 'http://localhost:8000',
         changeOrigin: true,
       },
+      '/minio': {
+        target: process.env.VITE_MINIO_TARGET || 'http://localhost:9000',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/minio/, ''),
+      },
     },
   },
 })
