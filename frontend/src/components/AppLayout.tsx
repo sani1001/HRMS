@@ -306,7 +306,9 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
             )}
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-white truncate">{fullName}</p>
-              <p className="text-[10px] text-gray-500 capitalize">{user?.role ?? 'employee'}</p>
+              <p className="text-[10px] text-gray-500 capitalize">
+                {user?.is_system ? 'Admin' : (user?.role ?? 'employee').replace('_', ' ')}
+              </p>
             </div>
             <button onClick={handleLogout} title="Logout"
               className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition">

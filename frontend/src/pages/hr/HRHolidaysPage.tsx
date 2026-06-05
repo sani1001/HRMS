@@ -113,7 +113,8 @@ export default function HRHolidaysPage() {
     } catch {} finally { setTogglingFloat(null) }
   }
 
-  const yearOptions = [currentYear - 1, currentYear, currentYear + 1]
+  // Year range: 2020 through 5 years ahead
+  const yearOptions = Array.from({ length: currentYear - 2020 + 6 }, (_, i) => 2020 + i)
 
   return (
     <AppLayout title="Holiday Calendar">
@@ -122,14 +123,29 @@ export default function HRHolidaysPage() {
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07]">
+            {/* Prev year arrow */}
+            <button
+              onClick={() => setYear(y => Math.max(2020, y - 1))}
+              disabled={year <= 2020}
+              className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.07] text-gray-400 hover:text-white hover:border-white/20 disabled:opacity-30 transition">
+              ‹
+            </button>
+            {/* Year dropdown */}
+            <select
+              value={year}
+              onChange={e => setYear(Number(e.target.value))}
+              className="bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-1.5 text-sm font-bold text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] cursor-pointer">
               {yearOptions.map(y => (
-                <button key={y} onClick={() => setYear(y)}
-                  className={`px-4 py-1.5 rounded-lg text-sm font-bold transition ${y === year ? 'bg-[#F47B35] text-white' : 'text-gray-400 hover:text-white'}`}>
-                  {y}
-                </button>
+                <option key={y} value={y}>{y}</option>
               ))}
-            </div>
+            </select>
+            {/* Next year arrow */}
+            <button
+              onClick={() => setYear(y => Math.min(2020 + yearOptions.length - 1, y + 1))}
+              disabled={year >= 2020 + yearOptions.length - 1}
+              className="w-8 h-8 flex items-center justify-center rounded-lg bg-white/[0.04] border border-white/[0.07] text-gray-400 hover:text-white hover:border-white/20 disabled:opacity-30 transition">
+              ›
+            </button>
             <span className="text-xs text-gray-500">{holidays.length} holidays</span>
           </div>
           <button onClick={openAdd}

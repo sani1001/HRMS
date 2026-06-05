@@ -46,5 +46,6 @@ class UserResponse(BaseModel):
     last_name: str
     is_active: bool = True
     role: str = "employee"
+    is_system: bool = False
 
     model_config = {"from_attributes": True}

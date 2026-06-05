@@ -7,6 +7,7 @@ export interface User {
   first_name: string
   last_name: string
   is_active: boolean
+  is_system?: boolean
   role?: UserRole
   account_status?: 'active' | 'notice_period' | 'on_hold'
 }

@@ -120,7 +120,6 @@ def _seed_admin() -> None:
                 existing.role = "product_owner"
                 changed = True
             elif existing.role == "admin":
-                # Migrate legacy admin account to product_owner
                 existing.role = "product_owner"
                 changed = True
             if not existing.is_system:
@@ -129,6 +128,11 @@ def _seed_admin() -> None:
             if not existing.is_active:
                 existing.is_active = True
                 changed = True
+            # Rename legacy "Product Owner" display name to "Admin"
+            if existing.first_name != "Admin" or existing.last_name != "":
+                existing.first_name = "Admin"
+                existing.last_name = ""
+                changed = True
             if changed:
                 db.commit()
                 logger.info("Default owner account updated: %s", ADMIN_EMAIL)
@@ -136,8 +140,8 @@ def _seed_admin() -> None:
         owner = User(
             email=ADMIN_EMAIL,
             username=ADMIN_USERNAME,
-            first_name="Product",
-            last_name="Owner",
+            first_name="Admin",
+            last_name="",
             hashed_password=hash_password(ADMIN_PASSWORD),
             role="product_owner",
             is_system=True,
