@@ -12,6 +12,16 @@ from app.models.user import User
 
 _IST = timezone(timedelta(hours=5, minutes=30))
 
+LUNCH_THRESHOLD_SECONDS = 5 * 3600   # 5 hours
+LUNCH_DEDUCTION_SECONDS = 30 * 60    # 30 minutes
+
+
+def _apply_lunch_deduction(session_seconds: int) -> int:
+    """Deduct 30 min if session exceeds 5 hours."""
+    if session_seconds > LUNCH_THRESHOLD_SECONDS:
+        return max(0, session_seconds - LUNCH_DEDUCTION_SECONDS)
+    return session_seconds
+
 
 def ist_today() -> date:
     return datetime.now(_IST).date()
@@ -73,7 +83,7 @@ def auto_close_expired_shifts(user: User, db: Session) -> list[Attendance]:
             pi_utc = pi_utc.replace(tzinfo=timezone.utc)
         auto_close_utc = next_auto_close_utc(pi_utc)
         if now_utc >= auto_close_utc:
-            session_seconds = int((auto_close_utc - pi_utc).total_seconds())
+            session_seconds = _apply_lunch_deduction(int((auto_close_utc - pi_utc).total_seconds()))
             record.total_worked_seconds = (record.total_worked_seconds or 0) + session_seconds
             record.punch_out = auto_close_utc
             record.notes = "auto_closed"
@@ -141,7 +151,7 @@ def punch_out(user: User, db: Session) -> Attendance:
     pi_utc = record.punch_in
     if pi_utc.tzinfo is None:
         pi_utc = pi_utc.replace(tzinfo=timezone.utc)
-    session_seconds = int((now - pi_utc).total_seconds())
+    session_seconds = _apply_lunch_deduction(int((now - pi_utc).total_seconds()))
     record.total_worked_seconds = (record.total_worked_seconds or 0) + session_seconds
     record.punch_out = now
     db.commit()

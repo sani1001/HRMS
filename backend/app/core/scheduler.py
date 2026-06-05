@@ -50,7 +50,8 @@ def auto_close_expired_attendance() -> None:
             if now_utc < auto_close_utc:
                 continue  # deadline not yet reached, skip
 
-            session_seconds = int((auto_close_utc - pi_utc).total_seconds())
+            from app.services.attendance_service import _apply_lunch_deduction
+            session_seconds = _apply_lunch_deduction(int((auto_close_utc - pi_utc).total_seconds()))
             record.total_worked_seconds = (record.total_worked_seconds or 0) + session_seconds
             record.punch_out = auto_close_utc
             record.notes = "auto_closed"
