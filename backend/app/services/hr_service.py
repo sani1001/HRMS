@@ -425,8 +425,18 @@ def update_claim_status(claim_id: int, status: str, db: Session) -> dict:
 
 # ── EXIT / RESIGNATION ────────────────────────────────────────────────────
 
-def list_hr_resignations(db: Session) -> list:
-    rows = db.query(Resignation).order_by(Resignation.submitted_at.desc()).all()
+_PRIVILEGED_ROLES = ("hr", "it_manager", "project_manager", "product_owner", "director")
+
+
+def list_hr_resignations(db: Session, current_user: User) -> list:
+    query = db.query(Resignation)
+    if current_user.role == "hr":
+        # HR cannot see resignations from other privileged-role users
+        privileged_ids = [
+            u.id for u in db.query(User).filter(User.role.in_(_PRIVILEGED_ROLES)).all()
+        ]
+        query = query.filter(Resignation.user_id.notin_(privileged_ids))
+    rows = query.order_by(Resignation.submitted_at.desc()).all()
     result = []
     for r in rows:
         u = r.user
@@ -446,18 +456,20 @@ def list_hr_resignations(db: Session) -> list:
     return result
 
 
-def accept_resignation(resignation_id: int, db: Session) -> dict:
+def accept_resignation(resignation_id: int, db: Session, current_user: User) -> dict:
     from app.utils.email import send_resignation_accepted
     r = db.query(Resignation).filter(Resignation.id == resignation_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Resignation not found")
     if r.status != "pending":
         raise HTTPException(status_code=400, detail=f"Cannot accept a {r.status} resignation")
+    employee = db.query(User).filter(User.id == r.user_id).first()
+    if employee and employee.role in _PRIVILEGED_ROLES and current_user.role == "hr":
+        raise HTTPException(status_code=403, detail="Only Product Owner can approve resignations from HR or management")
     now = datetime.now(timezone.utc)
     r.status = "accepted"
     r.accepted_at = now
     r.notice_end_date = now + timedelta(days=r.notice_days)
-    employee = db.query(User).filter(User.id == r.user_id).first()
     if employee:
         employee.account_status = "notice_period"
     db.commit()
@@ -473,15 +485,17 @@ def accept_resignation(resignation_id: int, db: Session) -> dict:
     return {"status": "accepted"}
 
 
-def reject_resignation(resignation_id: int, db: Session) -> dict:
+def reject_resignation(resignation_id: int, db: Session, current_user: User) -> dict:
     from app.utils.email import send_resignation_rejected
     r = db.query(Resignation).filter(Resignation.id == resignation_id).first()
     if not r:
         raise HTTPException(status_code=404, detail="Resignation not found")
     if r.status not in ("pending", "accepted"):
         raise HTTPException(status_code=400, detail=f"Cannot reject a {r.status} resignation")
-    r.status = "rejected"
     employee = db.query(User).filter(User.id == r.user_id).first()
+    if employee and employee.role in _PRIVILEGED_ROLES and current_user.role == "hr":
+        raise HTTPException(status_code=403, detail="Only Product Owner can reject resignations from HR or management")
+    r.status = "rejected"
     if employee:
         employee.account_status = "active"
     db.commit()

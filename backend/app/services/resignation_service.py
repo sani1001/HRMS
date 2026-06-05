@@ -18,6 +18,13 @@ def _get_hr_pm_emails(db: Session) -> list[str]:
     return [u.email for u in recipients]
 
 
+def _get_owner_emails(db: Session) -> list[str]:
+    owners = db.query(User).filter(
+        User.role == "product_owner", User.is_active == True,  # noqa: E712
+    ).all()
+    return [u.email for u in owners]
+
+
 def submit_resignation(user: User, reason: str, notice_days: int, db: Session) -> Resignation:
     from app.utils.email import send_resignation_notification
     existing = db.query(Resignation).filter(
@@ -30,7 +37,11 @@ def submit_resignation(user: User, reason: str, notice_days: int, db: Session) -
     db.add(res)
     db.commit()
     db.refresh(res)
-    recipients = _get_hr_pm_emails(db)
+    # HR resignations go to Product Owner only — not visible to other HR users
+    if user.role in ("hr", "it_manager", "project_manager"):
+        recipients = _get_owner_emails(db)
+    else:
+        recipients = _get_hr_pm_emails(db)
     send_resignation_notification(
         f"{user.first_name} {user.last_name}", user.email, reason, recipients
     )

@@ -164,21 +164,21 @@ def update_claim_status(
 
 @router.get("/exit")
 def list_resignations(current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.list_hr_resignations(db)
+    return hr_service.list_hr_resignations(db, current_user)
 
 
 @router.post("/exit/{resignation_id}/accept")
 def accept_resignation_hr(
     resignation_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)
 ):
-    return hr_service.accept_resignation(resignation_id, db)
+    return hr_service.accept_resignation(resignation_id, db, current_user)
 
 
 @router.post("/exit/{resignation_id}/reject")
 def reject_resignation(
     resignation_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)
 ):
-    return hr_service.reject_resignation(resignation_id, db)
+    return hr_service.reject_resignation(resignation_id, db, current_user)
 
 
 # ── ATTENDANCE ────────────────────────────────────────────────────────────
