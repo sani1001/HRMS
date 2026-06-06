@@ -4,6 +4,9 @@ from email.mime.multipart import MIMEMultipart
 import logging
 from app.core.config import settings
 
+def _action_btn(url: str, label: str) -> str:
+    return f'<p style="text-align:center"><a href="{url}" class="btn">{label}</a></p><p class="note" style="text-align:center">Or copy this link into your browser:<br><a href="{url}" style="color:#F47B35;word-break:break-all;">{url}</a></p>'
+
 logger = logging.getLogger(__name__)
 
 
@@ -87,7 +90,7 @@ def leave_status_email_html(first_name: str, leave_type: str, start_date: str, e
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Status</td><td style="padding:8px 0;border-top:1px solid #f0f0f0;">{badge}</td></tr>
 </table>
-<p>Log in to the portal to view your leave history.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/leave", "View My Leaves")}"""
     return _base_html(f"Leave Request {status.title()}", rows)
 
 
@@ -103,7 +106,7 @@ def new_leave_request_email_html(employee_name: str, leave_type: str, start_date
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
   {reason_row}
 </table>
-<p>Log in to the HR Portal to approve or reject this request.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/hr/leaves", "Review Leave Request")}"""
     return _base_html("New Leave Request", rows)
 
 
@@ -116,7 +119,7 @@ def salary_published_email_html(first_name: str, month: str, year: int, gross: f
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Gross Pay</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">&#8377;{gross:,.2f}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Net Pay</td><td style="padding:8px 0;font-weight:bold;color:#16a34a;border-top:1px solid #f0f0f0;">&#8377;{net:,.2f}</td></tr>
 </table>
-<p>Log in to the portal to view and download your salary slip.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/finance", "View Salary Slip")}"""
     return _base_html("Salary Slip Available", rows)
 
 
@@ -135,7 +138,8 @@ def leave_manager_notify_html(employee_name: str, leave_type: str, start_date: s
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
   {r_row}
 </table>
-<p class="note">No action needed. The Project Manager will review this request.</p>"""
+<p class="note">No action needed. The Project Manager will review this request.</p>
+{_action_btn(f"{settings.FRONTEND_URL}/pm/leaves", "View Leave Requests")}"""
     return _base_html(f"Leave Request — {employee_name} (FYI)", rows)
 
 
@@ -152,7 +156,7 @@ def leave_pm_action_html(employee_name: str, leave_type: str, start_date: str, e
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
   {r_row}
 </table>
-<p>Log in to the <strong>PM Panel &#x2192; Leave Requests</strong> to approve or reject.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/pm/leaves", "Approve / Reject Leave")}"""
     return _base_html(f"Leave Approval Required — {employee_name}", rows)
 
 
@@ -168,7 +172,7 @@ def leave_pm_decision_to_hr_html(employee_name: str, pm_name: str, leave_type: s
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
 </table>
-<p>Log in to <strong>HR Portal &#x2192; Leave Approval</strong> to give final approval.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/hr/leaves", "Review & Give Final Approval")}"""
     return _base_html(f"PM Approved — HR Action Needed ({employee_name})", rows)
 
 
@@ -183,7 +187,8 @@ def leave_pm_rejected_html(first_name: str, leave_type: str, start_date: str, en
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
 </table>
-<p>Please contact your Project Manager for more information.</p>"""
+<p>Please contact your Project Manager for more information.</p>
+{_action_btn(f"{settings.FRONTEND_URL}/leave", "View My Leaves")}"""
     return _base_html("Leave Request Rejected by Project Manager", rows)
 
 
@@ -191,7 +196,8 @@ def salary_slip_pdf_email_html(first_name: str, month: str, year: int) -> str:
     rows = f"""
 <p>Hi <strong>{first_name}</strong>,</p>
 <p>Your salary slip PDF for <strong>{month} {year}</strong> has been uploaded by HR and is now available in your portal.</p>
-<p>Log in to the <strong>Finance</strong> section of the Artelus HRM Portal to view and download your salary slip.</p>
+<p>Your salary slip PDF for <strong>{month} {year}</strong> is now available in your portal.</p>
+{_action_btn(f"{settings.FRONTEND_URL}/finance", "View Salary Slip")}
 <p class="note">If you have any questions about your salary slip, please contact your HR team.</p>"""
     return _base_html(f"Salary Slip Available — {month} {year}", rows)
 
@@ -207,7 +213,7 @@ def new_claim_email_html(employee_name: str, claim_type: str, amount: float, cla
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Date</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{claim_date}</td></tr>
   {desc_row}
 </table>
-<p>Log in to the HR Portal to approve or reject this claim.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/hr/claims", "Review Claim")}"""
     return _base_html(f"New Expense Claim — {employee_name}", rows)
 
 
@@ -228,7 +234,7 @@ def claim_status_email_html(first_name: str, claim_type: str, amount: float, new
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Amount</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">&#8377;{amount:,.2f}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">New Status</td><td style="padding:8px 0;border-top:1px solid #f0f0f0;">{badge}</td></tr>
 </table>
-<p>Log in to the portal to track your claim.</p>"""
+{_action_btn(f"{settings.FRONTEND_URL}/finance", "View My Claims")}"""
     return _base_html("Reimbursement Claim Update", rows)
 
 

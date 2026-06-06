@@ -62,7 +62,7 @@ export default function HRExitPage() {
 
   const showLoading = useDelayedLoading(loading)
   return (
-    <AppLayout title="Exit Formality">
+    <AppLayout title="Resignation">
       <div className="max-w-5xl mx-auto px-4 md:px-8 py-6">
 
         <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">

@@ -32,7 +32,7 @@ const WELFARE_NAV: NavItem[] = [
 ]
 
 const EXIT_NAV: NavItem[] = [
-  { path: '/exit', icon: DoorOpen, label: 'Exit Formality' },
+  { path: '/exit', icon: DoorOpen, label: 'Resignation' },
 ]
 
 

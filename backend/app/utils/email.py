@@ -6,6 +6,19 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+_BTN = (
+    '<p style="text-align:center;margin:24px 0 8px;">'
+    '<a href="{url}" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);'
+    'color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">'
+    '{label}</a></p>'
+    '<p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 8px;">'
+    'Or copy: <a href="{url}" style="color:#F47B35;word-break:break-all;">{url}</a></p>'
+)
+
+def _portal_btn(path: str, label: str) -> str:
+    url = f"{settings.FRONTEND_URL}{path}"
+    return _BTN.format(url=url, label=label)
+
 
 def send_email(to: list[str], subject: str, html_body: str) -> None:
     if not settings.SMTP_HOST or not settings.SMTP_USER:
@@ -53,6 +66,7 @@ def send_missed_punchout_alert(
         <tr><td style="padding:6px 0;color:#555;">Hours Recorded</td><td style="padding:6px 0;font-weight:bold;">{hours_worked:.2f} hrs</td></tr>
       </table>
       <p>The attendance record has been automatically closed. Please review in the HRMS Portal.</p>
+      {_portal_btn("/hr/attendance", "View Attendance Records")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
       <p style="color:#888;font-size:12px;">ArtelusHRM Portal &#8212; automated notification</p>
     </div>
@@ -68,7 +82,7 @@ def send_resignation_notification(employee_name: str, employee_email: str, reaso
       <h2 style="color:#E8561E;">Resignation Notice</h2>
       <p><strong>{employee_name}</strong> ({employee_email}) has submitted their resignation.</p>
       <p><strong>Reason:</strong> {reason_text}</p>
-      <p>Please log in to the HRMS Portal to review and accept or note this resignation.</p>
+      {_portal_btn("/hr/exit", "Review Resignation")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
       <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
     </div>
@@ -83,7 +97,8 @@ def send_resignation_accepted(employee_name: str, employee_email: str, notice_en
       <h2 style="color:#E8561E;">Resignation Accepted</h2>
       <p>Dear <strong>{employee_name}</strong>,</p>
       <p>Your resignation has been accepted. Your notice period will end on <strong>{notice_end_date}</strong>.</p>
-      <p>You may withdraw your resignation before that date from the Exit Formality page.</p>
+      <p>You may withdraw your resignation before that date from the Resignation page.</p>
+      {_portal_btn("/exit", "View Resignation Status")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
       <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
     </div>
@@ -100,6 +115,7 @@ def send_resignation_rejected(employee_name: str, employee_email: str) -> None:
       <p>Your resignation request has been reviewed and <strong>rejected</strong> by HR.</p>
       <p>Your account status has been restored to <strong>Active</strong>. You are expected to continue your duties as normal.</p>
       <p>If you have any questions or concerns, please reach out to your HR team directly.</p>
+      {_portal_btn("/exit", "View Resignation Page")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
       <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
     </div>
@@ -113,6 +129,7 @@ def send_resignation_withdrawn(employee_name: str, employee_email: str, recipien
     <div style="font-family:sans-serif;max-width:600px;margin:auto;padding:24px;background:#f9f9f9;border-radius:8px;">
       <h2 style="color:#2563EB;">Resignation Withdrawn</h2>
       <p><strong>{employee_name}</strong> ({employee_email}) has withdrawn their resignation and will continue employment.</p>
+      {_portal_btn("/hr/exit", "View Exit Requests")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
       <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
     </div>
@@ -251,17 +268,11 @@ def send_it_ticket_notification(
             </tr>
           </table>
 
-          <!-- Action note -->
-          <table width="100%" cellpadding="0" cellspacing="0">
-            <tr>
-              <td style="background:#f8f9fa;border-radius:8px;border-left:3px solid #F47B35;padding:14px 18px;">
-                <p style="margin:0;color:#555;font-size:13px;line-height:1.6;">
-                  Please log in to the <strong>Artelus HRMS Portal</strong> to review, assign, and update this ticket.
-                  The employee will be notified of any status changes.
-                </p>
-              </td>
-            </tr>
-          </table>
+          <!-- CTA Button -->
+          <p style="text-align:center;margin:20px 0 8px;">
+            <a href="{settings.FRONTEND_URL}/it-manager" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">Open IT Manager Panel</a>
+          </p>
+          <p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 20px;">Or copy: <a href="{settings.FRONTEND_URL}/it-manager" style="color:#F47B35;word-break:break-all;">{settings.FRONTEND_URL}/it-manager</a></p>
 
         </td>
       </tr>
@@ -371,16 +382,11 @@ def send_it_ticket_comment_notification(
             </tr>
           </table>
 
-          <!-- Action note -->
-          <table width="100%" cellpadding="0" cellspacing="0">
-            <tr>
-              <td style="background:#f8f9fa;border-radius:8px;border-left:3px solid #F47B35;padding:14px 18px;">
-                <p style="margin:0;color:#555;font-size:13px;line-height:1.6;">
-                  Log in to the <strong>Artelus HRMS Portal</strong> to view the full thread and reply.
-                </p>
-              </td>
-            </tr>
-          </table>
+          <!-- CTA Button -->
+          <p style="text-align:center;margin:20px 0 8px;">
+            <a href="{settings.FRONTEND_URL}/it-support" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">View My Ticket</a>
+          </p>
+          <p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 20px;">Or copy: <a href="{settings.FRONTEND_URL}/it-support" style="color:#F47B35;word-break:break-all;">{settings.FRONTEND_URL}/it-support</a></p>
 
         </td>
       </tr>

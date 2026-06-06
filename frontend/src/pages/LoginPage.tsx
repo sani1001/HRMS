@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
 import ArtelusLogo from '../components/ArtelusLogo'
 import { useAuth } from '../context/AuthContext'
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { refreshUser } = useAuth()
+  const redirectTo = (location.state as { from?: string })?.from || null
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -45,7 +47,7 @@ export default function LoginPage() {
       }
       sessionStorage.setItem('access_token', data.access_token ?? '')
       await refreshUser()
-      navigate('/dashboard')
+      navigate(redirectTo ?? '/dashboard', { replace: true })
     } catch (err: unknown) {
       if (err instanceof TypeError) {
         setErrors({ api: 'Cannot connect to server. Make sure the backend is running.' })

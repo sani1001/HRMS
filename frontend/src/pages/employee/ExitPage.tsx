@@ -90,7 +90,7 @@ export default function ExitPage() {
   const showLoading = useDelayedLoading(loading)
   if (loading) {
     return (
-      <AppLayout title="Exit Formality">
+      <AppLayout title="Resignation">
         <div className="flex items-center justify-center h-64">
           {showLoading && <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />}
         </div>
@@ -99,7 +99,7 @@ export default function ExitPage() {
   }
 
   return (
-    <AppLayout title="Exit Formality">
+    <AppLayout title="Resignation">
       <div className="max-w-2xl mx-auto px-4 md:px-8 py-8 space-y-6">
 
         {error && (

@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import LoginPage from './pages/LoginPage'
 import RegisterPage from './pages/RegisterPage'
@@ -86,32 +86,36 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 
 function RequireHR({ children }: { children: React.ReactNode }) {
   const { user, loading, canAccessHR } = useAuth()
+  const location = useLocation()
   if (loading) return <Spinner />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (!canAccessHR) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
 function RequirePM({ children }: { children: React.ReactNode }) {
   const { user, loading, canAccessPM } = useAuth()
+  const location = useLocation()
   if (loading) return <Spinner />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (!canAccessPM) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
 function RequireIT({ children }: { children: React.ReactNode }) {
   const { user, loading, canAccessIT } = useAuth()
+  const location = useLocation()
   if (loading) return <Spinner />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (!canAccessIT) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
 function RequireEmployee({ children }: { children: React.ReactNode }) {
   const { user, loading, isProductOwner } = useAuth()
+  const location = useLocation()
   if (loading) return <Spinner />
-  if (!user) return <Navigate to="/login" replace />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (isProductOwner) return <Navigate to="/hr" replace />
   if (user.account_status === 'on_hold') return <Navigate to="/account-locked" replace />
   return <>{children}</>
