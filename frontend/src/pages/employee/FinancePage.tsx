@@ -218,10 +218,27 @@ export default function FinancePage() {
   const [billUploadError, setBillUploadError] = useState('')
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const section = params.get('section')
+    const monthParam = parseInt(params.get('month') ?? '', 10)
+    const yearParam = parseInt(params.get('year') ?? '', 10)
+
     api.get<SlipMeta[]>('/salary/my-slips').then(setAvailableSlips).catch(() => {})
     api.get<SlipData | null>('/salary/my-slips/latest').then(s => setLatestSlip(s)).catch(() => {})
     api.get<FYSummary>('/salary/fy-summary').then(setFySummary).catch(() => {})
     api.get<Reimbursement[]>('/reimbursements/my').then(setClaims).catch(() => {})
+
+    if (section === 'salary' && monthParam && yearParam) {
+      setSlipYear(yearParam)
+      setSelectedMonth(monthParam)
+      setSlipLoading(true)
+      api.get<SlipData>(`/salary/my-slips/${yearParam}/${monthParam}`)
+        .then(setSlipData).catch(e => setSlipError(e instanceof Error ? e.message : 'No salary slip available'))
+        .finally(() => setSlipLoading(false))
+      setTimeout(() => document.getElementById('salary-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+    } else if (section === 'claims') {
+      setTimeout(() => document.getElementById('claims-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300)
+    }
   }, [])
 
   const availableSet = new Set(availableSlips.map(s => `${s.year}-${s.month}`))
@@ -416,7 +433,7 @@ export default function FinancePage() {
         )}
 
         {/* ── Salary Slips ──────────────────────────────── */}
-        <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+        <div id="salary-section" className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
           <div className="flex items-center gap-2 mb-4">
             <FileText size={14} className="text-[#F47B35]" />
             <h3 className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Salary Slips</h3>
@@ -534,7 +551,7 @@ export default function FinancePage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
 
           {/* Reimbursements */}
-          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
+          <div id="claims-section" className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
             <div className="flex items-center gap-2 mb-4">
               <Receipt size={14} className="text-[#F47B35]" />
               <h3 className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Reimbursements</h3>

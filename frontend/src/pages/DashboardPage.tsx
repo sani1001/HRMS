@@ -139,7 +139,7 @@ export default function DashboardPage() {
   const [commentLoading, setCommentLoading] = useState<Record<number, boolean>>({})
 
   // Image upload state
-  const [postImageUrl, setPostImageUrl] = useState<string | null>(null)
+  const [postImageUrls, setPostImageUrls] = useState<string[]>([])
   const [postImageLoading, setPostImageLoading] = useState(false)
   const imageInputRef = useRef<HTMLInputElement>(null)
 
@@ -245,32 +245,73 @@ export default function DashboardPage() {
     finally { setPunchLoading(false) }
   }
 
+  async function compressImage(file: File, maxSizeMB = 3): Promise<Blob> {
+    return new Promise((resolve) => {
+      const img = new Image()
+      img.onload = () => {
+        const canvas = document.createElement('canvas')
+        let { width, height } = img
+        const maxDim = 1920
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height)
+          width = Math.round(width * ratio)
+          height = Math.round(height * ratio)
+        }
+        canvas.width = width; canvas.height = height
+        canvas.getContext('2d')!.drawImage(img, 0, 0, width, height)
+        let quality = 0.85
+        const tryCompress = () => {
+          canvas.toBlob((blob) => {
+            if (!blob) { resolve(new Blob()); return }
+            if (blob.size > maxSizeMB * 1024 * 1024 && quality > 0.1) {
+              quality = Math.max(0.1, quality - 0.15)
+              tryCompress()
+            } else {
+              resolve(blob)
+            }
+          }, 'image/jpeg', quality)
+        }
+        tryCompress()
+      }
+      img.src = URL.createObjectURL(file)
+    })
+  }
+
   async function handleWallImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const files = Array.from(e.target.files ?? [])
+    if (!files.length) return
+    const remaining = 5 - postImageUrls.length
+    const toUpload = files.slice(0, remaining)
+    if (!toUpload.length) return
     setPostImageLoading(true)
     try {
-      const fd = new FormData(); fd.append('file', file)
       const token = sessionStorage.getItem('access_token')
-      const res = await fetch('/api/v1/upload/wall-image', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
-      if (!res.ok) throw new Error('Upload failed')
-      const { url } = await res.json()
-      setPostImageUrl(url)
+      const uploaded: string[] = []
+      for (const file of toUpload) {
+        const compressed = await compressImage(file, 3)
+        const fd = new FormData()
+        fd.append('file', new File([compressed], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }))
+        const res = await fetch('/api/v1/upload/wall-image', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+        if (!res.ok) continue
+        const { url } = await res.json()
+        uploaded.push(url)
+      }
+      setPostImageUrls(prev => [...prev, ...uploaded])
     } catch { /* silent */ } finally { setPostImageLoading(false); e.target.value = '' }
   }
 
   async function handlePostSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!postContent.trim() && !postImageUrl) return
+    if (!postContent.trim() && !postImageUrls.length) return
     setPostLoading(true)
     try {
       const newPost = await api.post<WallPost>('/wall/posts', {
         content: postContent.trim() || ' ',
         post_type: postType,
-        image_url: postImageUrl ?? undefined,
+        image_urls: postImageUrls.length ? postImageUrls : undefined,
       })
       setPosts(prev => [newPost, ...prev])
-      setPostContent(''); setPostImageUrl(null)
+      setPostContent(''); setPostImageUrls([])
     } catch { /* silent */ } finally { setPostLoading(false) }
   }
 
@@ -545,27 +586,32 @@ export default function DashboardPage() {
                     placeholder={postType === 'praise' ? 'Praise a colleague…' : postType === 'achievement' ? 'Share an achievement…' : 'Share an update…'}
                     className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition resize-none"
                   />
-                  {/* Image preview */}
-                  {postImageUrl && (
-                    <div className="relative w-full rounded-xl overflow-hidden border border-white/10">
-                      <img src={postImageUrl} alt="attachment" className="w-full max-h-48 object-cover" />
-                      <button type="button" onClick={() => setPostImageUrl(null)}
-                        className="absolute top-2 right-2 w-6 h-6 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80 transition">
-                        <X size={12} />
-                      </button>
+                  {/* Image previews grid */}
+                  {postImageUrls.length > 0 && (
+                    <div className={`grid gap-1.5 ${postImageUrls.length === 1 ? 'grid-cols-1' : postImageUrls.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                      {postImageUrls.map((url, i) => (
+                        <div key={url} className="relative rounded-lg overflow-hidden border border-white/10 aspect-square">
+                          <img src={url} alt={`attachment ${i + 1}`} className="w-full h-full object-cover" />
+                          <button type="button" onClick={() => setPostImageUrls(prev => prev.filter((_, idx) => idx !== i))}
+                            className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black/90 transition">
+                            <X size={10} />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   )}
                   <div className="flex items-center gap-2">
-                    <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleWallImageSelect} />
-                    <button type="button" onClick={() => imageInputRef.current?.click()} disabled={postImageLoading}
+                    <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={handleWallImageSelect} />
+                    <button type="button" onClick={() => imageInputRef.current?.click()}
+                      disabled={postImageLoading || postImageUrls.length >= 5}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.10] text-gray-400 hover:text-white text-xs font-semibold transition disabled:opacity-40">
                       {postImageLoading
-                        ? <><span className="w-3 h-3 border border-gray-400/30 border-t-gray-400 rounded-full animate-spin" /> Uploading…</>
-                        : <><ImagePlus size={13} /> Add Photo</>}
+                        ? <><span className="w-3 h-3 border border-gray-400/30 border-t-gray-400 rounded-full animate-spin" /> Compressing…</>
+                        : <><ImagePlus size={13} /> {postImageUrls.length > 0 ? `Add Photos (${postImageUrls.length}/5)` : 'Add Photos'}</>}
                     </button>
                   </div>
                 </div>
-                <button type="submit" disabled={postLoading || (!postContent.trim() && !postImageUrl)}
+                <button type="submit" disabled={postLoading || (!postContent.trim() && !postImageUrls.length)}
                   className="px-4 rounded-xl bg-gradient-to-b from-[#F47B35] to-[#E8561E] text-white hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-40 self-start mt-0 h-[74px]">
                   <Send size={16} />
                 </button>
@@ -594,11 +640,19 @@ export default function DashboardPage() {
                           </span>
                         </div>
                         {post.content.trim() && <p className="text-gray-300 text-sm leading-relaxed">{post.content}</p>}
-                        {post.image_url && (
-                          <div className="mt-2 rounded-xl overflow-hidden border border-white/10">
-                            <img src={post.image_url} alt="post attachment" className="w-full max-h-72 object-cover" />
-                          </div>
-                        )}
+                        {(() => {
+                          const imgs = post.image_urls?.length ? post.image_urls : post.image_url ? [post.image_url] : []
+                          if (!imgs.length) return null
+                          return (
+                            <div className={`mt-2 grid gap-1 ${imgs.length === 1 ? 'grid-cols-1' : imgs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                              {imgs.map((url, i) => (
+                                <div key={url} className={`rounded-xl overflow-hidden border border-white/10 ${imgs.length === 1 ? '' : 'aspect-square'}`}>
+                                  <img src={url} alt={`post image ${i + 1}`} className="w-full h-full object-cover" style={imgs.length === 1 ? { maxHeight: '18rem' } : {}} />
+                                </div>
+                              ))}
+                            </div>
+                          )
+                        })()}
                         {/* Reaction bar */}
                         <div className="flex items-center gap-2 mt-2 flex-wrap">
                           {post.reactions.map(r => (

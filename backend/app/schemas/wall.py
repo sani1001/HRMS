@@ -8,6 +8,7 @@ class WallPostCreate(BaseModel):
     post_type: str = "update"
     target_employee_id: Optional[int] = None
     image_url: Optional[str] = None
+    image_urls: Optional[List[str]] = None
 
 
 class WallPostAuthor(BaseModel):
@@ -30,6 +31,7 @@ class WallPostResponse(BaseModel):
     target_employee_id: Optional[int] = None
     content: str
     image_url: Optional[str] = None
+    image_urls: Optional[List[str]] = None
     post_type: str
     created_at: datetime
     author: WallPostAuthor

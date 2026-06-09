@@ -62,8 +62,8 @@ def get_posts(skip: int, limit: int, current_user_id: int, db: Session) -> list[
     return [
         WallPostResponse(
             id=p.id, author_id=p.author_id, target_employee_id=p.target_employee_id,
-            content=p.content, image_url=p.image_url, post_type=p.post_type,
-            created_at=p.created_at, author=_author_dict(p.author),
+            content=p.content, image_url=p.image_url, image_urls=p.image_urls,
+            post_type=p.post_type, created_at=p.created_at, author=_author_dict(p.author),
             target_employee=_author_dict(p.target_employee) if p.target_employee else None,
             comment_count=counts.get(p.id, 0),
             reactions=reactions.get(p.id, []),
@@ -77,12 +77,13 @@ def create_post(
     target_employee_id: Optional[int],
     content: str,
     image_url: Optional[str],
+    image_urls: Optional[list],
     post_type: str,
     db: Session,
 ) -> WallPostResponse:
     post = WallPost(
         author_id=author_id, target_employee_id=target_employee_id,
-        content=content, image_url=image_url, post_type=post_type,
+        content=content, image_url=image_url, image_urls=image_urls, post_type=post_type,
     )
     db.add(post)
     db.commit()
@@ -98,8 +99,8 @@ def create_post(
     )
     return WallPostResponse(
         id=post.id, author_id=post.author_id, target_employee_id=post.target_employee_id,
-        content=post.content, image_url=post.image_url, post_type=post.post_type,
-        created_at=post.created_at, author=_author_dict(post.author),
+        content=post.content, image_url=post.image_url, image_urls=post.image_urls,
+        post_type=post.post_type, created_at=post.created_at, author=_author_dict(post.author),
         target_employee=_author_dict(post.target_employee) if post.target_employee else None,
         comment_count=0, reactions=[],
     )

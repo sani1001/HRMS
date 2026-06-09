@@ -32,7 +32,7 @@ def create_post(
 ):
     return wall_service.create_post(
         current_user.id, payload.target_employee_id,
-        payload.content, payload.image_url, payload.post_type, db,
+        payload.content, payload.image_url, payload.image_urls, payload.post_type, db,
     )
 
 

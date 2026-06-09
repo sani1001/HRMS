@@ -40,6 +40,14 @@ export default function HRAttendancePage() {
 
   useEffect(() => { load() }, [fromDate, toDate])
 
+  useEffect(() => {
+    const searchParam = new URLSearchParams(window.location.search).get('search')
+    if (searchParam) {
+      setSearch(searchParam)
+      setTimeout(() => document.getElementById('attendance-search')?.focus(), 300)
+    }
+  }, [])
+
   const openEdit = (r: AttRecord) => {
     setEditRec(r)
     setEditForm({
@@ -90,6 +98,7 @@ export default function HRAttendancePage() {
             <div className="relative">
               <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
               <input
+                id="attendance-search"
                 type="text"
                 value={search}
                 onChange={e => setSearch(e.target.value)}

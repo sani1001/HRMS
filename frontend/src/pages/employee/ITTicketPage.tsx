@@ -98,6 +98,14 @@ export default function ITTicketPage() {
     try {
       const data = await api.get<Ticket[]>('/it-support/my')
       setTickets(data)
+      const urlTicketId = new URLSearchParams(window.location.search).get('ticket')
+      if (urlTicketId) {
+        const id = parseInt(urlTicketId, 10)
+        if (!isNaN(id)) {
+          setExpandedTicket(id)
+          setTimeout(() => document.getElementById(`my-ticket-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100)
+        }
+      }
     } catch {
       // no tickets yet — silent
     } finally {
@@ -354,7 +362,7 @@ export default function ITTicketPage() {
                 const cat = CATEGORIES.find(c => c.value === ticket.category)
                 const isExpanded = expandedTicket === ticket.id
                 return (
-                  <div key={ticket.id} className="rounded-xl bg-white/[0.04] border border-white/10 overflow-hidden">
+                  <div key={ticket.id} id={`my-ticket-${ticket.id}`} className="rounded-xl bg-white/[0.04] border border-white/10 overflow-hidden">
 
                     {/* Ticket summary row */}
                     <div
