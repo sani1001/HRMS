@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     environment {
-        DEPLOY_PATH = '/opt/ArtelusHRM-portal'
+        DEPLOY_PATH = '/opt/hrms/HRMS_Portal'
         COMPOSE_FILE = 'docker-compose.prod.yml'
     }
 
