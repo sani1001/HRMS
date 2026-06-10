@@ -141,6 +141,7 @@ export default function DashboardPage() {
   // Image upload state
   const [postImageUrls, setPostImageUrls] = useState<string[]>([])
   const [postImageLoading, setPostImageLoading] = useState(false)
+  const [postError, setPostError] = useState('')
   const imageInputRef = useRef<HTMLInputElement>(null)
 
   // Reaction hover state
@@ -246,9 +247,17 @@ export default function DashboardPage() {
   }
 
   async function compressImage(file: File, maxSizeMB = 3): Promise<Blob> {
-    return new Promise((resolve) => {
+    const isSupportedFormat = file.type === 'image/jpeg' || file.type === 'image/png'
+    // Skip compression entirely if already within limit and in a supported format
+    if (file.size <= maxSizeMB * 1024 * 1024 && isSupportedFormat) {
+      return file
+    }
+    return new Promise((resolve, reject) => {
+      const objectUrl = URL.createObjectURL(file)
       const img = new Image()
+      img.onerror = () => { URL.revokeObjectURL(objectUrl); reject(new Error('Failed to load image')) }
       img.onload = () => {
+        URL.revokeObjectURL(objectUrl)
         const canvas = document.createElement('canvas')
         let { width, height } = img
         const maxDim = 1920
@@ -273,7 +282,7 @@ export default function DashboardPage() {
         }
         tryCompress()
       }
-      img.src = URL.createObjectURL(file)
+      img.src = objectUrl
     })
   }
 
@@ -284,26 +293,43 @@ export default function DashboardPage() {
     const toUpload = files.slice(0, remaining)
     if (!toUpload.length) return
     setPostImageLoading(true)
+    setPostError('')
     try {
       const token = sessionStorage.getItem('access_token')
       const uploaded: string[] = []
       for (const file of toUpload) {
-        const compressed = await compressImage(file, 3)
+        let blob: Blob
+        try {
+          blob = await compressImage(file, 3)
+        } catch {
+          setPostError('Failed to process one or more images. Please try a different file.')
+          continue
+        }
+        const isJpeg = blob.type === 'image/jpeg' || blob.type === 'image/jpg'
+        const ext = isJpeg ? 'jpg' : 'png'
+        const contentType = isJpeg ? 'image/jpeg' : 'image/png'
         const fd = new FormData()
-        fd.append('file', new File([compressed], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' }))
+        fd.append('file', new File([blob], file.name.replace(/\.[^.]+$/, `.${ext}`), { type: contentType }))
         const res = await fetch('/api/v1/upload/wall-image', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
-        if (!res.ok) continue
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({ detail: 'Upload failed' }))
+          setPostError(body.detail ?? 'Failed to upload image. Please try again.')
+          continue
+        }
         const { url } = await res.json()
         uploaded.push(url)
       }
       setPostImageUrls(prev => [...prev, ...uploaded])
-    } catch { /* silent */ } finally { setPostImageLoading(false); e.target.value = '' }
+    } catch {
+      setPostError('Something went wrong during upload. Please try again.')
+    } finally { setPostImageLoading(false); e.target.value = '' }
   }
 
   async function handlePostSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!postContent.trim() && !postImageUrls.length) return
     setPostLoading(true)
+    setPostError('')
     try {
       const newPost = await api.post<WallPost>('/wall/posts', {
         content: postContent.trim() || ' ',
@@ -312,7 +338,9 @@ export default function DashboardPage() {
       })
       setPosts(prev => [newPost, ...prev])
       setPostContent(''); setPostImageUrls([])
-    } catch { /* silent */ } finally { setPostLoading(false) }
+    } catch (err) {
+      setPostError(err instanceof Error ? err.message : 'Failed to post. Please try again.')
+    } finally { setPostLoading(false) }
   }
 
   async function handleReact(postId: number, emoji: string) {
@@ -610,6 +638,9 @@ export default function DashboardPage() {
                         : <><ImagePlus size={13} /> {postImageUrls.length > 0 ? `Add Photos (${postImageUrls.length}/5)` : 'Add Photos'}</>}
                     </button>
                   </div>
+                  {postError && (
+                    <p className="text-red-400 text-xs px-1">{postError}</p>
+                  )}
                 </div>
                 <button type="submit" disabled={postLoading || (!postContent.trim() && !postImageUrls.length)}
                   className="px-4 rounded-xl bg-gradient-to-b from-[#F47B35] to-[#E8561E] text-white hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-40 self-start mt-0 h-[74px]">

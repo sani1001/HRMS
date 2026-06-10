@@ -73,6 +73,7 @@ def _migrate_db() -> None:
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS emergency_contact_phone VARCHAR",
         "ALTER TABLE reimbursements ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ",
         "ALTER TABLE wall_posts ADD COLUMN IF NOT EXISTS image_url VARCHAR",
+        "ALTER TABLE wall_posts ADD COLUMN IF NOT EXISTS image_urls JSONB",
         "ALTER TABLE leaves ADD COLUMN IF NOT EXISTS working_days INTEGER",
         "ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS floating_total INTEGER NOT NULL DEFAULT 2",
         "ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS floating_used INTEGER NOT NULL DEFAULT 0",
