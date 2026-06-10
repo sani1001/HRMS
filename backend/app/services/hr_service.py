@@ -647,7 +647,7 @@ def publish_slip(slip_id: int, db: Session) -> dict:
         send_email(
             employee.email,
             f"Salary Slip Available — {months[s.month - 1]} {s.year}",
-            salary_published_email_html(employee.first_name, months[s.month - 1], s.year, float(gross), float(gross - ded)),
+            salary_published_email_html(employee.first_name, months[s.month - 1], s.year, float(gross), float(gross - ded), month_num=s.month),
         )
         _settle_reimbursements(s.user_id, db)
     return {"is_published": s.is_published}
@@ -686,7 +686,7 @@ def upload_slip_pdf(slip_id: int, data: bytes, content_type: str, db: Session) -
         send_email(
             employee.email,
             f"Salary Slip Available — {month_name} {slip.year}",
-            salary_slip_pdf_email_html(employee.first_name, month_name, slip.year),
+            salary_slip_pdf_email_html(employee.first_name, month_name, slip.year, month_num=slip.month),
         )
     gross = slip.basic + slip.hra + slip.food_allowance + slip.lta + slip.conveyance + slip.special_allowance
     ded = slip.provident_fund + slip.professional_tax + slip.income_tax + slip.advance_loan + slip.other_deduction

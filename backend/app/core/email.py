@@ -71,7 +71,7 @@ def reset_password_email_html(first_name: str, reset_link: str) -> str:
 <p>Hi <strong>{first_name}</strong>,</p>
 <p>We received a request to reset the password for your Artelus HRM account.</p>
 <p>Click the button below to set a new password. This link is valid for <strong>1 hour</strong>.</p>
-<p style="text-align:center"><a href="{reset_link}" class="btn">Reset My Password</a></p>
+<p style="text-align:center"><a href="{reset_link}" class="btn" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#ffffff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;margin:8px 0 20px">Reset My Password</a></p>
 <p class="note">If the button doesn't work, copy and paste this link into your browser:<br><a href="{reset_link}" style="color:#fff;word-break:break-all;">{reset_link}</a></p>
 <p class="note">If you did not request a password reset, you can safely ignore this email — your password will not change.</p>"""
     return _base_html("Password Reset Request", rows)
@@ -110,7 +110,8 @@ def new_leave_request_email_html(employee_name: str, leave_type: str, start_date
     return _base_html("New Leave Request", rows)
 
 
-def salary_published_email_html(first_name: str, month: str, year: int, gross: float, net: float) -> str:
+def salary_published_email_html(first_name: str, month: str, year: int, gross: float, net: float, month_num: int = 0) -> str:
+    slip_url = f"{settings.FRONTEND_URL}/finance?section=salary&month={month_num}&year={year}" if month_num else f"{settings.FRONTEND_URL}/finance?section=salary"
     rows = f"""
 <p>Hi <strong>{first_name}</strong>,</p>
 <p>Your salary slip for <strong>{month} {year}</strong> has been published and is now available in your portal.</p>
@@ -119,7 +120,7 @@ def salary_published_email_html(first_name: str, month: str, year: int, gross: f
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Gross Pay</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">&#8377;{gross:,.2f}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Net Pay</td><td style="padding:8px 0;font-weight:bold;color:#16a34a;border-top:1px solid #f0f0f0;">&#8377;{net:,.2f}</td></tr>
 </table>
-{_action_btn(f"{settings.FRONTEND_URL}/finance", "View Salary Slip")}"""
+{_action_btn(slip_url, "View Salary Slip")}"""
     return _base_html("Salary Slip Available", rows)
 
 
@@ -192,12 +193,12 @@ def leave_pm_rejected_html(first_name: str, leave_type: str, start_date: str, en
     return _base_html("Leave Request Rejected by Project Manager", rows)
 
 
-def salary_slip_pdf_email_html(first_name: str, month: str, year: int) -> str:
+def salary_slip_pdf_email_html(first_name: str, month: str, year: int, month_num: int = 0) -> str:
+    slip_url = f"{settings.FRONTEND_URL}/finance?section=salary&month={month_num}&year={year}" if month_num else f"{settings.FRONTEND_URL}/finance?section=salary"
     rows = f"""
 <p>Hi <strong>{first_name}</strong>,</p>
 <p>Your salary slip PDF for <strong>{month} {year}</strong> has been uploaded by HR and is now available in your portal.</p>
-<p>Your salary slip PDF for <strong>{month} {year}</strong> is now available in your portal.</p>
-{_action_btn(f"{settings.FRONTEND_URL}/finance", "View Salary Slip")}
+{_action_btn(slip_url, "View Salary Slip")}
 <p class="note">If you have any questions about your salary slip, please contact your HR team.</p>"""
     return _base_html(f"Salary Slip Available — {month} {year}", rows)
 
@@ -234,7 +235,7 @@ def claim_status_email_html(first_name: str, claim_type: str, amount: float, new
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Amount</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">&#8377;{amount:,.2f}</td></tr>
   <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">New Status</td><td style="padding:8px 0;border-top:1px solid #f0f0f0;">{badge}</td></tr>
 </table>
-{_action_btn(f"{settings.FRONTEND_URL}/finance", "View My Claims")}"""
+{_action_btn(f"{settings.FRONTEND_URL}/finance?section=claims", "View My Claims")}"""
     return _base_html("Reimbursement Claim Update", rows)
 
 

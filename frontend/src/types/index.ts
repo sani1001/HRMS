@@ -157,6 +157,7 @@ export interface WallPost {
   target_employee_id: number | null
   content: string
   image_url: string | null
+  image_urls: string[] | null
   post_type: 'update' | 'achievement' | 'praise'
   created_at: string
   author: WallAuthor

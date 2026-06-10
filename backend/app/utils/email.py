@@ -66,7 +66,7 @@ def send_missed_punchout_alert(
         <tr><td style="padding:6px 0;color:#555;">Hours Recorded</td><td style="padding:6px 0;font-weight:bold;">{hours_worked:.2f} hrs</td></tr>
       </table>
       <p>The attendance record has been automatically closed. Please review in the HRMS Portal.</p>
-      {_portal_btn("/hr/attendance", "View Attendance Records")}
+      {_portal_btn(f"/hr/attendance?search={employee_name}", "Regularise Attendance")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
       <p style="color:#888;font-size:12px;">ArtelusHRM Portal &#8212; automated notification</p>
     </div>
@@ -163,6 +163,7 @@ def send_it_ticket_notification(
     description: str,
     submitted_at: str,
     it_team_email: str,
+    ticket_id: int = 0,
 ) -> None:
     cat_emoji, cat_label = _CATEGORY_META.get(category, ("🛠️", category.title()))
     banner_bg, pri_color, pri_icon = _PRIORITY_META.get(priority, ("#f8f9fa", "#555", "⚪"))
@@ -270,9 +271,9 @@ def send_it_ticket_notification(
 
           <!-- CTA Button -->
           <p style="text-align:center;margin:20px 0 8px;">
-            <a href="{settings.FRONTEND_URL}/it-manager" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">Open IT Manager Panel</a>
+            <a href="{settings.FRONTEND_URL}/it-manager?ticket={ticket_id}" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">Open IT Manager Panel</a>
           </p>
-          <p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 20px;">Or copy: <a href="{settings.FRONTEND_URL}/it-manager" style="color:#F47B35;word-break:break-all;">{settings.FRONTEND_URL}/it-manager</a></p>
+          <p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 20px;">Or copy: <a href="{settings.FRONTEND_URL}/it-manager?ticket={ticket_id}" style="color:#F47B35;word-break:break-all;">{settings.FRONTEND_URL}/it-manager?ticket={ticket_id}</a></p>
 
         </td>
       </tr>
@@ -313,6 +314,8 @@ def send_it_ticket_comment_notification(
     comment_content: str,
     employee_name: str,
     employee_email: str,
+    ticket_id: int = 0,
+    notify_employee: bool = True,
 ) -> None:
     cat_emoji, cat_label = _CATEGORY_META.get(category, ("🛠️", category.title()))
 
@@ -384,9 +387,9 @@ def send_it_ticket_comment_notification(
 
           <!-- CTA Button -->
           <p style="text-align:center;margin:20px 0 8px;">
-            <a href="{settings.FRONTEND_URL}/it-support" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">View My Ticket</a>
+            <a href="{settings.FRONTEND_URL}/it-support?ticket={ticket_id}" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#fff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;">View My Ticket</a>
           </p>
-          <p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 20px;">Or copy: <a href="{settings.FRONTEND_URL}/it-support" style="color:#F47B35;word-break:break-all;">{settings.FRONTEND_URL}/it-support</a></p>
+          <p style="text-align:center;font-size:11px;color:#aaa;margin:0 0 20px;">Or copy: <a href="{settings.FRONTEND_URL}/it-support?ticket={ticket_id}" style="color:#F47B35;word-break:break-all;">{settings.FRONTEND_URL}/it-support?ticket={ticket_id}</a></p>
 
         </td>
       </tr>

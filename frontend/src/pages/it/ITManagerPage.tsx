@@ -120,6 +120,17 @@ export default function ITManagerPage() {
       ])
       setTickets(t)
       setStats(s)
+      // Auto-open ticket from email deep link
+      const urlTicketId = new URLSearchParams(window.location.search).get('ticket')
+      if (urlTicketId) {
+        const id = parseInt(urlTicketId, 10)
+        if (!isNaN(id)) {
+          setExpandedId(id)
+          setTimeout(() => {
+            document.getElementById(`ticket-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }, 100)
+        }
+      }
     } catch { /* silent */ } finally {
       setLoading(false)
     }
@@ -266,7 +277,7 @@ export default function ITManagerPage() {
                 const catLabel = CATEGORY_LABELS[ticket.category] ?? ticket.category
 
                 return (
-                  <div key={ticket.id}>
+                  <div key={ticket.id} id={`ticket-${ticket.id}`}>
                     {/* Summary row */}
                     <div
                       onClick={() => setExpandedId(isExpanded ? null : ticket.id)}

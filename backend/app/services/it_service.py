@@ -90,6 +90,7 @@ def create_ticket(user: User, category: str, priority: str, subject: str, descri
                 description=description or "",
                 submitted_at=now_str,
                 it_team_email=it_email,
+                ticket_id=ticket.id,
             )
     return build_ticket_out(ticket)
 
@@ -200,6 +201,7 @@ def add_ticket_comment(ticket_id: int, content: str, current_user: User, db: Ses
                 comment_content=content,
                 employee_name=f"{ticket.user.first_name} {ticket.user.last_name}",
                 employee_email=ticket.user.email,
+                ticket_id=ticket_id,
             )
     else:
         for it_email in it_team_emails(db):
@@ -211,6 +213,7 @@ def add_ticket_comment(ticket_id: int, content: str, current_user: User, db: Ses
                 comment_content=content,
                 employee_name=f"{ticket.user.first_name} {ticket.user.last_name}" if ticket.user else "Employee",
                 employee_email=it_email,
+                ticket_id=ticket_id,
             )
 
     return CommentOut(
