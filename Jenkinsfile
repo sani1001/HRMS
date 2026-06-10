@@ -40,9 +40,12 @@ pipeline {
 
                     # On first run with this new Jenkinsfile the old containers were started from
                     # /opt/hrms/HRMS_Portal so compose won't find them by project name.
-                    # Stop them by container name to ensure a clean slate.
-                    docker stop artelus_hrms_nginx artelus_hrms_frontend artelus_hrms_backend 2>/dev/null || true
-                    docker rm   artelus_hrms_nginx artelus_hrms_frontend artelus_hrms_backend 2>/dev/null || true
+                    # Stop ALL five containers by name to ensure a clean slate.
+                    # Data is safe — db and minio use named Docker volumes, not bind mounts.
+                    docker stop artelus_hrms_nginx artelus_hrms_frontend artelus_hrms_backend \
+                                artelus_hrms_db artelus_hrms_minio 2>/dev/null || true
+                    docker rm   artelus_hrms_nginx artelus_hrms_frontend artelus_hrms_backend \
+                                artelus_hrms_db artelus_hrms_minio 2>/dev/null || true
 
                     # Bring down anything this project name owns (idempotent on subsequent runs)
                     docker compose -p "${COMPOSE_PROJECT}" -f "${COMPOSE_FILE}" down --remove-orphans || true
