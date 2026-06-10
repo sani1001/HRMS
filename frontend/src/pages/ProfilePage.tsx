@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import {
   User, Building2, MapPin,
-  Save, RefreshCw, CheckCircle, Camera, X,
+  Save, RefreshCw, CheckCircle, Camera, X, Lock,
 } from 'lucide-react'
 import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
@@ -17,19 +17,32 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 ]
 
 function Field({
-  label, name, value, onChange, type = 'text', placeholder = '', disabled = false,
+  label, name, value, onChange, type = 'text', placeholder = '', disabled = false, locked = false,
 }: {
   label: string; name: string; value: string
-  onChange: (name: string, val: string) => void; type?: string; placeholder?: string; disabled?: boolean
+  onChange: (name: string, val: string) => void; type?: string; placeholder?: string; disabled?: boolean; locked?: boolean
 }) {
   return (
     <div>
-      <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500 mb-1.5">{label}</label>
+      <div className="flex items-center justify-between mb-1.5">
+        <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500">{label}</label>
+        {locked && (
+          <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-amber-500/70">
+            <Lock size={8} /> HR Managed
+          </span>
+        )}
+      </div>
       <input
         type={type} value={value} placeholder={placeholder}
         onChange={e => onChange(name, e.target.value)}
-        disabled={disabled}
-        className={`w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm placeholder-gray-700 outline-none focus:border-[#F47B35]/60 focus:ring-1 focus:ring-[#F47B35]/20 transition ${disabled ? 'text-gray-500 cursor-not-allowed opacity-50' : 'text-white'}`}
+        disabled={disabled || locked}
+        className={`w-full bg-white/[0.04] rounded-xl px-4 py-2.5 text-sm placeholder-gray-700 outline-none transition ${
+          locked
+            ? 'border border-amber-500/20 text-gray-400 cursor-not-allowed'
+            : disabled
+            ? 'border border-white/[0.12] text-gray-500 cursor-not-allowed opacity-50'
+            : 'border border-white/[0.12] text-white focus:border-[#F47B35]/60 focus:ring-1 focus:ring-[#F47B35]/20'
+        }`}
       />
     </div>
   )
@@ -172,7 +185,12 @@ export default function ProfilePage() {
         first_name: form.first_name.trim() || undefined,
         last_name: form.last_name.trim() || undefined,
         phone: nullify(form.phone), date_of_birth: nullify(form.date_of_birth),
-        department: nullify(form.department), designation: nullify(form.designation),
+        // HR-managed fields — only sent when the user has HR/admin privileges
+        ...(canEditHrFields && {
+          department: nullify(form.department),
+          designation: nullify(form.designation),
+          date_of_joining: nullify(form.date_of_joining),
+        }),
         photo_url: nullify(form.photo_url),
         manager_id: form.manager_id ?? null,
         personal_address_line1: nullify(form.personal_address_line1),
@@ -183,7 +201,6 @@ export default function ProfilePage() {
         permanent_address_line2: nullify(form.permanent_address_line2),
         permanent_city: nullify(form.permanent_city), permanent_state: nullify(form.permanent_state),
         permanent_pincode: nullify(form.permanent_pincode), permanent_country: nullify(form.permanent_country),
-        date_of_joining: nullify(form.date_of_joining),
         emergency_contact_name: nullify(form.emergency_contact_name),
         emergency_contact_phone: nullify(form.emergency_contact_phone),
       })
@@ -234,6 +251,7 @@ export default function ProfilePage() {
 
   const fullName = `${user.first_name} ${user.last_name}`
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
+  const canEditHrFields = ['hr', 'admin', 'product_owner'].includes(user.role)
 
   return (
     <AppLayout title="Edit Profile">
@@ -312,9 +330,9 @@ export default function ProfilePage() {
                 <Field label="Last Name" name="last_name" value={form.last_name} onChange={handleChange} placeholder="Last name" />
                 <Field label="Phone Number" name="phone" value={form.phone ?? ''} onChange={handleChange} placeholder="+91 98765 43210" />
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />
-                <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" />
-                <Field label="Designation" name="designation" value={form.designation ?? ''} onChange={handleChange} placeholder="e.g. Senior Developer" />
-                <Field label="Date of Joining" name="date_of_joining" value={form.date_of_joining ?? ''} onChange={handleChange} type="date" />
+                <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" locked={!canEditHrFields} />
+                <Field label="Designation" name="designation" value={form.designation ?? ''} onChange={handleChange} placeholder="e.g. Senior Developer" locked={!canEditHrFields} />
+                <Field label="Date of Joining" name="date_of_joining" value={form.date_of_joining ?? ''} onChange={handleChange} type="date" locked={!canEditHrFields} />
               </div>
 
               <div className="mt-6 mb-3 flex items-center gap-2">
