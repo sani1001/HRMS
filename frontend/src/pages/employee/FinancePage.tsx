@@ -29,6 +29,7 @@ interface FYSummary {
   total_gross: number; total_income_tax: number
   total_pf: number; total_professional_tax: number
 }
+interface Form16Doc { id: number; fy_year: string; file_url: string; original_filename: string | null; uploaded_at: string | null }
 
 // ─────────────────────── helpers ───────────────────────
 
@@ -207,6 +208,9 @@ export default function FinancePage() {
   const [slipError, setSlipError] = useState<string | null>(null)
   const [fySummary, setFySummary] = useState<FYSummary | null>(null)
 
+  // Form 16
+  const [form16Docs, setForm16Docs] = useState<Form16Doc[]>([])
+
   // Reimbursements
   const [claims, setClaims] = useState<Reimbursement[]>([])
   const [claimModal, setClaimModal] = useState(false)
@@ -222,6 +226,7 @@ export default function FinancePage() {
     api.get<SlipData | null>('/salary/my-slips/latest').then(s => setLatestSlip(s)).catch(() => {})
     api.get<FYSummary>('/salary/fy-summary').then(setFySummary).catch(() => {})
     api.get<Reimbursement[]>('/reimbursements/my').then(setClaims).catch(() => {})
+    api.get<Form16Doc[]>('/salary/form16').then(setForm16Docs).catch(() => {})
   }, [])
 
   const availableSet = new Set(availableSlips.map(s => `${s.year}-${s.month}`))
@@ -569,36 +574,35 @@ export default function FinancePage() {
               <FileText size={14} className="text-[#F47B35]" />
               <h3 className="text-sm font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">IT Filing</h3>
             </div>
-            <div className="space-y-2">
-              {[
-                { label: 'Form 16 FY 2025-26', status: 'pending' },
-                { label: 'Form 16 FY 2024-25', status: 'available' },
-              ].map(item => (
-                <div key={item.label} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
-                  <FileText size={14} className="text-gray-500 flex-shrink-0" />
-                  <span className="flex-1 text-sm text-white">{item.label}</span>
-                  {item.status === 'available' ? (
+            {form16Docs.length === 0 ? (
+              <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
+                Form 16 will be uploaded by HR after year-end payroll processing.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {form16Docs.map(doc => (
+                  <div key={doc.id} className="flex items-center gap-3 p-3 rounded-xl bg-white/[0.04] border border-white/10">
+                    <FileText size={14} className="text-gray-500 flex-shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm text-white font-medium">Form 16 — FY {doc.fy_year}</p>
+                      {doc.original_filename && (
+                        <p className="text-[10px] text-gray-500 truncate">{doc.original_filename}</p>
+                      )}
+                    </div>
                     <div className="flex gap-1.5">
-                      <button
-                        onClick={() => alert('Form 16 will be available after year-end payroll processing.')}
+                      <a href={doc.file_url} target="_blank" rel="noreferrer"
                         className="text-[10px] px-2 py-1 rounded-lg border border-blue-500/30 text-blue-400 hover:bg-blue-500/10 transition font-semibold">
                         Preview
-                      </button>
-                      <button
-                        onClick={() => alert('Form 16 will be available after year-end payroll processing.')}
-                        className="text-[10px] px-2 py-1 rounded-lg border border-[#F47B35]/30 text-[#F47B35] hover:bg-[#F47B35]/10 transition font-semibold">
-                        Download
-                      </button>
+                      </a>
+                      <a href={doc.file_url} download={doc.original_filename || `Form16_FY${doc.fy_year}.pdf`}
+                        className="text-[10px] px-2 py-1 rounded-lg border border-[#F47B35]/30 text-[#F47B35] hover:bg-[#F47B35]/10 transition font-semibold flex items-center gap-1">
+                        <Download size={10} /> Download
+                      </a>
                     </div>
-                  ) : (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border bg-yellow-500/10 text-yellow-400 border-yellow-500/20">Pending</span>
-                  )}
-                </div>
-              ))}
-            </div>
-            <div className="mt-4 p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
-              Form 16 is generated after year-end payroll processing.
-            </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

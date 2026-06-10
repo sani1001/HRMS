@@ -42,23 +42,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!sessionStorage.getItem('access_token')) {
-      setLoading(false)
-      return
-    }
-    // Restore from session cache immediately — no spinner flash on page reload
-    const raw = sessionStorage.getItem(USER_CACHE)
-    if (raw) {
-      try {
-        setUser(JSON.parse(raw))
-        setLoading(false)
-        refreshUser() // silent background revalidation
-        return
-      } catch {
-        sessionStorage.removeItem(USER_CACHE)
+    const channel = new BroadcastChannel('hrms_auth')
+    let settled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+
+    function handleMessage(e: MessageEvent) {
+      if (e.data?.type === 'request-token') {
+        // Another tab is asking — share our token if we have one
+        const token = sessionStorage.getItem('access_token')
+        if (token) channel.postMessage({ type: 'token-response', token })
+      } else if (!settled && e.data?.type === 'token-response' && e.data.token) {
+        // We received a token from an existing logged-in tab
+        settled = true
+        if (timer) clearTimeout(timer)
+        sessionStorage.setItem('access_token', e.data.token)
+        refreshUser().finally(() => setLoading(false))
       }
     }
-    refreshUser().finally(() => setLoading(false))
+
+    channel.addEventListener('message', handleMessage)
+
+    if (sessionStorage.getItem('access_token')) {
+      settled = true
+      // Restore from session cache immediately — no spinner flash on page reload
+      const raw = sessionStorage.getItem(USER_CACHE)
+      if (raw) {
+        try {
+          setUser(JSON.parse(raw))
+          setLoading(false)
+          refreshUser() // silent background revalidation
+        } catch {
+          sessionStorage.removeItem(USER_CACHE)
+          refreshUser().finally(() => setLoading(false))
+        }
+      } else {
+        refreshUser().finally(() => setLoading(false))
+      }
+    } else {
+      // No token in this tab — ask other open tabs to share theirs
+      channel.postMessage({ type: 'request-token' })
+      // Wait 400ms for a response; if none arrives, proceed unauthenticated
+      timer = setTimeout(() => {
+        if (!settled) {
+          settled = true
+          setLoading(false)
+        }
+      }, 400)
+    }
+
+    return () => {
+      if (timer) clearTimeout(timer)
+      channel.removeEventListener('message', handleMessage)
+      channel.close()
+    }
   }, [refreshUser])
 
   const logout = () => {

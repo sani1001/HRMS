@@ -72,7 +72,7 @@ def reset_password_email_html(first_name: str, reset_link: str) -> str:
 <p>We received a request to reset the password for your Artelus HRM account.</p>
 <p>Click the button below to set a new password. This link is valid for <strong>1 hour</strong>.</p>
 <p style="text-align:center"><a href="{reset_link}" class="btn">Reset My Password</a></p>
-<p class="note">If the button doesn't work, copy and paste this link into your browser:<br>{reset_link}</p>
+<p class="note">If the button doesn't work, copy and paste this link into your browser:<br><a href="{reset_link}" style="color:#fff;word-break:break-all;">{reset_link}</a></p>
 <p class="note">If you did not request a password reset, you can safely ignore this email — your password will not change.</p>"""
     return _base_html("Password Reset Request", rows)
 

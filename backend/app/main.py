@@ -34,6 +34,7 @@ import app.models.email_otp  # noqa: F401
 import app.models.holiday  # noqa: F401
 import app.models.wall_reaction  # noqa: F401
 import app.models.employee_document  # noqa: F401
+import app.models.form16  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -96,6 +97,16 @@ def _migrate_db() -> None:
         )""",
         "CREATE INDEX IF NOT EXISTS ix_employee_documents_user_id ON employee_documents(user_id)",
         "ALTER TABLE holidays ADD COLUMN IF NOT EXISTS is_floating BOOLEAN NOT NULL DEFAULT FALSE",
+        """CREATE TABLE IF NOT EXISTS form16 (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            fy_year VARCHAR NOT NULL,
+            file_url VARCHAR NOT NULL,
+            original_filename VARCHAR,
+            is_published BOOLEAN NOT NULL DEFAULT FALSE,
+            uploaded_at TIMESTAMPTZ DEFAULT NOW()
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_form16_user_id ON form16(user_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

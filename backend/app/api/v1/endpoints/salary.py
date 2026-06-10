@@ -68,3 +68,24 @@ def update_slip(
     db: Session = Depends(get_db),
 ):
     return salary_service.update_slip(slip_id, data.model_dump(), db)
+
+
+@router.get("/form16")
+def list_my_form16(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    from app.models.form16 import Form16
+    rows = (
+        db.query(Form16)
+        .filter(Form16.user_id == current_user.id, Form16.is_published == True)  # noqa: E712
+        .order_by(Form16.fy_year.desc())
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "fy_year": r.fy_year,
+            "file_url": r.file_url,
+            "original_filename": r.original_filename,
+            "uploaded_at": r.uploaded_at.isoformat() if r.uploaded_at else None,
+        }
+        for r in rows
+    ]

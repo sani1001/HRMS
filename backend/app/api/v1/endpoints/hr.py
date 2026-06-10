@@ -516,3 +516,94 @@ def toggle_floating_holiday(holiday_id: int, current_user: User = Depends(_hr_re
 @router.delete("/holidays/{holiday_id}")
 def delete_holiday(holiday_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
     return hr_service.delete_holiday(holiday_id, db)
+
+
+# ── FORM 16 ──────────────────────────────────────────────────────────────
+
+@router.get("/form16")
+def list_form16(current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    from app.models.form16 import Form16
+    from app.models.employee_profile import EmployeeProfile
+    rows = db.query(Form16).order_by(Form16.uploaded_at.desc()).all()
+    result = []
+    for r in rows:
+        profile = db.query(EmployeeProfile).filter(EmployeeProfile.user_id == r.user_id).first()
+        emp_name = f"{r.user.first_name} {r.user.last_name}".strip() if r.user else str(r.user_id)
+        result.append({
+            "id": r.id, "user_id": r.user_id, "employee_name": emp_name,
+            "fy_year": r.fy_year, "file_url": r.file_url,
+            "original_filename": r.original_filename,
+            "is_published": r.is_published,
+            "uploaded_at": r.uploaded_at.isoformat() if r.uploaded_at else None,
+        })
+    return result
+
+
+@router.post("/form16/upload")
+async def upload_form16(
+    user_id: int = Form(...),
+    fy_year: str = Form(...),
+    file: UploadFile = File(...),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    import uuid as _uuid
+    from app.models.form16 import Form16
+    from app.core.storage import upload_file
+    from app.core.permissions import detect_file_type
+
+    data = await file.read()
+    if len(data) > 20 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File too large. Maximum size is 20 MB.")
+    if detect_file_type(data) != "pdf":
+        raise HTTPException(status_code=400, detail="Only PDF files are accepted for Form 16.")
+
+    emp = db.query(User).filter(User.id == user_id).first()
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
+    object_name = f"form16/{user_id}/{fy_year}/{_uuid.uuid4().hex[:8]}.pdf"
+    url = upload_file(object_name, data, "application/pdf")
+
+    record = Form16(
+        user_id=user_id,
+        fy_year=fy_year,
+        file_url=url,
+        original_filename=file.filename,
+        is_published=False,
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(record)
+    return {
+        "id": record.id, "user_id": record.user_id, "fy_year": record.fy_year,
+        "file_url": record.file_url, "original_filename": record.original_filename,
+        "is_published": record.is_published,
+    }
+
+
+@router.patch("/form16/{record_id}/publish")
+def toggle_form16_publish(record_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    from app.models.form16 import Form16
+    record = db.query(Form16).filter(Form16.id == record_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Form 16 record not found")
+    record.is_published = not record.is_published
+    db.commit()
+    return {"id": record.id, "is_published": record.is_published}
+
+
+@router.delete("/form16/{record_id}")
+def delete_form16(record_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    from app.models.form16 import Form16
+    from app.core.storage import delete_file
+    from app.core.config import settings
+    record = db.query(Form16).filter(Form16.id == record_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Form 16 record not found")
+    prefix = f"/minio/{settings.MINIO_BUCKET}/"
+    if record.file_url.startswith(prefix):
+        delete_file(record.file_url[len(prefix):])
+    db.delete(record)
+    db.commit()
+    return {"message": "Deleted"}

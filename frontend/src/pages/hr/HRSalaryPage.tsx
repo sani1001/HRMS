@@ -36,6 +36,24 @@ interface SlipRow {
 
 interface EmpOption { id: number; name: string; email: string }
 
+interface Form16Row {
+  id: number
+  user_id: number
+  employee_name: string
+  fy_year: string
+  file_url: string
+  original_filename: string | null
+  is_published: boolean
+  uploaded_at: string | null
+}
+
+// Generate FY options: last 5 + next 1 year
+const currentYear = new Date().getFullYear()
+const FY_OPTIONS = Array.from({ length: 7 }, (_, i) => {
+  const y = currentYear - 4 + i
+  return `${y}-${String(y + 1).slice(-2)}`
+})
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December']
 
@@ -80,6 +98,63 @@ export default function HRSalaryPage() {
   // Delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState<SlipRow | null>(null)
   const [deleting, setDeleting] = useState(false)
+
+  // Tab state
+  const [tab, setTab] = useState<'slips' | 'form16'>('slips')
+
+  // Form 16 state
+  const [form16List, setForm16List] = useState<Form16Row[]>([])
+  const [form16Loading, setForm16Loading] = useState(false)
+  const [showForm16Upload, setShowForm16Upload] = useState(false)
+  const [f16Form, setF16Form] = useState({ user_id: '', fy_year: `${currentYear - 1}-${String(currentYear).slice(-2)}` })
+  const [f16File, setF16File] = useState<File | null>(null)
+  const [f16Uploading, setF16Uploading] = useState(false)
+  const [f16Error, setF16Error] = useState('')
+  const [f16Toggling, setF16Toggling] = useState<number | null>(null)
+  const [f16Deleting, setF16Deleting] = useState<number | null>(null)
+  const f16FileRef = useRef<HTMLInputElement>(null)
+
+  const loadForm16 = () => {
+    setForm16Loading(true)
+    api.get<Form16Row[]>('/hr/form16')
+      .then(data => setForm16List(data))
+      .catch(() => {})
+      .finally(() => setForm16Loading(false))
+  }
+
+  const handleF16Upload = async () => {
+    if (!f16Form.user_id || !f16File) { setF16Error('Please select an employee, FY year, and file.'); return }
+    setF16Uploading(true); setF16Error('')
+    try {
+      const fd = new FormData()
+      fd.append('user_id', f16Form.user_id)
+      fd.append('fy_year', f16Form.fy_year)
+      fd.append('file', f16File)
+      const token = sessionStorage.getItem('access_token')
+      const res = await fetch('/api/v1/hr/form16/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+      if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Upload failed') }
+      setShowForm16Upload(false); setF16File(null); setF16Form({ user_id: '', fy_year: f16Form.fy_year })
+      loadForm16()
+    } catch (e: unknown) {
+      setF16Error(e instanceof Error ? e.message : 'Upload failed')
+    } finally { setF16Uploading(false) }
+  }
+
+  const handleF16TogglePublish = async (id: number) => {
+    setF16Toggling(id)
+    try {
+      const updated = await api.patch<{ id: number; is_published: boolean }>(`/hr/form16/${id}/publish`, {})
+      setForm16List(prev => prev.map(r => r.id === id ? { ...r, is_published: updated.is_published } : r))
+    } catch {} finally { setF16Toggling(null) }
+  }
+
+  const handleF16Delete = async (id: number) => {
+    setF16Deleting(id)
+    try {
+      await api.delete(`/hr/form16/${id}`)
+      setForm16List(prev => prev.filter(r => r.id !== id))
+    } catch {} finally { setF16Deleting(null) }
+  }
 
   const v = (n: number) => n > 0 ? String(n) : ''
   const openEditSalary = (s: SlipRow) => {
@@ -164,6 +239,8 @@ export default function HRSalaryPage() {
         email: e.email,
       })))).catch(() => {})
   }, [])
+
+  useEffect(() => { if (tab === 'form16') loadForm16() }, [tab])
 
   const togglePublish = async (id: number) => {
     setToggling(id)
@@ -250,6 +327,151 @@ export default function HRSalaryPage() {
     <AppLayout title="Salary Slip Release">
       <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
 
+        {/* Tab switcher */}
+        <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.07] w-fit mb-5">
+          {(['slips', 'form16'] as const).map(t => (
+            <button key={t} onClick={() => setTab(t)}
+              className={`px-5 py-2 rounded-lg text-sm font-bold transition ${tab === t ? 'bg-[#F47B35] text-white' : 'text-gray-400 hover:text-white'}`}>
+              {t === 'slips' ? 'Salary Slips' : 'Form 16 / IT Filing'}
+            </button>
+          ))}
+        </div>
+
+        {/* ── FORM 16 TAB ── */}
+        {tab === 'form16' && (
+          <div>
+            <div className="flex items-center justify-between mb-4">
+              <p className="text-xs text-gray-500">{form16List.length} record{form16List.length !== 1 ? 's' : ''}</p>
+              <button onClick={() => { setShowForm16Upload(true); setF16Error('') }}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm hover:from-[#FF9A5C] hover:to-[#F47B35] transition">
+                <Plus size={15} /> Upload Form 16
+              </button>
+            </div>
+
+            <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
+              {form16Loading ? (
+                <div className="flex items-center justify-center py-16">
+                  <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+                </div>
+              ) : form16List.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                  <FileText size={28} className="text-[#F47B35] mb-3 opacity-60" />
+                  <p className="text-white font-semibold mb-1">No Form 16 uploaded yet</p>
+                  <p className="text-gray-500 text-sm mb-4">Upload a Form 16 PDF for any employee. Publish it to make it visible to them.</p>
+                  <button onClick={() => { setShowForm16Upload(true); setF16Error('') }}
+                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm">
+                    <Plus size={15} /> Upload First Form 16
+                  </button>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-white/[0.07]">
+                        {['Employee', 'FY Year', 'File', 'Status', 'Uploaded', 'Actions'].map(h => (
+                          <th key={h} className="text-left px-4 py-3 text-[10px] font-bold uppercase tracking-widest text-gray-500">{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {form16List.map(r => (
+                        <tr key={r.id} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition">
+                          <td className="px-4 py-3 text-white font-medium">{r.employee_name}</td>
+                          <td className="px-4 py-3 text-gray-300 font-bold">FY {r.fy_year}</td>
+                          <td className="px-4 py-3">
+                            <a href={r.file_url} target="_blank" rel="noreferrer"
+                              className="flex items-center gap-1.5 text-[#F47B35] hover:underline text-xs font-semibold">
+                              <FileText size={12} /> {r.original_filename || 'Form16.pdf'}
+                            </a>
+                          </td>
+                          <td className="px-4 py-3">
+                            {r.is_published
+                              ? <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">Published</span>
+                              : <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-gray-500/10 text-gray-400 border border-gray-500/20">Draft</span>}
+                          </td>
+                          <td className="px-4 py-3 text-gray-500 text-xs">
+                            {r.uploaded_at ? new Date(r.uploaded_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex gap-1.5">
+                              <button onClick={() => handleF16TogglePublish(r.id)} disabled={f16Toggling === r.id}
+                                className={`text-[10px] font-bold px-2.5 py-1 rounded-lg border transition disabled:opacity-40 ${r.is_published ? 'border-gray-500/30 text-gray-400 hover:bg-gray-500/10' : 'border-green-500/30 text-green-400 hover:bg-green-500/10'}`}>
+                                {r.is_published ? 'Unpublish' : 'Publish'}
+                              </button>
+                              <button onClick={() => handleF16Delete(r.id)} disabled={f16Deleting === r.id}
+                                className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition disabled:opacity-40">
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Upload Form 16 Modal */}
+            {showForm16Upload && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+                <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
+                  <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
+                    <h3 className="font-bold text-white">Upload Form 16</h3>
+                    <button onClick={() => { setShowForm16Upload(false); setF16File(null) }} className="text-gray-500 hover:text-white transition"><X size={18} /></button>
+                  </div>
+                  <div className="p-6 space-y-4">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5">Employee</label>
+                      <select value={f16Form.user_id} onChange={e => setF16Form(p => ({ ...p, user_id: e.target.value }))}
+                        className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                        <option value="">Select employee…</option>
+                        {employees.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5">Financial Year</label>
+                      <select value={f16Form.fy_year} onChange={e => setF16Form(p => ({ ...p, fy_year: e.target.value }))}
+                        className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                        {FY_OPTIONS.map(fy => <option key={fy} value={fy}>FY {fy}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1.5">Form 16 PDF</label>
+                      <div onClick={() => f16FileRef.current?.click()}
+                        className="w-full border-2 border-dashed border-white/10 hover:border-[#F47B35]/40 rounded-xl px-4 py-5 text-center cursor-pointer transition">
+                        {f16File ? (
+                          <p className="text-sm text-white font-semibold">{f16File.name}</p>
+                        ) : (
+                          <>
+                            <Upload size={18} className="mx-auto mb-1.5 text-gray-500" />
+                            <p className="text-sm text-gray-400">Click to select PDF</p>
+                            <p className="text-[10px] text-gray-600 mt-0.5">PDF only · Max 20 MB</p>
+                          </>
+                        )}
+                      </div>
+                      <input ref={f16FileRef} type="file" accept=".pdf" className="hidden" onChange={e => setF16File(e.target.files?.[0] ?? null)} />
+                    </div>
+                    {f16Error && <p className="text-red-400 text-xs">{f16Error}</p>}
+                    <div className="flex gap-2 pt-1">
+                      <button onClick={handleF16Upload} disabled={f16Uploading || !f16Form.user_id || !f16File}
+                        className="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-50 transition hover:from-[#FF9A5C] hover:to-[#F47B35]">
+                        {f16Uploading ? <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Uploading…</> : <><Upload size={14} /> Upload Form 16</>}
+                      </button>
+                      <button onClick={() => { setShowForm16Upload(false); setF16File(null) }}
+                        className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── SALARY SLIPS TAB ── */}
+        {tab === 'slips' && <>
         {/* Toolbar */}
         <div className="flex flex-wrap gap-3 mb-5">
           <div className="relative">
@@ -634,6 +856,8 @@ export default function HRSalaryPage() {
             </div>
           </div>
         )}
+        </> }
+
       </div>
     </AppLayout>
   )
