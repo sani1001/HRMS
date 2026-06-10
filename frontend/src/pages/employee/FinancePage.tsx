@@ -338,16 +338,19 @@ export default function FinancePage() {
 
   async function handleClaimSubmit(e: React.FormEvent) {
     e.preventDefault(); setClaimError('')
-    if (!claimForm.amount || !claimForm.claim_date) { setClaimError('Amount and date are required'); return }
-    if (billUploading) { setClaimError('Please wait for the bill to finish uploading'); return }
+    if (!claimForm.amount || parseFloat(claimForm.amount) <= 0) { setClaimError('Please enter a valid amount.'); return }
+    if (!claimForm.claim_date) { setClaimError('Expense date is required.'); return }
+    if (!claimForm.description.trim()) { setClaimError('Description is required.'); return }
+    if (billUploading) { setClaimError('Please wait for the bill to finish uploading.'); return }
+    if (!claimForm.bill_url) { setClaimError('Please upload a bill or receipt before submitting.'); return }
     setClaimSubmitting(true)
     try {
       const claim = await api.post<Reimbursement>('/reimbursements/', {
         claim_type: claimForm.claim_type,
         amount: parseFloat(claimForm.amount),
         claim_date: claimForm.claim_date,
-        description: claimForm.description || null,
-        bill_url: claimForm.bill_url || null,
+        description: claimForm.description.trim(),
+        bill_url: claimForm.bill_url,
       })
       setClaims(prev => [claim, ...prev])
       resetClaimModal()
@@ -657,36 +660,36 @@ export default function FinancePage() {
             <form onSubmit={handleClaimSubmit} className="p-5 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Claim Type</label>
+                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Claim Type <span className="text-red-400">*</span></label>
                   <select value={claimForm.claim_type} onChange={e => setClaimForm(f => ({ ...f, claim_type: e.target.value }))}
                     className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-3 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
                     {CLAIM_TYPES.map(t => <option key={t} value={t} className="bg-[#111827] text-white">{t}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Amount (₹)</label>
+                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Amount (₹) <span className="text-red-400">*</span></label>
                   <input type="number" min="1" step="0.01" value={claimForm.amount}
                     onChange={e => setClaimForm(f => ({ ...f, amount: e.target.value }))}
-                    placeholder="0.00" className={InputCls} required />
+                    placeholder="0.00" className={InputCls} />
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Expense Date</label>
+                <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Expense Date <span className="text-red-400">*</span></label>
                 <input type="date" value={claimForm.claim_date}
                   onChange={e => setClaimForm(f => ({ ...f, claim_date: e.target.value }))}
-                  className={`${InputCls} [color-scheme:dark]`} required />
+                  className={`${InputCls} [color-scheme:dark]`} />
               </div>
               <div>
-                <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Description</label>
+                <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Description <span className="text-red-400">*</span></label>
                 <textarea value={claimForm.description}
                   onChange={e => setClaimForm(f => ({ ...f, description: e.target.value }))}
                   placeholder="Brief description of the expense..." rows={2}
                   className={`${InputCls} resize-none`} />
               </div>
               <div>
-                <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Bill / Receipt</label>
+                <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Bill / Receipt <span className="text-red-400">*</span></label>
                 {!billFile ? (
-                  <label className="flex flex-col items-center justify-center gap-2 w-full py-5 rounded-xl border-2 border-dashed border-white/20 text-gray-500 hover:border-[#F47B35]/50 hover:text-[#F47B35] cursor-pointer transition">
+                  <label className={`flex flex-col items-center justify-center gap-2 w-full py-5 rounded-xl border-2 border-dashed cursor-pointer transition ${claimError && !claimForm.bill_url ? 'border-red-500/50 text-red-400 hover:border-red-400/70' : 'border-white/20 text-gray-500 hover:border-[#F47B35]/50 hover:text-[#F47B35]'}`}>
                     <Upload size={20} />
                     <span className="text-xs font-medium">Click to upload PDF, JPG or PNG</span>
                     <span className="text-[10px] text-gray-600">Max 3 MB</span>
