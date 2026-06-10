@@ -70,4 +70,6 @@ services:
 
 volumes:
   postgres_data:
+    name: hrms_portal_postgres_data
   minio_data:
+    name: hrms_portal_minio_data
