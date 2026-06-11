@@ -56,14 +56,8 @@ export interface AttendanceRecord {
   id: number
   user_id: number
   date: string
-  punch_in: string | null
-  punch_out: string | null
-  total_minutes: number | null
-  effective_hours: number | null
-  is_absent: boolean
-  status: 'absent' | 'in_progress' | 'partial' | 'present'
-  ip_address: string | null
-  location: string | null
+  hr_status: 'present' | 'absent' | null
+  status: 'present' | 'absent' | 'not_marked'
   notes: string | null
 }
 

@@ -17,7 +17,7 @@ interface RegToken {
 
 const ROLE_OPTIONS = [
   { value: 'hr', label: 'HR' },
-  { value: 'product_owner', label: 'Product Owner' },
+  { value: 'product_owner', label: 'Admin' },
   { value: 'project_manager', label: 'Project Manager' },
   { value: 'it_manager', label: 'IT Manager' },
 ]
@@ -215,7 +215,7 @@ export default function DeveloperPage() {
         <div className="rounded-2xl bg-amber-500/5 border border-amber-500/15 px-6 py-5">
           <h3 className="text-xs font-bold text-amber-400 uppercase tracking-wider mb-2">How it works</h3>
           <ul className="text-xs text-gray-500 space-y-1 list-disc list-inside">
-            <li>Generate a token and share it with the person who needs to register as HR, Product Owner, Project Manager, or IT Manager.</li>
+            <li>Generate a token and share it with the person who needs to register as HR, Admin, Project Manager, or IT Manager.</li>
             <li>They paste it in the "Access Token" field on the registration page after selecting their designation.</li>
             <li>Each token is single-use — once consumed it is marked as "Used" and cannot be reused.</li>
             <li>Unused tokens can be deleted at any time. Used tokens are kept for audit purposes.</li>

@@ -55,6 +55,7 @@ def _migrate_db() -> None:
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS location VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS notes VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS total_worked_seconds INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS hr_status VARCHAR",
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS upi_id VARCHAR",
         "ALTER TABLE salary_slips ADD COLUMN IF NOT EXISTS pdf_url VARCHAR",
         "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS position VARCHAR",
@@ -140,10 +141,9 @@ def _seed_admin() -> None:
             if not existing.is_active:
                 existing.is_active = True
                 changed = True
-            # Rename legacy "Product Owner" display name to "Admin"
-            if existing.first_name != "Admin" or existing.last_name != "":
-                existing.first_name = "Admin"
-                existing.last_name = ""
+            if existing.first_name != "Super" or existing.last_name != "Admin":
+                existing.first_name = "Super"
+                existing.last_name = "Admin"
                 changed = True
             if changed:
                 db.commit()
@@ -152,8 +152,8 @@ def _seed_admin() -> None:
         owner = User(
             email=ADMIN_EMAIL,
             username=ADMIN_USERNAME,
-            first_name="Admin",
-            last_name="",
+            first_name="Super",
+            last_name="Admin",
             hashed_password=hash_password(ADMIN_PASSWORD),
             role="product_owner",
             is_system=True,

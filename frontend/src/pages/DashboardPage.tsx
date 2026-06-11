@@ -18,7 +18,7 @@ function getRoleDescription(role?: string, designation?: string | null): string 
   switch (role) {
     case 'admin': return 'System Administrator'
     case 'hr': return 'Human Resources'
-    case 'product_owner': return 'Product Owner'
+    case 'product_owner': return 'Admin'
     case 'project_manager': return 'Project Manager'
     case 'director': return 'Director'
     default: return 'Employee'

@@ -11,7 +11,7 @@ type Designation = 'employee' | 'hr' | 'product_owner' | 'project_manager' | 'it
 const DESIGNATIONS: { value: Designation; label: string; requiresToken: boolean }[] = [
   { value: 'employee', label: 'Employee', requiresToken: false },
   { value: 'hr', label: 'HR', requiresToken: true },
-  { value: 'product_owner', label: 'Product Owner', requiresToken: true },
+  { value: 'product_owner', label: 'Admin', requiresToken: true },
   { value: 'project_manager', label: 'Project Manager', requiresToken: true },
   { value: 'it_manager', label: 'IT Manager', requiresToken: true },
 ]

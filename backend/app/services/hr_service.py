@@ -512,6 +512,73 @@ def reject_resignation(resignation_id: int, db: Session, current_user: User) -> 
 
 # ── ATTENDANCE (HR VIEW) ──────────────────────────────────────────────────
 
+def get_daily_attendance(db: Session, date_str: str) -> list:
+    _IST = timezone(timedelta(hours=5, minutes=30))
+    try:
+        target = date.fromisoformat(date_str)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+
+    employees = (
+        db.query(User, EmployeeProfile)
+        .outerjoin(EmployeeProfile, User.id == EmployeeProfile.user_id)
+        .filter(User.is_active == True, User.is_system == False)  # noqa: E712
+        .filter(User.role == 'employee')
+        .order_by(User.first_name)
+        .all()
+    )
+
+    # Load attendance records for this date
+    att_map: dict[int, Attendance] = {}
+    if employees:
+        user_ids = [u.id for u, _ in employees]
+        records = db.query(Attendance).filter(
+            Attendance.user_id.in_(user_ids),
+            Attendance.date == target,
+        ).all()
+        att_map = {r.user_id: r for r in records}
+
+    result = []
+    for u, profile in employees:
+        att = att_map.get(u.id)
+        result.append({
+            "user_id": u.id,
+            "employee_name": f"{u.first_name} {u.last_name}",
+            "department": profile.department if profile else None,
+            "designation": profile.designation if profile else None,
+            "status": att.hr_status if att and att.hr_status else "not_marked",
+            "attendance_id": att.id if att else None,
+        })
+    return result
+
+
+def mark_attendance(db: Session, user_id: int, date_str: str, status: str) -> dict:
+    if status not in ('present', 'absent'):
+        raise HTTPException(status_code=400, detail="Status must be 'present' or 'absent'")
+    try:
+        target = date.fromisoformat(date_str)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
+    att = db.query(Attendance).filter(
+        Attendance.user_id == user_id,
+        Attendance.date == target,
+    ).first()
+
+    if att:
+        att.hr_status = status
+    else:
+        att = Attendance(user_id=user_id, date=target, hr_status=status, total_worked_seconds=0)
+        db.add(att)
+
+    db.commit()
+    return {"user_id": user_id, "date": date_str, "status": status}
+
+
 def list_all_attendance(
     db: Session,
     from_date: Optional[str] = None,

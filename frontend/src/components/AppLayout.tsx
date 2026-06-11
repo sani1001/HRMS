@@ -4,8 +4,7 @@ import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
   Users, CreditCard, UserPlus, Code2, DoorOpen, FileText,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
-  Building2, ClipboardList, Briefcase, UserCheck, CheckSquare,
-  BarChart2, TrendingUp, Ticket,
+  ClipboardList, Ticket, Upload,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
@@ -37,19 +36,13 @@ const EXIT_NAV: NavItem[] = [
 
 
 const PM_NAV: NavItem[] = [
-  { path: '/pm/projects', icon: Briefcase, label: 'Projects' },
-  { path: '/pm/teams', icon: Users, label: 'Teams' },
-  { path: '/pm/assignment', icon: UserCheck, label: 'Assignments' },
-  { path: '/pm/tasks', icon: CheckSquare, label: 'Tasks' },
   { path: '/pm/hierarchy', icon: Users, label: 'Team Hierarchy' },
-  { path: '/pm/leaves', icon: Calendar, label: 'Leave Requests' },
-  { path: '/pm/reports', icon: BarChart2, label: 'Reports' },
-  { path: '/pm/productivity', icon: TrendingUp, label: 'Productivity' },
 ]
 
 const ADMIN_PANEL_NAV: NavItem[] = [
   { path: '/developer', icon: Code2, label: 'Access Tokens' },
   { path: '/register', icon: UserPlus, label: 'Add Employee' },
+  { path: '/bulk-upload', icon: Upload, label: 'Bulk Upload' },
 ]
 
 const IT_NAV: NavItem[] = [
@@ -65,7 +58,6 @@ const HR_NAV: NavItem[] = [
   { path: '/hr/attendance', icon: ClipboardList, label: 'Attendance' },
   { path: '/hr/exit', icon: DoorOpen, label: 'Exit Requests' },
   { path: '/hr/recruitment', icon: UserPlus, label: 'Recruitment' },
-  { path: '/hr/vendors', icon: Building2, label: 'Vendors' },
   { path: '/hr/holidays', icon: Calendar, label: 'Holidays' },
 ]
 
@@ -127,7 +119,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
   return (
     <div className="flex flex-col h-full">
       <div className={`flex items-center h-14 border-b border-white/[0.07] flex-shrink-0 ${isCollapsed ? 'justify-center px-2' : 'gap-3 px-4'}`}>
-        <ArtelusLogo size="sm" />
+        <ArtelusLogo size="sm" dark />
         {!isCollapsed && (
           <span className="text-[10px] font-bold tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C] uppercase">
             HRMS Portal
@@ -149,9 +141,11 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
                 <div className="h-px bg-white/[0.07] mx-2 mb-2" />
               )}
               <div className="space-y-0.5">
-                {ADMIN_PANEL_NAV.map(item => (
-                  <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
-                ))}
+                {ADMIN_PANEL_NAV
+                  .filter(item => item.path !== '/bulk-upload' || !user?.is_system)
+                  .map(item => (
+                    <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                  ))}
               </div>
             </div>
 
@@ -307,7 +301,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
             <div className="flex-1 min-w-0">
               <p className="text-xs font-semibold text-white truncate">{fullName}</p>
               <p className="text-[10px] text-gray-500 capitalize">
-                {user?.is_system ? 'Admin' : (user?.role ?? 'employee').replace('_', ' ')}
+                {user?.is_system ? 'Super Admin' : user?.role === 'product_owner' ? 'Admin' : (user?.role ?? 'employee').replace('_', ' ')}
               </p>
             </div>
             <button onClick={handleLogout} title="Logout"

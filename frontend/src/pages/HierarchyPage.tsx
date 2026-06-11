@@ -151,7 +151,7 @@ export default function HierarchyPage() {
             {/* Legend */}
             <div className="flex flex-wrap gap-3 justify-center mt-10 pt-6 border-t border-white/[0.06] w-full">
               {[
-                { role: 'product_owner', label: 'Product Owner', color: 'bg-purple-500/40' },
+                { role: 'product_owner', label: 'Admin', color: 'bg-purple-500/40' },
                 { role: 'project_manager', label: 'Project Manager', color: 'bg-blue-500/40' },
                 { role: 'hr', label: 'HR', color: 'bg-green-500/40' },
                 { role: 'employee', label: 'Employee', color: 'bg-white/20' },

@@ -210,31 +210,31 @@ def reject_resignation(
 
 # ── ATTENDANCE ────────────────────────────────────────────────────────────
 
-@router.get("/attendance")
-def list_all_attendance(
-    from_date: Optional[str] = Query(None),
-    to_date: Optional[str] = Query(None),
-    user_id: Optional[int] = Query(None),
+@router.get("/attendance/daily")
+def get_daily_attendance(
+    date: Optional[str] = Query(None),
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
-    return hr_service.list_all_attendance(db, from_date=from_date, to_date=to_date, user_id=user_id)
+    from datetime import datetime, timezone, timedelta
+    _IST = timezone(timedelta(hours=5, minutes=30))
+    target = date or datetime.now(_IST).strftime("%Y-%m-%d")
+    return hr_service.get_daily_attendance(db, target)
 
 
-class AttendanceCorrection(BaseModel):
-    punch_in: Optional[str] = None
-    punch_out: Optional[str] = None
-    notes: Optional[str] = None
+class MarkAttendanceRequest(BaseModel):
+    user_id: int
+    date: str
+    status: str
 
 
-@router.patch("/attendance/{record_id}")
-def correct_attendance(
-    record_id: int,
-    data: AttendanceCorrection,
+@router.post("/attendance/mark")
+def mark_attendance(
+    data: MarkAttendanceRequest,
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
-    return hr_service.correct_attendance(record_id, data.punch_in, data.punch_out, data.notes, db)
+    return hr_service.mark_attendance(db, data.user_id, data.date, data.status)
 
 
 # ── SALARY MANAGEMENT ─────────────────────────────────────────────────────
@@ -441,42 +441,6 @@ class VendorRequest(BaseModel):
     docs: int = 0
     contract_url: Optional[str] = None
     notes: Optional[str] = None
-
-
-@router.get("/vendors")
-def list_vendors(
-    status: Optional[str] = Query(None),
-    category: Optional[str] = Query(None),
-    current_user: User = Depends(_hr_required),
-    db: Session = Depends(get_db),
-):
-    return hr_service.list_vendors(status, category, db)
-
-
-@router.post("/vendors")
-def create_vendor(data: VendorRequest, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.create_vendor(data.model_dump(), db)
-
-
-@router.patch("/vendors/{vendor_id}")
-def update_vendor(vendor_id: int, data: VendorRequest, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.update_vendor(vendor_id, data.model_dump(exclude_unset=True), db)
-
-
-@router.delete("/vendors/{vendor_id}")
-def delete_vendor(vendor_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.delete_vendor(vendor_id, db)
-
-
-@router.post("/vendors/{vendor_id}/upload-contract")
-async def upload_vendor_contract(
-    vendor_id: int,
-    file: UploadFile = File(...),
-    current_user: User = Depends(_hr_required),
-    db: Session = Depends(get_db),
-):
-    data = await file.read()
-    return hr_service.upload_vendor_contract(vendor_id, data, db)
 
 
 # ── HOLIDAYS ─────────────────────────────────────────────────────────────

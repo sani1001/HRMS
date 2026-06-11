@@ -16,5 +16,6 @@ class Attendance(Base):
     notes = Column(String, nullable=True)
     ip_address = Column(String, nullable=True)
     location = Column(String, nullable=True)
+    hr_status = Column(String, nullable=True)  # 'present' | 'absent' — set by HR
 
     user = relationship("User", back_populates="attendance_records")

@@ -24,15 +24,9 @@ import HRClaimsPage from './pages/hr/HRClaimsPage'
 import HRAttendancePage from './pages/hr/HRAttendancePage'
 import HRExitPage from './pages/hr/HRExitPage'
 import HRRecruitmentPage from './pages/hr/HRRecruitmentPage'
-import HRVendorsPage from './pages/hr/HRVendorsPage'
 import HRHolidaysPage from './pages/hr/HRHolidaysPage'
-import PMProjectsPage from './pages/pm/ProjectsPage'
-import PMTeamsPage from './pages/pm/TeamsPage'
-import PMAssignmentPage from './pages/pm/AssignmentPage'
-import PMTasksPage from './pages/pm/TasksPage'
-import PMReportsPage from './pages/pm/ReportsPage'
-import PMProductivityPage from './pages/pm/ProductivityPage'
-import PMLeaveRequestsPage from './pages/pm/PMLeaveRequestsPage'
+import ComingSoon from './components/ComingSoon'
+import BulkUploadPage from './pages/BulkUploadPage'
 import PMHierarchyPage from './pages/pm/PMHierarchyPage'
 import HierarchyPage from './pages/HierarchyPage'
 import ITManagerPage from './pages/it/ITManagerPage'
@@ -102,12 +96,22 @@ function RequirePM({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+
 function RequireIT({ children }: { children: React.ReactNode }) {
   const { user, loading, canAccessIT } = useAuth()
   const location = useLocation()
   if (loading) return <Spinner />
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
   if (!canAccessIT) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
+function RequireAdminNotSystem({ children }: { children: React.ReactNode }) {
+  const { user, loading, isProductOwner } = useAuth()
+  const location = useLocation()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  if (!isProductOwner || user.is_system) return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
@@ -155,28 +159,21 @@ function AppRoutes() {
       <Route path="/exit" element={<RequireEmployee><ExitPage /></RequireEmployee>} />
       <Route path="/documents" element={<RequireEmployee><DocumentsPage /></RequireEmployee>} />
       <Route path="/developer" element={<RequireAdmin><DeveloperPage /></RequireAdmin>} />
+      <Route path="/bulk-upload" element={<RequireAdminNotSystem><BulkUploadPage /></RequireAdminNotSystem>} />
 
       {/* HR Panel */}
       <Route path="/hr" element={<RequireHR><HRDashboardPage /></RequireHR>} />
       <Route path="/hr/employees" element={<RequireHR><HREmployeesPage /></RequireHR>} />
       <Route path="/hr/employees/:id" element={<RequireHR><HREmployeeDetailPage /></RequireHR>} />
       <Route path="/hr/leaves" element={<RequireHR><HRLeavesPage /></RequireHR>} />
-      <Route path="/hr/salary" element={<RequireHR><HRSalaryPage /></RequireHR>} />
-      <Route path="/hr/claims" element={<RequireHR><HRClaimsPage /></RequireHR>} />
+      <Route path="/hr/salary" element={<RequireHR><ComingSoon title="Salary Slip Release" /></RequireHR>} />
+      <Route path="/hr/claims" element={<RequireHR><ComingSoon title="Claims" /></RequireHR>} />
       <Route path="/hr/attendance" element={<RequireHR><HRAttendancePage /></RequireHR>} />
       <Route path="/hr/exit" element={<RequireHR><HRExitPage /></RequireHR>} />
-      <Route path="/hr/recruitment" element={<RequireHR><HRRecruitmentPage /></RequireHR>} />
-      <Route path="/hr/vendors" element={<RequireHR><HRVendorsPage /></RequireHR>} />
+      <Route path="/hr/recruitment" element={<RequireHR><ComingSoon title="Recruitment" /></RequireHR>} />
       <Route path="/hr/holidays" element={<RequireHR><HRHolidaysPage /></RequireHR>} />
 
       {/* PM Panel */}
-      <Route path="/pm/projects" element={<RequirePM><PMProjectsPage /></RequirePM>} />
-      <Route path="/pm/teams" element={<RequirePM><PMTeamsPage /></RequirePM>} />
-      <Route path="/pm/assignment" element={<RequirePM><PMAssignmentPage /></RequirePM>} />
-      <Route path="/pm/tasks" element={<RequirePM><PMTasksPage /></RequirePM>} />
-      <Route path="/pm/reports" element={<RequirePM><PMReportsPage /></RequirePM>} />
-      <Route path="/pm/productivity" element={<RequirePM><PMProductivityPage /></RequirePM>} />
-      <Route path="/pm/leaves" element={<RequirePM><PMLeaveRequestsPage /></RequirePM>} />
       <Route path="/pm/hierarchy" element={<RequirePM><PMHierarchyPage /></RequirePM>} />
       <Route path="/hierarchy" element={<RequireEmployee><HierarchyPage /></RequireEmployee>} />
 
