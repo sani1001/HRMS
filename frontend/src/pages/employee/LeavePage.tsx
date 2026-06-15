@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react'
-import { Calendar, Plus, Clock, X, Shield, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Calendar, Plus, Clock, X, Shield, ChevronLeft, ChevronRight, Lock } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
+import { useAuth } from '../../context/AuthContext'
 
 interface LeaveRecord {
   id: number
@@ -163,6 +164,8 @@ function getBalanceForType(balance: LeaveBalance | null, type: string): { remain
 
 
 export default function LeavePage() {
+  const { isIntern } = useAuth()
+
   const [showApply, setShowApply] = useState(false)
   const [applyForm, setApplyForm] = useState({ type: 'casual', reason: '' })
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set())
@@ -249,6 +252,27 @@ export default function LeavePage() {
     && requestedDays > 0
     && (selectedBalance.total === 0 || requestedDays > selectedBalance.remaining)
   )
+
+  if (isIntern) {
+    return (
+      <AppLayout title="Leave & Holidays">
+        <div className="max-w-5xl mx-auto px-4 md:px-8 py-16 flex flex-col items-center justify-center text-center gap-6">
+          <div className="w-20 h-20 rounded-full bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
+            <Lock size={36} className="text-orange-400" />
+          </div>
+          <div>
+            <h2 className="text-2xl font-bold text-white mb-2">Leave Not Available</h2>
+            <p className="text-gray-400 text-sm max-w-md">
+              Leave benefits are not applicable for interns. Leave policies are available to permanent employees after completing their probation period.
+            </p>
+          </div>
+          <div className="px-5 py-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-gray-500 max-w-sm">
+            If you have any concerns, please reach out to your HR team.
+          </div>
+        </div>
+      </AppLayout>
+    )
+  }
 
   return (
     <AppLayout title="Leave & Holidays">
