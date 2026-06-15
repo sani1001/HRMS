@@ -8,8 +8,12 @@ interface AttendanceRecord {
   id: number
   user_id: number
   date: string
+  punch_in: string | null
+  punch_out: string | null
+  work_mode: 'wfh' | 'wfo' | null
+  effective_hours: number | null
   hr_status: string | null
-  status: 'present' | 'absent' | 'not_marked'
+  status: 'present' | 'absent' | 'partial' | 'in_progress' | 'not_marked'
   notes: string | null
 }
 
@@ -21,9 +25,16 @@ interface MonthlySummary {
 }
 
 const STATUS_STYLE: Record<string, { badge: string; dot: string; label: string }> = {
-  present:    { badge: 'text-green-400 bg-green-500/10 border-green-500/30',   dot: 'bg-green-400',  label: 'Present' },
-  absent:     { badge: 'text-red-400 bg-red-500/10 border-red-500/30',         dot: 'bg-red-400',    label: 'Absent' },
-  not_marked: { badge: 'text-gray-400 bg-white/[0.05] border-white/10',        dot: 'bg-gray-600',   label: 'Not Marked' },
+  present:     { badge: 'text-green-400 bg-green-500/10 border-green-500/30',   dot: 'bg-green-400',   label: 'Present' },
+  absent:      { badge: 'text-red-400 bg-red-500/10 border-red-500/30',         dot: 'bg-red-400',     label: 'Absent' },
+  partial:     { badge: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30', dot: 'bg-yellow-400', label: 'Partial Day' },
+  in_progress: { badge: 'text-blue-400 bg-blue-500/10 border-blue-500/30',      dot: 'bg-blue-400',   label: 'In Progress' },
+  not_marked:  { badge: 'text-gray-400 bg-white/[0.05] border-white/10',        dot: 'bg-gray-600',   label: 'Not Marked' },
+}
+
+function fmtTime(iso: string | null): string {
+  if (!iso) return '—'
+  return new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
 }
 
 function localDateStr(d = new Date()): string {
@@ -117,13 +128,38 @@ export default function TimePage() {
               <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
             </div>
           ) : (
-            <div className="flex items-center gap-4">
-              <div className={`flex items-center gap-2.5 px-5 py-3 rounded-xl border text-sm font-bold ${STATUS_STYLE[todayStatus].badge}`}>
-                <span className={`w-2.5 h-2.5 rounded-full ${STATUS_STYLE[todayStatus].dot}`} />
-                {STATUS_STYLE[todayStatus].label}
+            <div className="space-y-3">
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border text-sm font-bold ${STATUS_STYLE[todayStatus].badge}`}>
+                  <span className={`w-2.5 h-2.5 rounded-full ${STATUS_STYLE[todayStatus].dot}`} />
+                  {STATUS_STYLE[todayStatus].label}
+                </div>
+                {todayRecord?.work_mode && (
+                  <div className={`px-3 py-2 rounded-xl border text-xs font-bold ${
+                    todayRecord.work_mode === 'wfo'
+                      ? 'text-purple-400 bg-purple-500/10 border-purple-500/30'
+                      : 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30'
+                  }`}>
+                    {todayRecord.work_mode === 'wfo' ? 'Work From Office' : 'Work From Home'}
+                  </div>
+                )}
               </div>
-              {todayStatus === 'not_marked' && (
-                <p className="text-xs text-gray-500">Your attendance for today has not been marked yet.</p>
+              {todayRecord?.punch_in && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+                    <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch In</p>
+                    <p className="text-sm font-bold text-green-400">{fmtTime(todayRecord.punch_in)}</p>
+                  </div>
+                  <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+                    <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch Out</p>
+                    <p className={`text-sm font-bold ${todayRecord.punch_out ? 'text-red-400' : 'text-gray-600'}`}>
+                      {fmtTime(todayRecord.punch_out)}
+                    </p>
+                  </div>
+                </div>
+              )}
+              {todayStatus === 'not_marked' && !todayRecord?.punch_in && (
+                <p className="text-xs text-gray-500">You haven't punched in yet today.</p>
               )}
             </div>
           )}

@@ -1,13 +1,18 @@
 from datetime import date, datetime, timezone, timedelta
 from sqlalchemy.orm import Session
+from fastapi import HTTPException
 from app.models.attendance import Attendance
 from app.models.user import User
 
 _IST = timezone(timedelta(hours=5, minutes=30))
 
 
+def ist_now() -> datetime:
+    return datetime.now(_IST)
+
+
 def ist_today() -> date:
-    return datetime.now(_IST).date()
+    return ist_now().date()
 
 
 def get_today(user: User, db: Session) -> Attendance | None:
@@ -15,6 +20,67 @@ def get_today(user: User, db: Session) -> Attendance | None:
         Attendance.user_id == user.id,
         Attendance.date == ist_today(),
     ).first()
+
+
+def punch_in(
+    user: User,
+    db: Session,
+    ip_address: str | None = None,
+    location: str | None = None,
+    work_mode: str = 'wfh',
+) -> Attendance:
+    today = ist_today()
+    now = ist_now()
+
+    record = db.query(Attendance).filter(
+        Attendance.user_id == user.id,
+        Attendance.date == today,
+    ).first()
+
+    if record:
+        if record.punch_in and not record.punch_out:
+            raise HTTPException(status_code=400, detail="Already punched in for today")
+        if record.punch_in and record.punch_out:
+            raise HTTPException(status_code=400, detail="Attendance already completed for today")
+        record.punch_in = now
+        record.ip_address = ip_address
+        record.location = location
+        record.work_mode = work_mode
+        record.notes = None
+    else:
+        record = Attendance(
+            user_id=user.id,
+            date=today,
+            punch_in=now,
+            ip_address=ip_address,
+            location=location,
+            work_mode=work_mode,
+        )
+        db.add(record)
+
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def punch_out(user: User, db: Session) -> Attendance:
+    today = ist_today()
+    now = ist_now()
+
+    record = db.query(Attendance).filter(
+        Attendance.user_id == user.id,
+        Attendance.date == today,
+    ).first()
+
+    if not record or not record.punch_in:
+        raise HTTPException(status_code=400, detail="You haven't punched in yet today")
+    if record.punch_out:
+        raise HTTPException(status_code=400, detail="Already punched out for today")
+
+    record.punch_out = now
+    db.commit()
+    db.refresh(record)
+    return record
 
 
 def get_week(user: User, db: Session) -> list[Attendance]:
@@ -74,7 +140,6 @@ def get_by_date(user: User, date_str: str, db: Session) -> Attendance | None:
     try:
         target = date.fromisoformat(date_str)
     except ValueError:
-        from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
     return db.query(Attendance).filter(
         Attendance.user_id == user.id, Attendance.date == target,

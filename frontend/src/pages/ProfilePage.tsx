@@ -251,7 +251,7 @@ export default function ProfilePage() {
 
   const fullName = `${user.first_name} ${user.last_name}`
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-  const canEditHrFields = ['hr', 'admin', 'product_owner'].includes(user.role)
+  const canEditHrFields = !!user.role && ['hr', 'admin', 'product_owner'].includes(user.role)
 
   return (
     <AppLayout title="Edit Profile">

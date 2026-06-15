@@ -126,11 +126,11 @@ export default function DashboardPage() {
   const [autoClosedWarning, setAutoClosedWarning] = useState(false)
   const [elapsed, setElapsed] = useState('')
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [locationModal, setLocationModal] = useState<'location' | 'ip' | null>(null)
   const [postContent, setPostContent] = useState('')
   const [postType, setPostType] = useState<'update' | 'achievement' | 'praise'>('update')
   const [postLoading, setPostLoading] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [locationModal, setLocationModal] = useState<'location' | 'ip' | null>(null)
 
   // Comments state
   const [expandedComments, setExpandedComments] = useState<Set<number>>(new Set())
@@ -402,14 +402,21 @@ export default function DashboardPage() {
   const hasPunchedIn = !!attendance?.punch_in
   const hasPunchedOut = !!attendance?.punch_out
 
-  const statusColors = {
+  const statusColors: Record<string, string> = {
     absent: 'text-red-400 bg-red-500/10 border-red-500/30',
     partial: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30',
     in_progress: 'text-blue-400 bg-blue-500/10 border-blue-500/30',
     present: 'text-green-400 bg-green-500/10 border-green-500/30',
+    not_marked: 'text-gray-400 bg-gray-500/10 border-gray-500/30',
   }
-  const statusLabel = { absent: 'Absent', partial: 'Partial Day', in_progress: 'In Progress', present: 'Present' }
-  const attStatus = attendance?.status ?? 'absent'
+  const statusLabel: Record<string, string> = {
+    absent: 'Absent',
+    partial: 'Partial Day',
+    in_progress: 'In Progress',
+    present: 'Present',
+    not_marked: 'Not Marked',
+  }
+  const attStatus = attendance?.status ?? 'not_marked'
 
   return (
     <AppLayout title="Dashboard">
@@ -442,9 +449,20 @@ export default function DashboardPage() {
                 <Clock size={16} className="text-[#F47B35]" />
                 <h2 className="font-bold text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C]">Time &amp; Attendance</h2>
               </div>
-              <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${statusColors[attStatus]}`}>
-                {statusLabel[attStatus]}
-              </span>
+              <div className="flex items-center gap-2">
+                {attendance?.work_mode && (
+                  <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
+                    attendance.work_mode === 'wfo'
+                      ? 'text-purple-400 bg-purple-500/10 border-purple-500/30'
+                      : 'text-cyan-400 bg-cyan-500/10 border-cyan-500/30'
+                  }`}>
+                    {attendance.work_mode === 'wfo' ? 'WFO' : 'WFH'}
+                  </span>
+                )}
+                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${statusColors[attStatus]}`}>
+                  {statusLabel[attStatus]}
+                </span>
+              </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 mb-5">

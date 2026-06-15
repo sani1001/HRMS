@@ -1,13 +1,17 @@
+from datetime import datetime, timezone, timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
 from app.models.user import User
-from app.schemas.attendance import AttendanceResponse
+from app.schemas.attendance import AttendanceResponse, PunchInRequest, PunchResponse
 from app.services import attendance_service
 
 router = APIRouter()
+
+_IST = timezone(timedelta(hours=5, minutes=30))
 
 
 @router.get("/today", response_model=AttendanceResponse | None)
@@ -16,6 +20,38 @@ def get_today(
     db: Session = Depends(get_db),
 ):
     return attendance_service.get_today(current_user, db)
+
+
+@router.post("/punch-in", response_model=PunchResponse)
+def punch_in(
+    body: PunchInRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record = attendance_service.punch_in(
+        current_user, db,
+        ip_address=body.ip_address,
+        location=body.location,
+        work_mode=body.work_mode,
+    )
+    return PunchResponse(
+        message="Punched in successfully",
+        time=datetime.now(_IST),
+        record=record,
+    )
+
+
+@router.post("/punch-out", response_model=PunchResponse)
+def punch_out(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record = attendance_service.punch_out(current_user, db)
+    return PunchResponse(
+        message="Punched out successfully",
+        time=datetime.now(_IST),
+        record=record,
+    )
 
 
 @router.get("/week", response_model=list[AttendanceResponse])

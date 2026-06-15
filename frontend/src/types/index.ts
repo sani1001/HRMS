@@ -56,9 +56,16 @@ export interface AttendanceRecord {
   id: number
   user_id: number
   date: string
-  hr_status: 'present' | 'absent' | null
-  status: 'present' | 'absent' | 'not_marked'
+  punch_in: string | null
+  punch_out: string | null
+  ip_address: string | null
+  location: string | null
   notes: string | null
+  hr_status: 'present' | 'absent' | null
+  work_mode: 'wfh' | 'wfo' | null
+  effective_hours: number | null
+  total_minutes: number | null
+  status: 'present' | 'absent' | 'partial' | 'in_progress' | 'not_marked'
 }
 
 export interface Resignation {

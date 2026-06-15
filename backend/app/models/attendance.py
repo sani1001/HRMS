@@ -17,5 +17,6 @@ class Attendance(Base):
     ip_address = Column(String, nullable=True)
     location = Column(String, nullable=True)
     hr_status = Column(String, nullable=True)  # 'present' | 'absent' — set by HR
+    work_mode = Column(String, nullable=True)  # 'wfh' | 'wfo' — set at punch-in
 
     user = relationship("User", back_populates="attendance_records")
