@@ -81,6 +81,7 @@ def list_admin_resignations(db: Session) -> list:
 
 def accept_resignation(resignation_id: int, db: Session) -> Resignation:
     from app.utils.email import send_resignation_accepted
+    from app.services.notification_service import push as push_notif
     res = db.query(Resignation).filter(Resignation.id == resignation_id).first()
     if not res:
         raise HTTPException(status_code=404, detail="Resignation not found")
@@ -93,6 +94,13 @@ def accept_resignation(resignation_id: int, db: Session) -> Resignation:
     employee = db.query(User).filter(User.id == res.user_id).first()
     if employee:
         employee.account_status = "notice_period"
+        push_notif(
+            db, employee.id,
+            title="Resignation Accepted",
+            body=f"Your resignation has been accepted. Your notice period ends on {res.notice_end_date.strftime('%d %B %Y')}.",
+            notif_type="resignation",
+            related_id=res.id,
+        )
     db.commit()
     db.refresh(res)
     if employee:

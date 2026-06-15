@@ -204,7 +204,7 @@ export default function LeavePage() {
     if (currentBalance) {
       if (currentBalance.total === 0) {
         setFormError(applyForm.type === 'earned' || applyForm.type === 'paid'
-          ? 'Paid leave is available only after completing 1 year of service.'
+          ? 'Paid leave is available only after completing 6 months of service.'
           : `${applyForm.type} leave is not available.`)
         return
       }
@@ -372,7 +372,7 @@ export default function LeavePage() {
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{card.label}</p>
                   {card.total === 0 ? (
                     <p className="text-xs text-gray-500 mt-1 leading-snug">
-                      Available after 1 year of service
+                      Available after 6 months of service
                     </p>
                   ) : (
                     <>

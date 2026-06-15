@@ -269,7 +269,7 @@ export default function HREmployeesPage() {
                     onChange={e => setEditForm(p => ({ ...p, date_of_joining: e.target.value }))}
                     className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
                   />
-                  <p className="text-[10px] text-gray-600 mt-1">Earned leave activates after 1 year from this date.</p>
+                  <p className="text-[10px] text-gray-600 mt-1">Earned leave activates after 6 months from this date.</p>
                 </div>
                 {error && <p className="text-red-400 text-xs">{error}</p>}
                 <div className="flex gap-2 pt-1">

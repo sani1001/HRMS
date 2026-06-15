@@ -175,3 +175,13 @@ export interface WallComment {
   created_at: string
   author: WallAuthor
 }
+
+export interface AppNotification {
+  id: number
+  title: string
+  body: string
+  notif_type: string
+  is_read: boolean
+  related_id: number | null
+  created_at: string
+}

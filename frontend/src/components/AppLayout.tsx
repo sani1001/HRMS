@@ -1,14 +1,16 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
   Users, CreditCard, UserPlus, Code2, DoorOpen, FileText,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
-  ClipboardList, Ticket, Upload,
+  ClipboardList, Ticket, Upload, Bell, Calendar as CalendarIcon,
+  CheckCircle2, Info,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
 import ArtelusLogo from './ArtelusLogo'
+import type { AppNotification } from '../types'
 
 interface NavItem {
   path: string
@@ -315,6 +317,138 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
   )
 }
 
+function timeAgo(iso: string): string {
+  const diff = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return 'just now'
+  if (mins < 60) return `${mins}m ago`
+  const hrs = Math.floor(mins / 60)
+  if (hrs < 24) return `${hrs}h ago`
+  return `${Math.floor(hrs / 24)}d ago`
+}
+
+const NOTIF_ICONS: Record<string, React.ElementType> = {
+  leave: CalendarIcon,
+  resignation: DoorOpen,
+  mention: Bell,
+  it_ticket: Ticket,
+  general: Info,
+}
+
+function NotificationBell() {
+  const [open, setOpen] = useState(false)
+  const [notifs, setNotifs] = useState<AppNotification[]>([])
+  const ref = useRef<HTMLDivElement>(null)
+
+  const unread = notifs.filter(n => !n.is_read).length
+
+  const load = () => {
+    api.get<AppNotification[]>('/notifications').then(setNotifs).catch(() => {})
+  }
+
+  useEffect(() => {
+    load()
+    const t = setInterval(load, 30000)
+    return () => clearInterval(t)
+  }, [])
+
+  useEffect(() => {
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', handleClick)
+    return () => document.removeEventListener('mousedown', handleClick)
+  }, [])
+
+  const markAll = async () => {
+    await api.post('/notifications/read-all').catch(() => {})
+    setNotifs(prev => prev.map(n => ({ ...n, is_read: true })))
+  }
+
+  const markOne = async (id: number) => {
+    await api.post(`/notifications/${id}/read`).catch(() => {})
+    setNotifs(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n))
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="relative w-9 h-9 rounded-xl flex items-center justify-center border border-white/[0.07] bg-white/[0.02] text-gray-400 hover:text-white hover:bg-white/[0.06] transition"
+      >
+        <Bell size={16} />
+        {unread > 0 && (
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F47B35] ring-2 ring-[#0d1117]" />
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-11 w-80 rounded-2xl bg-[#111827] border border-white/[0.10] shadow-2xl z-50 overflow-hidden">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07]">
+            <div className="flex items-center gap-2">
+              <Bell size={14} className="text-[#F47B35]" />
+              <span className="text-sm font-bold text-white">Notifications</span>
+              {unread > 0 && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#F47B35]/20 text-[#F47B35] border border-[#F47B35]/30">
+                  {unread}
+                </span>
+              )}
+            </div>
+            {unread > 0 && (
+              <button onClick={markAll} className="text-[10px] text-[#F47B35]/70 hover:text-[#F47B35] font-semibold transition">
+                Mark all read
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-80 overflow-y-auto">
+            {notifs.length === 0 ? (
+              <div className="text-center py-8 text-gray-600 text-sm">
+                <Bell size={24} className="mx-auto mb-2 opacity-30" />
+                No notifications yet
+              </div>
+            ) : notifs.map(n => {
+              const Icon = NOTIF_ICONS[n.notif_type] ?? Info
+              return (
+                <button
+                  key={n.id}
+                  onClick={() => markOne(n.id)}
+                  className={`w-full text-left flex items-start gap-3 px-4 py-3 border-b border-white/[0.04] hover:bg-white/[0.03] transition ${!n.is_read ? 'bg-[#F47B35]/[0.04]' : ''}`}
+                >
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${
+                    n.notif_type === 'leave' ? 'bg-green-500/10 text-green-400'
+                    : n.notif_type === 'resignation' ? 'bg-red-500/10 text-red-400'
+                    : n.notif_type === 'mention' ? 'bg-blue-500/10 text-blue-400'
+                    : 'bg-[#F47B35]/10 text-[#F47B35]'
+                  }`}>
+                    <Icon size={14} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className={`text-xs font-bold truncate ${n.is_read ? 'text-gray-300' : 'text-white'}`}>{n.title}</p>
+                      {!n.is_read && <span className="w-1.5 h-1.5 rounded-full bg-[#F47B35] flex-shrink-0" />}
+                    </div>
+                    <p className="text-[11px] text-gray-500 mt-0.5 leading-snug line-clamp-2">{n.body}</p>
+                    <p className="text-[10px] text-gray-600 mt-1">{timeAgo(n.created_at)}</p>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+
+          {notifs.length > 0 && (
+            <div className="px-4 py-2.5 border-t border-white/[0.07]">
+              <button onClick={markAll} className="w-full flex items-center justify-center gap-1.5 text-[11px] text-gray-500 hover:text-[#F47B35] transition font-semibold">
+                <CheckCircle2 size={12} /> Clear all notifications
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 const SIDEBAR_BG = '#0d1117'
 
 export default function AppLayout({ children, title }: { children: ReactNode; title?: string }) {
@@ -372,6 +506,7 @@ export default function AppLayout({ children, title }: { children: ReactNode; ti
           </button>
           {title && <h1 className="text-sm font-bold text-white">{title}</h1>}
           <div className="flex-1" />
+          <NotificationBell />
         </header>
 
         <main className="flex-1 overflow-y-auto">

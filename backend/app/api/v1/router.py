@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, attendance, dashboard, wall, profile, team, upload, admin, resignation, salary, reimbursement, it_support, hr, leaves, pm, employee_documents, bulk_upload
+from app.api.v1.endpoints import auth, attendance, dashboard, wall, profile, team, upload, admin, resignation, salary, reimbursement, it_support, hr, leaves, pm, employee_documents, bulk_upload, notifications
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
@@ -19,3 +19,4 @@ api_router.include_router(leaves.router, prefix="/leaves", tags=["leaves"])
 api_router.include_router(pm.router, prefix="/pm", tags=["pm"])
 api_router.include_router(employee_documents.router, prefix="/documents", tags=["employee-documents"])
 api_router.include_router(bulk_upload.router, prefix="/bulk-upload", tags=["bulk-upload"])
+api_router.include_router(notifications.router, prefix="/notifications", tags=["notifications"])

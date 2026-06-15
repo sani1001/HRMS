@@ -293,16 +293,24 @@ def list_hr_leaves(status: Optional[str], db: Session) -> list:
 
 def approve_leave(leave_id: int, db: Session) -> dict:
     from app.core.email import send_email, leave_status_email_html
+    from app.services.notification_service import push as push_notif
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
     if not lv:
         raise HTTPException(status_code=404, detail="Leave not found")
     if lv.status not in ("pending", "pm_approved"):
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
     lv.status = "approved"
-    db.commit()
     employee = lv.user
     if employee:
         days = lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1
+        push_notif(
+            db, employee.id,
+            title="Leave Approved ✓",
+            body=f"Your {lv.leave_type} leave ({days} day{'s' if days != 1 else ''}) from {lv.start_date} to {lv.end_date} has been approved.",
+            notif_type="leave",
+            related_id=lv.id,
+        )
+        db.commit()
         send_email(
             employee.email,
             "Your Leave Request Has Been Approved",
@@ -312,11 +320,14 @@ def approve_leave(leave_id: int, db: Session) -> dict:
                 days, "approved",
             ),
         )
+    else:
+        db.commit()
     return {"status": "approved"}
 
 
 def reject_leave(leave_id: int, db: Session) -> dict:
     from app.core.email import send_email, leave_status_email_html
+    from app.services.notification_service import push as push_notif
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
     if not lv:
         raise HTTPException(status_code=404, detail="Leave not found")
@@ -324,9 +335,17 @@ def reject_leave(leave_id: int, db: Session) -> dict:
         raise HTTPException(status_code=400, detail=f"Leave is already {lv.status}")
     days = lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1
     lv.status = "rejected"
+    employee = lv.user
+    if employee:
+        push_notif(
+            db, employee.id,
+            title="Leave Rejected",
+            body=f"Your {lv.leave_type} leave ({days} day{'s' if days != 1 else ''}) from {lv.start_date} to {lv.end_date} has been rejected.",
+            notif_type="leave",
+            related_id=lv.id,
+        )
     db.commit()
     restore_leave_balance(lv, db)
-    employee = lv.user
     if employee:
         send_email(
             employee.email,

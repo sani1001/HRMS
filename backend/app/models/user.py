@@ -27,3 +27,4 @@ class User(Base):
     leave_balances = relationship("LeaveBalance", back_populates="user", cascade="all, delete-orphan")
     employee_documents = relationship("EmployeeDocument", back_populates="user", cascade="all, delete-orphan")
     form16_docs = relationship("Form16", back_populates="user", cascade="all, delete-orphan")
+    notifications = relationship("Notification", back_populates="user", cascade="all, delete-orphan")
