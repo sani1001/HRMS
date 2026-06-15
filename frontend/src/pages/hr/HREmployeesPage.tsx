@@ -22,7 +22,7 @@ interface Employee {
   date_of_joining: string | null
 }
 
-const ROLES = ['employee', 'hr', 'project_manager', 'product_owner', 'director']
+const ROLES = ['employee', 'intern', 'hr', 'project_manager', 'it_manager', 'product_owner', 'director']
 const DEPTS = ['Engineering', 'Product', 'Design', 'HR', 'Finance', 'Sales', 'Operations', 'Marketing']
 
 const STATUS_STYLES: Record<string, string> = {

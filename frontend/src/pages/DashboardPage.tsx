@@ -21,6 +21,8 @@ function getRoleDescription(role?: string, designation?: string | null): string 
     case 'product_owner': return 'Admin'
     case 'project_manager': return 'Project Manager'
     case 'director': return 'Director'
+    case 'it_manager': return 'IT Manager'
+    case 'intern': return 'Intern'
     default: return 'Employee'
   }
 }

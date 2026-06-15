@@ -14,6 +14,7 @@ interface AuthContextType {
   isProductOwner: boolean
   isProjectManager: boolean
   isITManager: boolean
+  isIntern: boolean
   canAccessAdmin: boolean
   canAccessHR: boolean
   canAccessPM: boolean
@@ -110,6 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const isProductOwner = userRole === 'product_owner'
   const isProjectManager = userRole === 'project_manager'
   const isITManager = userRole === 'it_manager'
+  const isIntern = userRole === 'intern'
   const canAccessAdmin = isAdmin || isHR || isDirector || isProductOwner || isProjectManager
   const canAccessHR = isHR || isProductOwner
   const canAccessPM = isProjectManager || isProductOwner
@@ -117,7 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const canAccessIT = isITManager || isProductOwner
 
   return (
-    <AuthContext.Provider value={{ user, loading, userRole, isAdmin, isHR, isDirector, isProductOwner, isProjectManager, isITManager, canAccessAdmin, canAccessHR, canAccessPM, canAccessDeveloper, canAccessIT, refreshUser, logout }}>
+    <AuthContext.Provider value={{ user, loading, userRole, isAdmin, isHR, isDirector, isProductOwner, isProjectManager, isITManager, isIntern, canAccessAdmin, canAccessHR, canAccessPM, canAccessDeveloper, canAccessIT, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   )

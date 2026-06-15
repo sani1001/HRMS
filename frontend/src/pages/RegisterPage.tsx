@@ -6,14 +6,15 @@ import {
 } from 'lucide-react'
 import ArtelusLogo from '../components/ArtelusLogo'
 
-type Designation = 'employee' | 'hr' | 'product_owner' | 'project_manager' | 'it_manager'
+type Designation = 'employee' | 'intern' | 'hr' | 'product_owner' | 'project_manager' | 'it_manager'
 
 const DESIGNATIONS: { value: Designation; label: string; requiresToken: boolean }[] = [
   { value: 'employee', label: 'Employee', requiresToken: false },
-  { value: 'hr', label: 'HR', requiresToken: true },
-  { value: 'product_owner', label: 'Admin', requiresToken: true },
-  { value: 'project_manager', label: 'Project Manager', requiresToken: true },
-  { value: 'it_manager', label: 'IT Manager', requiresToken: true },
+  { value: 'intern', label: 'Intern', requiresToken: false },
+  { value: 'hr', label: 'HR (requires access token)', requiresToken: true },
+  { value: 'product_owner', label: 'Admin (requires access token)', requiresToken: true },
+  { value: 'project_manager', label: 'Project Manager (requires access token)', requiresToken: true },
+  { value: 'it_manager', label: 'IT Manager (requires access token)', requiresToken: true },
 ]
 
 interface FormValues {

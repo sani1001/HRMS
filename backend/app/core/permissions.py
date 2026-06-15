@@ -20,7 +20,7 @@ PRIVILEGED_ROLES   = frozenset({"product_owner", "admin", "it_manager",
 SUPER_ADMIN_ROLES  = frozenset({"product_owner", "admin"})
 
 # Roles that HR is allowed to assign (cannot escalate beyond these)
-HR_ASSIGNABLE_ROLES = frozenset({"employee", "hr"})
+HR_ASSIGNABLE_ROLES = frozenset({"employee", "hr", "intern"})
 
 
 # ── IT ticket ────────────────────────────────────────────────────────────────

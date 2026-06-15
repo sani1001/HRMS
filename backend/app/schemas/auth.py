@@ -22,7 +22,7 @@ class RegisterRequest(BaseModel):
     @field_validator('role')
     @classmethod
     def validate_role(cls, v: str) -> str:
-        valid = {'employee', 'hr', 'product_owner', 'project_manager', 'it_manager'}
+        valid = {'employee', 'hr', 'intern', 'product_owner', 'project_manager', 'it_manager'}
         if v not in valid:
             raise ValueError(f'Invalid role. Must be one of: {", ".join(sorted(valid))}')
         return v
