@@ -698,18 +698,24 @@ export default function DashboardPage() {
 
                     {/* Images */}
                     {imgs.length > 0 && (
-                      <div className={`grid gap-0.5 overflow-hidden max-h-96 ${imgs.length === 1 ? 'grid-cols-1' : imgs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
-                        {imgs.slice(0, 5).map((url, i) => (
-                          <div key={url} className="relative overflow-hidden bg-white/[0.04]" style={{ aspectRatio: imgs.length === 1 ? '16/10' : '1/1' }}>
-                            <img src={url} alt="" className="w-full h-full object-cover cursor-zoom-in" />
-                            {i === 4 && imgs.length > 5 && (
-                              <div className="absolute inset-0 bg-black/60 grid place-items-center text-2xl font-extrabold text-white">
-                                +{imgs.length - 5}
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                      imgs.length === 1 ? (
+                        <div className="mx-4 mb-3 rounded-xl overflow-hidden border border-white/[0.07]" style={{ background: '#0a0f1b' }}>
+                          <img src={imgs[0]} alt="" className="w-full max-h-72 object-contain cursor-zoom-in" style={{ display: 'block' }} />
+                        </div>
+                      ) : (
+                        <div className={`grid gap-0.5 overflow-hidden mx-4 mb-3 rounded-xl ${imgs.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`} style={{ maxHeight: '320px' }}>
+                          {imgs.slice(0, 5).map((url, i) => (
+                            <div key={url} className="relative overflow-hidden bg-white/[0.04]" style={{ aspectRatio: '1/1' }}>
+                              <img src={url} alt="" className="w-full h-full object-cover cursor-zoom-in" />
+                              {i === 4 && imgs.length > 5 && (
+                                <div className="absolute inset-0 bg-black/60 grid place-items-center text-2xl font-extrabold text-white">
+                                  +{imgs.length - 5}
+                                </div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )
                     )}
 
                     {/* Reactions */}
