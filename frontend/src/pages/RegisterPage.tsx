@@ -11,10 +11,10 @@ type Designation = 'employee' | 'intern' | 'hr' | 'product_owner' | 'project_man
 const DESIGNATIONS: { value: Designation; label: string; requiresToken: boolean }[] = [
   { value: 'employee', label: 'Employee', requiresToken: false },
   { value: 'intern', label: 'Intern', requiresToken: false },
-  { value: 'hr', label: 'HR (requires access token)', requiresToken: true },
-  { value: 'product_owner', label: 'Admin (requires access token)', requiresToken: true },
-  { value: 'project_manager', label: 'Project Manager (requires access token)', requiresToken: true },
-  { value: 'it_manager', label: 'IT Manager (requires access token)', requiresToken: true },
+  { value: 'hr', label: 'HR', requiresToken: true },
+  { value: 'product_owner', label: 'Admin', requiresToken: true },
+  { value: 'project_manager', label: 'Project Manager', requiresToken: true },
+  { value: 'it_manager', label: 'IT Manager', requiresToken: true },
 ]
 
 interface FormValues {
