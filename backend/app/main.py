@@ -36,6 +36,7 @@ import app.models.wall_reaction  # noqa: F401
 import app.models.employee_document  # noqa: F401
 import app.models.form16  # noqa: F401
 import app.models.notification  # noqa: F401
+import app.models.birthday_reminder  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -122,6 +123,17 @@ def _migrate_db() -> None:
             created_at TIMESTAMPTZ DEFAULT NOW()
         )""",
         "CREATE INDEX IF NOT EXISTS ix_notifications_user_id ON notifications(user_id)",
+        """CREATE TABLE IF NOT EXISTS birthday_reminders (
+            id SERIAL PRIMARY KEY,
+            employee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            reminder_date DATE NOT NULL,
+            acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
+            acknowledged_at TIMESTAMPTZ,
+            ack_token VARCHAR NOT NULL UNIQUE,
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            CONSTRAINT uq_birthday_reminder_emp_date UNIQUE (employee_id, reminder_date)
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_birthday_reminders_employee_id ON birthday_reminders(employee_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

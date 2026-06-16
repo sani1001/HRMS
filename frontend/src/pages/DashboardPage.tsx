@@ -801,9 +801,21 @@ export default function DashboardPage() {
           {/* ── Profile Card ── */}
           <section className="rounded-2xl border border-white/[0.07] text-center py-6 px-5" style={{ background: 'linear-gradient(180deg,#121829,#0f1422)' }}>
             <button onClick={() => navigate('/profile')} className="block mx-auto mb-4">
-              <div className="w-20 h-20 rounded-full mx-auto p-0.5" style={{ border: '2px solid rgba(244,113,30,.5)', boxShadow: '0 0 0 5px rgba(244,113,30,.08)' }}>
-                <Avatar name={fullName} photo={profile?.photo_url} size="xl" />
-              </div>
+              {profile?.photo_url ? (
+                <img
+                  src={profile.photo_url}
+                  alt={fullName}
+                  className="w-[78px] h-[78px] rounded-full object-cover mx-auto"
+                  style={{ border: '2px solid rgba(244,113,30,.5)', boxShadow: '0 0 0 5px rgba(244,113,30,.08)' }}
+                />
+              ) : (
+                <div
+                  className="w-[78px] h-[78px] rounded-full flex items-center justify-center font-extrabold text-white text-2xl bg-gradient-to-br from-[#F47B35] to-[#E8561E] mx-auto"
+                  style={{ border: '2px solid rgba(244,113,30,.5)', boxShadow: '0 0 0 5px rgba(244,113,30,.08)' }}
+                >
+                  {fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                </div>
+              )}
             </button>
             <h3 className="text-[18px] font-extrabold text-white">{fullName}</h3>
             <p className="text-[13px] font-bold text-[#F47B35] mt-0.5">

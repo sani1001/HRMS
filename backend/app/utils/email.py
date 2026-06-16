@@ -153,6 +153,98 @@ _PRIORITY_META: dict[str, tuple[str, str, str]] = {
 }
 
 
+def send_birthday_reminder_email(employee_name: str, hr_emails: list[str], ack_token: str) -> None:
+    if not hr_emails:
+        return
+    ack_url = f"{settings.FRONTEND_URL}/api/v1/birthday-reminders/acknowledge/{ack_token}"
+    subject = f"\U0001f382 Birthday Today — {employee_name} | Place Cake Order"
+    html = f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+</head>
+<body style="margin:0;padding:0;background:#f0f2f5;font-family:Arial,Helvetica,sans-serif;">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f0f2f5;padding:40px 20px;">
+  <tr><td align="center">
+    <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.10);max-width:600px;">
+
+      <!-- HEADER -->
+      <tr>
+        <td style="background:linear-gradient(135deg,#F47B35 0%,#E8561E 100%);padding:36px 40px;text-align:center;">
+          <div style="font-size:52px;line-height:1;margin-bottom:14px;">\U0001f382</div>
+          <p style="margin:0;color:rgba(255,255,255,0.80);font-size:11px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">ARTELUS HRMS PORTAL</p>
+          <h1 style="margin:10px 0 6px;color:#ffffff;font-size:24px;font-weight:bold;">Happy Birthday!</h1>
+          <p style="margin:0;color:rgba(255,255,255,0.88);font-size:15px;">It&rsquo;s a special day &mdash; don&rsquo;t forget the cake! \U0001f389</p>
+        </td>
+      </tr>
+
+      <!-- BODY -->
+      <tr>
+        <td style="padding:36px 40px 28px;text-align:center;">
+
+          <p style="margin:0 0 8px;color:#888;font-size:13px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;">Today&rsquo;s Birthday</p>
+          <p style="margin:0 0 28px;color:#1a1a1a;font-size:28px;font-weight:bold;">{employee_name}</p>
+
+          <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:28px;">
+            <tr>
+              <td style="background:#fff8f4;border:1px solid #fde0cc;border-radius:12px;padding:20px 24px;text-align:left;">
+                <p style="margin:0 0 6px;color:#E8561E;font-size:12px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;">\U0001f4cb Action Required</p>
+                <p style="margin:0;color:#333;font-size:14px;line-height:1.7;">
+                  Please place a <strong>cake order</strong> for <strong>{employee_name}</strong> to celebrate their birthday today.<br>
+                  Once you&rsquo;ve placed the order, click the button below to stop further reminders.
+                </p>
+              </td>
+            </tr>
+          </table>
+
+          <!-- Accept button -->
+          <p style="margin:0 0 8px;">
+            <a href="{ack_url}"
+               style="display:inline-block;background:linear-gradient(135deg,#22c55e,#16a34a);color:#fff;text-decoration:none;padding:15px 40px;border-radius:10px;font-weight:bold;font-size:15px;letter-spacing:0.3px;">
+              ✅&nbsp;&nbsp;Accept &mdash; Cake Order Done!
+            </a>
+          </p>
+          <p style="margin:0 0 24px;font-size:11px;color:#aaa;">
+            Or copy this link:<br>
+            <a href="{ack_url}" style="color:#F47B35;word-break:break-all;font-size:11px;">{ack_url}</a>
+          </p>
+
+          <p style="margin:0;color:#999;font-size:12px;line-height:1.6;border-top:1px solid #f0f0f0;padding-top:20px;">
+            You will continue to receive this reminder every hour until the order is accepted.<br>
+            Clicking <strong>Accept</strong> will stop all further reminders for today.
+          </p>
+
+        </td>
+      </tr>
+
+      <!-- FOOTER -->
+      <tr>
+        <td style="background:#f8f9fa;border-top:1px solid #eeeeee;padding:16px 40px;">
+          <table width="100%" cellpadding="0" cellspacing="0">
+            <tr>
+              <td>
+                <p style="margin:0;color:#aaa;font-size:11px;line-height:1.6;">
+                  Automated reminder from <strong style="color:#888;">Artelus HRMS Portal</strong>.<br>
+                  &copy; 2025&ndash;2026 Artelus. All rights reserved.
+                </p>
+              </td>
+              <td align="right" style="white-space:nowrap;">
+                <p style="margin:0;color:#F47B35;font-size:11px;font-weight:bold;letter-spacing:1px;">HR DEPARTMENT</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>"""
+    send_email(hr_emails, subject, html)
+
+
 def send_it_ticket_notification(
     ticket_number: str,
     employee_name: str,

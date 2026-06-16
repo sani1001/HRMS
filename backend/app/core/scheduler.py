@@ -48,10 +48,24 @@ def _freeze_expired_interns() -> None:
         db.close()
 
 
+def _send_birthday_reminders() -> None:
+    """Send hourly birthday cake-order reminders to HR for employees with birthday today."""
+    from app.services.birthday_reminder_service import send_birthday_reminders_if_needed
+    send_birthday_reminders_if_needed()
+
+
 def start_scheduler() -> BackgroundScheduler:
     scheduler = BackgroundScheduler(timezone="Asia/Kolkata")
-    # Run every day at midnight IST to freeze intern accounts older than 6 months
+    # Midnight: freeze intern accounts older than 6 months
     scheduler.add_job(_freeze_expired_interns, "cron", hour=0, minute=0, id="freeze_interns")
+    # Every hour 9 AM – 6 PM IST: birthday cake-order reminder to HR
+    scheduler.add_job(
+        _send_birthday_reminders,
+        "cron",
+        hour="9-18",
+        minute=0,
+        id="birthday_reminders",
+    )
     scheduler.start()
     logger.info("APScheduler started")
     return scheduler
