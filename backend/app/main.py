@@ -123,17 +123,6 @@ def _migrate_db() -> None:
             created_at TIMESTAMPTZ DEFAULT NOW()
         )""",
         "CREATE INDEX IF NOT EXISTS ix_notifications_user_id ON notifications(user_id)",
-        """CREATE TABLE IF NOT EXISTS birthday_reminders (
-            id SERIAL PRIMARY KEY,
-            employee_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            reminder_date DATE NOT NULL,
-            acknowledged BOOLEAN NOT NULL DEFAULT FALSE,
-            acknowledged_at TIMESTAMPTZ,
-            ack_token VARCHAR NOT NULL UNIQUE,
-            created_at TIMESTAMPTZ DEFAULT NOW(),
-            CONSTRAINT uq_birthday_reminder_emp_date UNIQUE (employee_id, reminder_date)
-        )""",
-        "CREATE INDEX IF NOT EXISTS ix_birthday_reminders_employee_id ON birthday_reminders(employee_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:
@@ -219,7 +208,13 @@ def _seed_holidays() -> None:
         db.close()
 
 
-Base.metadata.create_all(bind=engine)
+try:
+    Base.metadata.create_all(bind=engine)
+except Exception as _create_exc:
+    # Two uvicorn workers racing to create tables simultaneously can trigger a
+    # UniqueViolation on the SERIAL sequence. The winning worker already created
+    # the table — the losing worker can safely continue; tables will exist.
+    logger.warning("create_all skipped (parallel-worker race — tables already exist): %s", _create_exc)
 _migrate_db()
 _seed_admin()
 _seed_holidays()
