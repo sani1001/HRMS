@@ -557,6 +557,20 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
         ).all()
         att_map = {r.user_id: r for r in records}
 
+    # Load comment counts for attendance records
+    from sqlalchemy import func as _func
+    from app.models.attendance_comment import AttendanceComment
+    comment_counts: dict[int, int] = {}
+    att_ids = [r.id for r in att_map.values()]
+    if att_ids:
+        rows = (
+            db.query(AttendanceComment.attendance_id, _func.count(AttendanceComment.id))
+            .filter(AttendanceComment.attendance_id.in_(att_ids))
+            .group_by(AttendanceComment.attendance_id)
+            .all()
+        )
+        comment_counts = {att_id: cnt for att_id, cnt in rows}
+
     result = []
     for u, profile in employees:
         att = att_map.get(u.id)
@@ -567,6 +581,7 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
             "designation": profile.designation if profile else None,
             "status": att.hr_status if att and att.hr_status else "not_marked",
             "attendance_id": att.id if att else None,
+            "comments_count": comment_counts.get(att.id, 0) if att else 0,
         })
     return result
 

@@ -37,6 +37,7 @@ import app.models.employee_document  # noqa: F401
 import app.models.form16  # noqa: F401
 import app.models.notification  # noqa: F401
 import app.models.birthday_reminder  # noqa: F401
+import app.models.attendance_comment  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -124,6 +125,14 @@ def _migrate_db() -> None:
             created_at TIMESTAMPTZ DEFAULT NOW()
         )""",
         "CREATE INDEX IF NOT EXISTS ix_notifications_user_id ON notifications(user_id)",
+        """CREATE TABLE IF NOT EXISTS attendance_comments (
+            id SERIAL PRIMARY KEY,
+            attendance_id INTEGER NOT NULL REFERENCES attendance(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            comment TEXT NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_attendance_comments_attendance_id ON attendance_comments(attendance_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

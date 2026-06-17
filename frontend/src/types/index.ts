@@ -68,6 +68,15 @@ export interface AttendanceRecord {
   status: 'present' | 'absent' | 'partial' | 'in_progress' | 'not_marked'
 }
 
+export interface AttendanceComment {
+  id: number
+  attendance_id: number
+  user_id: number
+  comment: string
+  created_at: string
+  author_name: string
+}
+
 export interface Resignation {
   id: number
   user_id: number

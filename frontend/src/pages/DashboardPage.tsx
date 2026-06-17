@@ -4,13 +4,14 @@ import { useDelayedLoading } from '../hooks/useDelayedLoading'
 import {
   Clock, Users, Cake, Star, MessageSquare, Trophy,
   Send, Award, ArrowUp, Crown, Mail, MapPin, Wifi,
-  LogIn, LogOut, CheckCircle2, ImagePlus, X,
+  LogIn, LogOut, CheckCircle2, ImagePlus, X, MessageCircle, ChevronDown, ChevronUp,
 } from 'lucide-react'
 import { api, clearToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type {
   User as IUser, AttendanceRecord, EmployeeOnLeave,
   EmployeeBirthday, WallPost, WallComment, WallReactionGroup, EmployeeProfile, HierarchyResponse, TeamMember,
+  AttendanceComment,
 } from '../types'
 
 // ── helpers ─────────────────────────────────────────────────────────────────
@@ -157,6 +158,12 @@ export default function DashboardPage() {
   const [locationName, setLocationName] = useState<string | null>(null)
   const [locationLoading, setLocationLoading] = useState(false)
 
+  const [attCommentOpen, setAttCommentOpen] = useState(false)
+  const [attComments, setAttComments] = useState<AttendanceComment[]>([])
+  const [attCommentText, setAttCommentText] = useState('')
+  const [attCommentLoading, setAttCommentLoading] = useState(false)
+  const [attCommentSubmitting, setAttCommentSubmitting] = useState(false)
+
   useEffect(() => {
     const loc = attendance?.location
     if (!loc) { setLocationName(null); return }
@@ -272,6 +279,30 @@ export default function DashboardPage() {
       setAttendance(today as AttendanceRecord | null)
     } catch (e: unknown) { setPunchError(e instanceof Error ? e.message : 'Failed') }
     finally { setPunchLoading(false) }
+  }
+
+  async function toggleAttComments() {
+    if (attCommentOpen) { setAttCommentOpen(false); return }
+    setAttCommentOpen(true)
+    if (!attendance?.id || attComments.length > 0) return
+    setAttCommentLoading(true)
+    try {
+      const list = await api.get<AttendanceComment[]>(`/attendance/${attendance.id}/comments`)
+      setAttComments(list)
+    } catch { /* silent */ }
+    finally { setAttCommentLoading(false) }
+  }
+
+  async function handleAttCommentSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!attCommentText.trim() || !attendance?.id) return
+    setAttCommentSubmitting(true)
+    try {
+      const c = await api.post<AttendanceComment>(`/attendance/${attendance.id}/comments`, { comment: attCommentText.trim() })
+      setAttComments(prev => [...prev, c])
+      setAttCommentText('')
+    } catch { /* silent */ }
+    finally { setAttCommentSubmitting(false) }
   }
 
   async function compressImage(file: File, maxSizeMB = 3): Promise<Blob> {
@@ -611,6 +642,79 @@ export default function DashboardPage() {
             {hasPunchedIn && hasPunchedOut && (
               <div className="w-full py-4 rounded-xl flex items-center justify-center gap-2 text-green-400 text-sm font-bold border border-green-500/20 bg-green-500/10">
                 <CheckCircle2 size={16} /> Attendance marked for today
+              </div>
+            )}
+
+            {/* ── Attendance Notes / Comments ── */}
+            {attendance?.id && (
+              <div className="mt-4">
+                <button
+                  onClick={toggleAttComments}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold border transition w-full justify-between"
+                  style={{ background: 'rgba(255,255,255,0.03)', borderColor: 'rgba(255,255,255,0.07)', color: '#9ca3af' }}
+                >
+                  <span className="flex items-center gap-2">
+                    <MessageCircle size={14} className="text-[#F47B35]" />
+                    Attendance Notes
+                    {attComments.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-[#F47B35]/20 text-[#F47B35] text-[10px] font-bold">{attComments.length}</span>
+                    )}
+                  </span>
+                  {attCommentOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </button>
+
+                {attCommentOpen && (
+                  <div className="mt-2 rounded-xl border border-white/[0.07] overflow-hidden" style={{ background: '#0c1120' }}>
+                    {/* Comment list */}
+                    <div className="px-4 pt-4 space-y-3 max-h-48 overflow-y-auto">
+                      {attCommentLoading ? (
+                        <div className="flex justify-center py-4">
+                          <div className="w-4 h-4 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+                        </div>
+                      ) : attComments.length === 0 ? (
+                        <p className="text-xs text-gray-600 text-center py-2">No notes yet. Add one below.</p>
+                      ) : (
+                        attComments.map(c => (
+                          <div key={c.id} className="flex gap-2.5">
+                            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#F47B35] to-[#E8561E] flex items-center justify-center text-[9px] font-extrabold text-white flex-shrink-0 mt-0.5">
+                              {c.author_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[11px] font-bold text-white">{c.author_name}</span>
+                                <span className="text-[10px] text-gray-600">
+                                  {new Date(c.created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true })}
+                                </span>
+                              </div>
+                              <p className="text-xs text-gray-300 mt-0.5 break-words">{c.comment}</p>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+
+                    {/* Input */}
+                    <form onSubmit={handleAttCommentSubmit} className="flex gap-2 p-3 border-t border-white/[0.07] mt-3">
+                      <input
+                        type="text"
+                        value={attCommentText}
+                        onChange={e => setAttCommentText(e.target.value)}
+                        placeholder="Add a note for HR…"
+                        className="flex-1 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/[0.07] text-xs text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/50 transition"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!attCommentText.trim() || attCommentSubmitting}
+                        className="px-3 py-2 rounded-xl bg-[#F47B35] hover:bg-[#e0692a] text-white disabled:opacity-40 transition flex items-center gap-1.5 text-xs font-bold"
+                      >
+                        {attCommentSubmitting
+                          ? <span className="w-3 h-3 border border-white/30 border-t-white rounded-full animate-spin" />
+                          : <Send size={12} />}
+                        Send
+                      </button>
+                    </form>
+                  </div>
+                )}
               </div>
             )}
           </section>

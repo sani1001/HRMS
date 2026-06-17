@@ -1,15 +1,22 @@
 from datetime import datetime, timezone, timedelta
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
 from app.models.user import User
+from app.models.attendance import Attendance
+from app.models.attendance_comment import AttendanceComment
 from app.schemas.attendance import AttendanceResponse, PunchInRequest, PunchResponse
 from app.services import attendance_service
 
 router = APIRouter()
+
+
+class AttendanceCommentRequest(BaseModel):
+    comment: str
 
 _IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -85,3 +92,59 @@ def get_by_date(
     db: Session = Depends(get_db),
 ):
     return attendance_service.get_by_date(current_user, date_str, db)
+
+
+def _get_comment_dict(c: AttendanceComment) -> dict:
+    return {
+        "id": c.id,
+        "attendance_id": c.attendance_id,
+        "user_id": c.user_id,
+        "comment": c.comment,
+        "created_at": c.created_at.isoformat(),
+        "author_name": f"{c.user.first_name} {c.user.last_name}",
+    }
+
+
+@router.get("/{attendance_id}/comments")
+def get_comments(
+    attendance_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    att = db.query(Attendance).filter(Attendance.id == attendance_id).first()
+    if not att:
+        raise HTTPException(status_code=404, detail="Attendance record not found")
+    if att.user_id != current_user.id and current_user.role not in ("hr", "product_owner", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    comments = (
+        db.query(AttendanceComment)
+        .filter(AttendanceComment.attendance_id == attendance_id)
+        .order_by(AttendanceComment.created_at)
+        .all()
+    )
+    return [_get_comment_dict(c) for c in comments]
+
+
+@router.post("/{attendance_id}/comments")
+def add_comment(
+    attendance_id: int,
+    body: AttendanceCommentRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not body.comment.strip():
+        raise HTTPException(status_code=422, detail="Comment cannot be empty")
+    att = db.query(Attendance).filter(Attendance.id == attendance_id).first()
+    if not att:
+        raise HTTPException(status_code=404, detail="Attendance record not found")
+    if att.user_id != current_user.id and current_user.role not in ("hr", "product_owner", "admin"):
+        raise HTTPException(status_code=403, detail="Not authorized")
+    c = AttendanceComment(
+        attendance_id=attendance_id,
+        user_id=current_user.id,
+        comment=body.comment.strip(),
+    )
+    db.add(c)
+    db.commit()
+    db.refresh(c)
+    return _get_comment_dict(c)
