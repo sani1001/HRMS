@@ -120,13 +120,8 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
 
   return (
     <div className="flex flex-col h-full">
-      <div className={`flex items-center h-14 border-b border-white/[0.07] flex-shrink-0 ${isCollapsed ? 'justify-center px-2' : 'gap-3 px-4'}`}>
+      <div className={`flex items-center h-14 border-b border-white/[0.07] flex-shrink-0 ${isCollapsed ? 'justify-center px-2' : 'px-4'}`}>
         <ArtelusLogo size="sm" dark />
-        {!isCollapsed && (
-          <span className="text-[10px] font-bold tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-[#F47B35] to-[#FF9A5C] uppercase">
-            HRMS Portal
-          </span>
-        )}
       </div>
 
       <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">
