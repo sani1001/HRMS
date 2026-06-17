@@ -174,6 +174,7 @@ def list_my_leaves(user_id: int, db: Session) -> list:
             "start_date": lv.start_date.isoformat(),
             "end_date": lv.end_date.isoformat(),
             "reason": lv.reason,
+            "destination": getattr(lv, "destination", None),
             "status": lv.status,
             "days": lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1,
         }
@@ -189,6 +190,7 @@ def apply_leave(
     specific_dates: Optional[list],
     reason: Optional[str],
     db: Session,
+    destination: Optional[str] = None,
 ) -> Leave:
     try:
         start = date.fromisoformat(start_date)
@@ -259,6 +261,7 @@ def apply_leave(
         end_date=end,
         working_days=days,
         reason=reason,
+        destination=destination,
         status="pending",
     )
     db.add(lv)

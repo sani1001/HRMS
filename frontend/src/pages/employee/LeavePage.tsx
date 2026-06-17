@@ -30,7 +30,14 @@ interface LeaveBalance {
   floating_remaining: number
 }
 
-const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'other']
+const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
+
+function formatLeaveType(type: string): string {
+  if (type === 'lop') return 'LOP'
+  if (type === 'wfh' || type === 'work_from_home') return 'Work From Home'
+  if (type === 'office_tour') return 'Office Tour'
+  return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+}
 
 const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid', 'floating']
 
@@ -167,7 +174,7 @@ export default function LeavePage() {
   const { isIntern } = useAuth()
 
   const [showApply, setShowApply] = useState(false)
-  const [applyForm, setApplyForm] = useState({ type: 'casual', reason: '' })
+  const [applyForm, setApplyForm] = useState({ type: 'casual', reason: '', destination: '' })
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set())
   const [floatingPreset, setFloatingPreset] = useState<HolidayEntry | null>(null)
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
@@ -197,7 +204,12 @@ export default function LeavePage() {
 
   const handleSubmit = async () => {
     setFormError('')
-    if (selectedDates.size === 0) { setFormError('Please select at least one date'); return }
+    if (selectedDates.size === 0) { setFormError('Please select at least one date.'); return }
+    if (!applyForm.reason.trim()) { setFormError('Reason is required.'); return }
+    if (applyForm.type === 'office_tour' && !applyForm.destination.trim()) {
+      setFormError('Destination is required for Office Tour applications.')
+      return
+    }
     const sortedDates = Array.from(selectedDates).sort()
     const requestedDays = sortedDates.length
     const currentBalance = getBalanceForType(balance, applyForm.type)
@@ -220,10 +232,11 @@ export default function LeavePage() {
         start_date: sortedDates[0],
         end_date: sortedDates[sortedDates.length - 1],
         specific_dates: sortedDates,
-        reason: applyForm.reason || null,
+        reason: applyForm.reason.trim(),
+        destination: applyForm.destination.trim() || null,
       })
       setShowApply(false)
-      setApplyForm({ type: 'casual', reason: '' })
+      setApplyForm({ type: 'casual', reason: '', destination: '' })
       setSelectedDates(new Set())
       loadLeaves()
       loadBalance()
@@ -236,7 +249,7 @@ export default function LeavePage() {
 
   const applyFloatingHoliday = (h: HolidayEntry) => {
     setFloatingPreset(h)
-    setApplyForm({ type: 'floating', reason: '' })
+    setApplyForm({ type: 'floating', reason: '', destination: '' })
     setSelectedDates(new Set([h.date]))
     setFormError('')
     setShowApply(true)
@@ -255,7 +268,7 @@ export default function LeavePage() {
 
   if (isIntern) {
     return (
-      <AppLayout title="Leave & Holidays">
+      <AppLayout title="New Application">
         <div className="max-w-5xl mx-auto px-4 md:px-8 py-16 flex flex-col items-center justify-center text-center gap-6">
           <div className="w-20 h-20 rounded-full bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
             <Lock size={36} className="text-orange-400" />
@@ -275,7 +288,7 @@ export default function LeavePage() {
   }
 
   return (
-    <AppLayout title="Leave & Holidays">
+    <AppLayout title="New Application">
       <div className="max-w-5xl mx-auto px-4 md:px-8 py-6">
 
         {/* Summary Cards */}
@@ -417,7 +430,7 @@ export default function LeavePage() {
                 <h3 className="font-bold text-white">
                   {floatingPreset ? `Floating Holiday — ${floatingPreset.name}` : 'New Application'}
                 </h3>
-                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError(''); setFloatingPreset(null) }} className="text-gray-500 hover:text-white transition">
+                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }) }} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
               </div>
@@ -425,7 +438,9 @@ export default function LeavePage() {
                 <div className="space-y-4">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">Application Type</label>
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">
+                        Application Type <span className="text-red-400">*</span>
+                      </label>
                       {selectedBalance && selectedBalance.total > 0 && !floatingPreset && (
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                           selectedBalance.remaining >= requestedDays
@@ -451,22 +466,38 @@ export default function LeavePage() {
                     ) : (
                       <select
                         value={applyForm.type}
-                        onChange={e => setApplyForm(f => ({ ...f, type: e.target.value }))}
-                        className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark] capitalize"
+                        onChange={e => setApplyForm(f => ({ ...f, type: e.target.value, destination: '' }))}
+                        className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
                       >
                         {LEAVE_TYPES.map(t => (
                           <option key={t} value={t} className="bg-[#111827] text-white">
-                            {t === 'lop' ? 'LOP' : t.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())}
+                            {formatLeaveType(t)}
                           </option>
                         ))}
                       </select>
                     )}
                   </div>
 
+                  {/* Destination — only for Office Tour */}
+                  {applyForm.type === 'office_tour' && !floatingPreset && (
+                    <div>
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
+                        Destination <span className="text-red-400">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={applyForm.destination}
+                        onChange={e => setApplyForm(f => ({ ...f, destination: e.target.value }))}
+                        placeholder="e.g. Mumbai, Maharashtra"
+                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition"
+                      />
+                    </div>
+                  )}
+
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">
-                        {floatingPreset ? 'Holiday Date' : 'Select Dates'}
+                        {floatingPreset ? 'Holiday Date' : 'Select Dates'} <span className="text-red-400">*</span>
                       </label>
                       {!floatingPreset && (
                         <span className="text-[10px] text-gray-600">Click working days · <span className="text-amber-500">Amber = already applied</span></span>
@@ -488,10 +519,12 @@ export default function LeavePage() {
                   </div>
 
                   <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Reason</label>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
+                      {applyForm.type === 'office_tour' ? 'Purpose of Tour' : 'Reason'} <span className="text-red-400">*</span>
+                    </label>
                     <textarea rows={2} value={applyForm.reason}
                       onChange={e => setApplyForm(f => ({ ...f, reason: e.target.value }))}
-                      placeholder="Brief reason for leave..."
+                      placeholder={applyForm.type === 'office_tour' ? 'Brief purpose of the tour...' : 'Brief reason for leave...'}
                       className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none" />
                   </div>
                 </div>
@@ -509,14 +542,14 @@ export default function LeavePage() {
                 <div className="flex gap-2">
                   <button
                     onClick={handleSubmit}
-                    disabled={submitting || selectedDates.size === 0 || hasInsufficientBalance}
+                    disabled={submitting || selectedDates.size === 0 || hasInsufficientBalance || !applyForm.reason.trim() || (applyForm.type === 'office_tour' && !applyForm.destination.trim())}
                     className="flex-1 px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm transition disabled:opacity-50 hover:from-[#FF9A5C] hover:to-[#F47B35]"
                   >
                     {submitting ? 'Submitting…' : 'Submit Application'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFloatingPreset(null) }}
+                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }) }}
                     className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
                   >
                     Cancel
@@ -544,10 +577,14 @@ export default function LeavePage() {
                       leave.status === 'approved' ? 'bg-green-400' : leave.status === 'rejected' ? 'bg-red-400' : 'bg-yellow-400'
                     }`} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-white capitalize">{leave.leave_type === 'lop' ? 'LOP' : leave.leave_type.replace(/_/g, ' ')}
+                      <p className="text-sm font-semibold text-white">
+                        {formatLeaveType(leave.leave_type)}
                         <span className="ml-2 text-[9px] text-gray-600 normal-case font-normal">Application</span>
                       </p>
                       <p className="text-[10px] text-gray-500">{leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}</p>
+                      {(leave as LeaveRecord & { destination?: string }).destination && (
+                        <p className="text-[10px] text-blue-400 mt-0.5">Destination: {(leave as LeaveRecord & { destination?: string }).destination}</p>
+                      )}
                       {leave.reason && <p className="text-[10px] text-gray-600 italic mt-0.5">"{leave.reason}"</p>}
                     </div>
                     <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${STATUS_STYLES[leave.status] ?? ''}`}>

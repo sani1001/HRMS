@@ -27,8 +27,9 @@ class Leave(Base):
     leave_type = Column(String, default="casual", nullable=False)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)
-    working_days = Column(Integer, nullable=True)  # actual working days, excludes weekends
+    working_days = Column(Integer, nullable=True)
     reason = Column(String, nullable=True)
+    destination = Column(String, nullable=True)
     status = Column(String, default="pending", nullable=False)
 
     user = relationship("User", back_populates="leaves")

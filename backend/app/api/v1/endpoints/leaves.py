@@ -26,6 +26,7 @@ class LeaveRequest(BaseModel):
     end_date: str
     specific_dates: Optional[list[str]] = None
     reason: Optional[str] = None
+    destination: Optional[str] = None
 
 
 @router.get("/holidays")
@@ -63,6 +64,12 @@ def apply_leave_route(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if not data.reason or not data.reason.strip():
+        raise HTTPException(status_code=422, detail="Reason is required.")
+    if data.leave_type.lower() == "office_tour":
+        if not data.destination or not data.destination.strip():
+            raise HTTPException(status_code=422, detail="Destination is required for Office Tour applications.")
+
     lv = apply_leave(
         user=current_user,
         leave_type=data.leave_type,
@@ -70,23 +77,29 @@ def apply_leave_route(
         end_date=data.end_date,
         specific_dates=data.specific_dates,
         reason=data.reason,
+        destination=data.destination,
         db=db,
     )
 
     employee_name = f"{current_user.first_name} {current_user.last_name}"
     immediate_manager, pm = find_manager_and_pm(current_user.id, db)
 
+    reason_for_email = data.reason
+    if lv.leave_type == "office_tour" and data.destination:
+        reason_for_email = f"Destination: {data.destination.strip()} | {data.reason}"
+
+    subject_prefix = "Office Tour Approval Required" if lv.leave_type == "office_tour" else "Leave Approval Required"
     if pm:
         if immediate_manager and immediate_manager.email and immediate_manager.id != pm.id:
             send_email(
                 immediate_manager.email,
                 f"Leave Request — {employee_name} (FYI)",
-                leave_manager_notify_html(employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(), lv.working_days or 1, data.reason),
+                leave_manager_notify_html(employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(), lv.working_days or 1, reason_for_email),
             )
         send_email(
             pm.email,
-            f"Leave Approval Required — {employee_name}",
-            leave_pm_action_html(employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(), lv.working_days or 1, data.reason),
+            f"{subject_prefix} — {employee_name}",
+            leave_pm_action_html(employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(), lv.working_days or 1, reason_for_email),
         )
     else:
         hr_users = db.query(User).filter(
@@ -94,10 +107,10 @@ def apply_leave_route(
         ).all()
         html = new_leave_request_email_html(
             employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(),
-            lv.working_days or 1, data.reason,
+            lv.working_days or 1, reason_for_email,
         )
         for hr in hr_users:
-            send_email(hr.email, f"New Leave Request — {employee_name}", html)
+            send_email(hr.email, f"New {lv.leave_type.replace('_', ' ').title()} Request — {employee_name}", html)
 
     return {
         "id": lv.id, "leave_type": lv.leave_type,

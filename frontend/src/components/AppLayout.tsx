@@ -22,7 +22,7 @@ const EMPLOYEE_NAV: NavItem[] = [
   { path: '/dashboard', icon: Home, label: 'Dashboard' },
   { path: '/profile', icon: User, label: 'My Profile' },
   { path: '/documents', icon: FileText, label: 'My Documents' },
-  { path: '/leave', icon: Calendar, label: 'Leave & Holidays' },
+  { path: '/leave', icon: Calendar, label: 'New Application' },
   { path: '/finance', icon: DollarSign, label: 'Finance' },
   { path: '/time', icon: Clock, label: 'My Attendance' },
   { path: '/it-support', icon: HelpCircle, label: 'IT Support' },
