@@ -41,7 +41,7 @@ def send_birthday_reminders_if_needed() -> None:
             return
 
         hr_users = db.query(User).filter(
-            User.role == "hr",
+            User.role.in_(("hr", "product_owner")),
             User.is_active == True,  # noqa: E712
         ).all()
         hr_emails = [u.email for u in hr_users]
