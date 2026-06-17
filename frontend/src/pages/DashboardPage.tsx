@@ -154,6 +154,34 @@ export default function DashboardPage() {
   const imageInputRef = useRef<HTMLInputElement>(null)
 
   const [reactionPickerOpen, setReactionPickerOpen] = useState<number | null>(null)
+  const [locationName, setLocationName] = useState<string | null>(null)
+  const [locationLoading, setLocationLoading] = useState(false)
+
+  useEffect(() => {
+    const loc = attendance?.location
+    if (!loc) { setLocationName(null); return }
+    const parts = loc.split(',')
+    if (parts.length !== 2 || isNaN(Number(parts[0])) || isNaN(Number(parts[1]))) return
+    const [lat, lon] = parts
+    setLocationLoading(true)
+    setLocationName(null)
+    fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,
+      { headers: { 'Accept-Language': 'en' } }
+    )
+      .then(r => r.json())
+      .then(data => {
+        const a = data.address ?? {}
+        const parts = [
+          a.suburb || a.neighbourhood || a.quarter || a.road,
+          a.city || a.town || a.village || a.county,
+          a.state,
+        ].filter(Boolean)
+        setLocationName(parts.join(', ') || data.display_name || loc)
+      })
+      .catch(() => setLocationName(loc))
+      .finally(() => setLocationLoading(false))
+  }, [attendance?.location])
 
   const loadAll = useCallback(async () => {
     try {
@@ -522,8 +550,12 @@ export default function DashboardPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-[9.5px] font-bold tracking-[.14em] text-gray-500">PUNCH-IN LOCATION</p>
-                    <p className="font-mono text-[13px] font-medium mt-0.5 text-gray-200 truncate">
-                      {attendance?.location ?? <span className="text-gray-600">Permission denied</span>}
+                    <p className="text-[13px] font-medium mt-0.5 text-gray-200 truncate" title={attendance?.location ?? ''}>
+                      {attendance?.location
+                        ? locationLoading
+                          ? <span className="text-gray-500 animate-pulse">Resolving…</span>
+                          : (locationName ?? attendance.location)
+                        : <span className="text-gray-600">Permission denied</span>}
                     </p>
                   </div>
                 </div>
