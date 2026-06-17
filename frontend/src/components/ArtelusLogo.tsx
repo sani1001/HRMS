@@ -1,4 +1,4 @@
-import logoSrc from '../assets/artelusLogo.png'
+import logoSrc from '../assets/artelusLogo.webp'
 
 interface ArtelusLogoProps {
   className?: string
