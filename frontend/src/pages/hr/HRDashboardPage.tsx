@@ -4,8 +4,18 @@ import { api } from '../../utils/api'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import {
   Users, UserCheck, UserMinus, Clock, Calendar, CreditCard,
-  Briefcase, AlertCircle, TrendingUp, Building2,
+  Briefcase, AlertCircle, TrendingUp, Building2, Cake, CheckCircle2,
 } from 'lucide-react'
+
+interface BirthdayReminder {
+  employee_id: number
+  employee_name: string
+  photo_url: string | null
+  department: string | null
+  reminder_id: number | null
+  acknowledged: boolean
+  acknowledged_at: string | null
+}
 
 interface DashboardData {
   headcount: number
@@ -51,13 +61,32 @@ function KPI({
 export default function HRDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null)
   const [loading, setLoading] = useState(true)
+  const [birthdays, setBirthdays] = useState<BirthdayReminder[]>([])
+  const [ackLoading, setAckLoading] = useState<number | null>(null)
 
   useEffect(() => {
     api.get<DashboardData>('/hr/dashboard')
       .then(setData)
       .catch(() => {})
       .finally(() => setLoading(false))
+    api.get<BirthdayReminder[]>('/hr/birthday-reminders/today')
+      .then(setBirthdays)
+      .catch(() => {})
   }, [])
+
+  async function handleAcknowledge(reminder: BirthdayReminder) {
+    if (!reminder.reminder_id || reminder.acknowledged) return
+    setAckLoading(reminder.employee_id)
+    try {
+      await api.post(`/hr/birthday-reminders/${reminder.reminder_id}/acknowledge`, {})
+      setBirthdays(prev => prev.map(b =>
+        b.employee_id === reminder.employee_id
+          ? { ...b, acknowledged: true, acknowledged_at: new Date().toISOString() }
+          : b
+      ))
+    } catch { /* silent */ }
+    finally { setAckLoading(null) }
+  }
 
   const maxTrend = data ? Math.max(...data.attendance_trend.map(t => t.present), 1) : 1
   const showLoading = useDelayedLoading(loading)
@@ -191,6 +220,64 @@ export default function HRDashboardPage() {
               </div>
             </div>
           </>
+        )}
+
+        {/* ── Birthday Reminders ── */}
+        {birthdays.length > 0 && (
+          <div className="rounded-2xl border border-pink-500/20 p-5" style={{ background: 'linear-gradient(135deg,rgba(236,72,153,.07),rgba(168,85,247,.07))' }}>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-8 h-8 rounded-xl flex items-center justify-center bg-pink-500/15">
+                <Cake size={15} className="text-pink-400" />
+              </div>
+              <div>
+                <h2 className="font-extrabold text-[15px] text-white">Birthdays Today</h2>
+                <p className="text-[11px] text-pink-300/60 mt-0.5">Hourly reminders sent until cake order is confirmed</p>
+              </div>
+              <span className="ml-auto text-xs font-bold px-2.5 py-1 rounded-full bg-pink-500/15 text-pink-300 border border-pink-500/20">
+                {birthdays.filter(b => !b.acknowledged).length} pending
+              </span>
+            </div>
+            <div className="space-y-3">
+              {birthdays.map(b => (
+                <div
+                  key={b.employee_id}
+                  className={`flex items-center gap-4 px-4 py-3 rounded-xl border transition ${
+                    b.acknowledged
+                      ? 'border-green-500/20 bg-green-500/[0.06]'
+                      : 'border-pink-500/20 bg-pink-500/[0.06]'
+                  }`}
+                >
+                  {/* Avatar */}
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-pink-500 to-purple-500 flex items-center justify-center text-[11px] font-extrabold text-white flex-shrink-0">
+                    {b.employee_name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-bold text-sm text-white truncate">{b.employee_name}</p>
+                    {b.department && <p className="text-[11px] text-gray-500 truncate">{b.department}</p>}
+                  </div>
+                  {b.acknowledged ? (
+                    <span className="flex items-center gap-1.5 text-xs font-bold text-green-400">
+                      <CheckCircle2 size={14} /> Cake Ordered
+                    </span>
+                  ) : (
+                    <button
+                      onClick={() => handleAcknowledge(b)}
+                      disabled={ackLoading === b.employee_id || !b.reminder_id}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-pink-500/20 border border-pink-500/30 text-pink-300 hover:bg-pink-500/30 transition disabled:opacity-50"
+                    >
+                      {ackLoading === b.employee_id
+                        ? <span className="w-3 h-3 border border-pink-300/30 border-t-pink-300 rounded-full animate-spin" />
+                        : <Cake size={12} />}
+                      Cake Ordered
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <p className="text-[10px] text-gray-600 mt-3">
+              Clicking "Cake Ordered" stops all further email reminders for that employee today.
+            </p>
+          </div>
         )}
       </div>
     </AppLayout>

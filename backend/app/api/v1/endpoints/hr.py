@@ -571,3 +571,71 @@ def delete_form16(record_id: int, current_user: User = Depends(_hr_required), db
     db.delete(record)
     db.commit()
     return {"message": "Deleted"}
+
+
+# ── BIRTHDAY REMINDERS (HR VIEW) ──────────────────────────────────────────
+
+@router.get("/birthday-reminders/today")
+def get_today_birthday_reminders(
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    """Return all employees with birthday today along with acknowledgment status."""
+    from datetime import datetime, timezone, timedelta
+    from app.models.birthday_reminder import BirthdayReminder
+    from app.models.employee_profile import EmployeeProfile
+
+    _IST = timezone(timedelta(hours=5, minutes=30))
+    today = datetime.now(_IST).date()
+
+    profiles = db.query(EmployeeProfile).filter(
+        EmployeeProfile.date_of_birth.isnot(None)
+    ).all()
+
+    result = []
+    for profile in profiles:
+        dob = profile.date_of_birth
+        if not dob:
+            continue
+        if dob.month != today.month or dob.day != today.day:
+            continue
+        emp = db.query(User).filter(
+            User.id == profile.user_id,
+            User.is_active == True,  # noqa: E712
+        ).first()
+        if not emp:
+            continue
+        reminder = db.query(BirthdayReminder).filter(
+            BirthdayReminder.employee_id == emp.id,
+            BirthdayReminder.reminder_date == today,
+        ).first()
+        result.append({
+            "employee_id": emp.id,
+            "employee_name": f"{emp.first_name} {emp.last_name}",
+            "photo_url": profile.photo_url if hasattr(profile, "photo_url") else None,
+            "department": profile.department,
+            "reminder_id": reminder.id if reminder else None,
+            "acknowledged": reminder.acknowledged if reminder else False,
+            "acknowledged_at": reminder.acknowledged_at.isoformat() if reminder and reminder.acknowledged_at else None,
+        })
+    return result
+
+
+@router.post("/birthday-reminders/{reminder_id}/acknowledge")
+def acknowledge_birthday_from_ui(
+    reminder_id: int,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    """HR acknowledges cake order from the dashboard UI (no token needed — uses auth)."""
+    from datetime import datetime, timezone
+    from app.models.birthday_reminder import BirthdayReminder
+
+    reminder = db.query(BirthdayReminder).filter(BirthdayReminder.id == reminder_id).first()
+    if not reminder:
+        raise HTTPException(status_code=404, detail="Reminder not found")
+    if not reminder.acknowledged:
+        reminder.acknowledged = True
+        reminder.acknowledged_at = datetime.now(timezone.utc)
+        db.commit()
+    return {"acknowledged": True}
