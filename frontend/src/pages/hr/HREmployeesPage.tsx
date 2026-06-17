@@ -24,7 +24,7 @@ interface Employee {
 
 const ROLES = ['employee', 'intern', 'hr', 'project_manager', 'it_manager', 'product_owner', 'director']
 const HR_ASSIGNABLE_ROLES = ['employee', 'intern']
-const DEPTS = ['Engineering', 'Product', 'Design', 'HR', 'Finance', 'Sales', 'Operations', 'Marketing']
+const DEPTS = ['Engineering', 'HR', 'Finance', 'Sales', 'Optometry', 'Marketing']
 
 const STATUS_STYLES: Record<string, string> = {
   active: 'text-green-400 bg-green-500/10 border-green-500/20',
