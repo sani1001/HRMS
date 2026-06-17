@@ -23,6 +23,7 @@ interface Employee {
 }
 
 const ROLES = ['employee', 'intern', 'hr', 'project_manager', 'it_manager', 'product_owner', 'director']
+const HR_ASSIGNABLE_ROLES = ['employee', 'intern']
 const DEPTS = ['Engineering', 'Product', 'Design', 'HR', 'Finance', 'Sales', 'Operations', 'Marketing']
 
 const STATUS_STYLES: Record<string, string> = {
@@ -245,10 +246,17 @@ export default function HREmployeesPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Role</label>
-                    <select value={editForm.role} onChange={e => setEditForm(p => ({ ...p, role: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
-                      {ROLES.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
+                    {HR_ASSIGNABLE_ROLES.includes(editEmp!.role) ? (
+                      <select value={editForm.role} onChange={e => setEditForm(p => ({ ...p, role: e.target.value }))}
+                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                        {HR_ASSIGNABLE_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    ) : (
+                      <div className="w-full bg-white/[0.02] border border-white/[0.07] rounded-xl px-3 py-2 text-sm text-gray-500 flex items-center justify-between cursor-not-allowed">
+                        <span className="capitalize">{editEmp!.role.replace(/_/g, ' ')}</span>
+                        <span className="text-[10px] text-gray-600 bg-white/[0.04] px-2 py-0.5 rounded-full">Managed by Admin</span>
+                      </div>
+                    )}
                   </div>
                   <div>
                     <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Department</label>
