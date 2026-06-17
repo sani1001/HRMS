@@ -542,7 +542,7 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
         db.query(User, EmployeeProfile)
         .outerjoin(EmployeeProfile, User.id == EmployeeProfile.user_id)
         .filter(User.is_active == True, User.is_system == False)  # noqa: E712
-        .filter(User.role != 'admin')
+        .filter(User.role.notin_(['admin', 'product_owner']))
         .order_by(User.first_name)
         .all()
     )
