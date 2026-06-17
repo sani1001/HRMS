@@ -201,24 +201,6 @@ export default function HRDashboardPage() {
               </div>
             </div>
 
-            {/* Claims by status */}
-            <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-5">
-              <p className="text-xs font-bold text-white mb-4">Claims Pipeline</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                {[
-                  { key: 'submitted', label: 'Submitted', color: 'bg-yellow-500' },
-                  { key: 'manager_approved', label: 'Mgr Approved', color: 'bg-blue-500' },
-                  { key: 'finance_approved', label: 'Finance OK', color: 'bg-purple-500' },
-                  { key: 'paid', label: 'Paid', color: 'bg-green-500' },
-                ].map(s => (
-                  <div key={s.key} className="rounded-xl bg-white/[0.04] border border-white/10 p-4">
-                    <div className={`w-2 h-2 rounded-full ${s.color} mb-2`} />
-                    <p className="text-2xl font-bold text-white">{data.claims_by_status[s.key] ?? 0}</p>
-                    <p className="text-[10px] text-gray-500 mt-0.5">{s.label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
           </>
         )}
 
