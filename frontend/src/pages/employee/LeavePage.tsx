@@ -216,7 +216,7 @@ export default function LeavePage() {
     if (currentBalance) {
       if (currentBalance.total === 0) {
         setFormError(applyForm.type === 'earned' || applyForm.type === 'paid'
-          ? 'Paid leave is available only after completing 6 months of service.'
+          ? 'Earned leave is available only after completing your 6-month probation period.'
           : `${applyForm.type} leave is not available.`)
         return
       }
@@ -405,9 +405,17 @@ export default function LeavePage() {
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-gray-600 mt-2">
-              Unused earned leaves carry forward to the next year (max 15 days). LOP / Unpaid leaves are unlimited but require HR approval.
-            </p>
+            <div className="mt-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">
+              <p className="text-[10px] text-gray-500">
+                <span className="text-orange-400 font-semibold">Probation (first 6 months):</span> 3 Casual + 2 Sick leaves. Earned leave not applicable.
+              </p>
+              <p className="text-[10px] text-gray-500">
+                <span className="text-green-400 font-semibold">After probation:</span> 5 Casual + 5 Sick + 12 Earned (pro-rata) per year. Unused earned leaves carry forward (max 15 days).
+              </p>
+              <p className="text-[10px] text-gray-500">
+                <span className="text-purple-400 font-semibold">Special:</span> Maternity leave up to 180 days · Paternity leave up to 3 days · LOP requires HR approval.
+              </p>
+            </div>
           </div>
         )}
 

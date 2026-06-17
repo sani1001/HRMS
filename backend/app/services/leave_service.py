@@ -13,10 +13,14 @@ from app.models.user import User
 from app.models.leave import Leave
 from app.models.leave_balance import LeaveBalance
 
-CASUAL_LEAVE_TOTAL = 5
-SICK_LEAVE_TOTAL = 5
+CASUAL_LEAVE_TOTAL = 5          # post-probation
+SICK_LEAVE_TOTAL = 5            # post-probation
 PAID_LEAVE_TOTAL = 12
 PROBATION_MONTHS = 6
+CASUAL_PROBATION = 3            # during probation
+SICK_PROBATION = 2              # during probation
+MATERNITY_MAX_DAYS = 180        # 6 months paid (female employees)
+PATERNITY_MAX_DAYS = 3          # male employees
 
 _BALANCE_MAP: dict[str, tuple[str, str]] = {
     "casual":   ("casual_total",   "casual_used"),
@@ -45,6 +49,24 @@ def get_joining_date(user: User, db: Session):
     return None
 
 
+def get_probation_end(joining_date: date) -> date:
+    import calendar as _cal
+    month = joining_date.month + PROBATION_MONTHS
+    year = joining_date.year
+    if month > 12:
+        month -= 12
+        year += 1
+    last_day = _cal.monthrange(year, month)[1]
+    return date(year, month, min(joining_date.day, last_day))
+
+
+def is_on_probation(user: User, db: Session) -> bool:
+    joining_date = get_joining_date(user, db)
+    if not joining_date:
+        return False
+    return date.today() < get_probation_end(joining_date)
+
+
 def earned_leave_for_year(user: User, year: int, db: Session) -> int:
     joining_date = get_joining_date(user, db)
     if not joining_date:
@@ -68,7 +90,9 @@ def earned_leave_for_year(user: User, year: int, db: Session) -> int:
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
-    casual_total = CASUAL_LEAVE_TOTAL
+    on_probation = is_on_probation(user, db)
+    casual_total = CASUAL_PROBATION if on_probation else CASUAL_LEAVE_TOTAL
+    sick_total = SICK_PROBATION if on_probation else SICK_LEAVE_TOTAL
     earned_total = earned_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
@@ -87,7 +111,7 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         balance = LeaveBalance(
             user_id=user.id, year=year,
             casual_total=casual_total, casual_used=0,
-            sick_total=SICK_LEAVE_TOTAL, sick_used=0,
+            sick_total=sick_total, sick_used=0,
             paid_total=earned_total + carry_forward, paid_used=0,
             floating_total=FLOATING_HOLIDAY_TOTAL, floating_used=0,
         )
@@ -96,11 +120,12 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         db.refresh(balance)
     else:
         changed = False
-        if balance.casual_total != casual_total:
+        # Upgrade casual/sick when employee transitions out of probation
+        if balance.casual_total != casual_total and balance.casual_total < casual_total:
             balance.casual_total = casual_total
             changed = True
-        if balance.sick_total != SICK_LEAVE_TOTAL:
-            balance.sick_total = SICK_LEAVE_TOTAL
+        if balance.sick_total != sick_total and balance.sick_total < sick_total:
+            balance.sick_total = sick_total
             changed = True
         new_paid = max(balance.paid_used, earned_total)
         if balance.paid_total != new_paid:
@@ -213,6 +238,12 @@ def apply_leave(
 
     leave_type_lower = leave_type.lower()
 
+    # Maternity / paternity day limits (policy: female=180 days, male=3 days)
+    if leave_type_lower == "maternity" and days > MATERNITY_MAX_DAYS:
+        raise HTTPException(status_code=400, detail=f"Maternity leave cannot exceed {MATERNITY_MAX_DAYS} days per policy.")
+    if leave_type_lower == "paternity" and days > PATERNITY_MAX_DAYS:
+        raise HTTPException(status_code=400, detail=f"Paternity leave cannot exceed {PATERNITY_MAX_DAYS} days per policy.")
+
     # Floating holiday: validate that HR has marked this date as a floating holiday
     if leave_type_lower == "floating":
         if days != 1:
@@ -237,7 +268,7 @@ def apply_leave(
         remaining = total - used
         if total == 0:
             if leave_type_lower in ("paid", "earned"):
-                detail = "Paid leave is not available yet. It is granted after completing 1 year of service."
+                detail = "Earned leave is not available yet. It is granted after completing your 6-month probation period."
             else:
                 detail = f"{leave_type_lower.title()} leave is not available."
             raise HTTPException(status_code=400, detail=detail)
