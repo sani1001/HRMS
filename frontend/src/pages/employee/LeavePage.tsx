@@ -42,7 +42,7 @@ const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity'
 function formatLeaveType(type: string): string {
   if (type === 'lop') return 'LOP'
   if (type === 'wfh' || type === 'work_from_home') return 'Work From Home'
-  if (type === 'office_tour') return 'Office Tour'
+  if (type === 'office_tour') return 'Sales Field Work'
   return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
@@ -259,7 +259,7 @@ export default function LeavePage() {
     if (selectedDates.size === 0) { setFormError('Please select at least one date.'); return }
     if (!applyForm.reason.trim()) { setFormError('Reason is required.'); return }
     if (applyForm.type === 'office_tour' && !applyForm.destination.trim()) {
-      setFormError('Destination is required for Office Tour applications.')
+      setFormError('Destination is required for Sales Field Work applications.')
       return
     }
     const sortedDates = Array.from(selectedDates).sort()
@@ -579,7 +579,7 @@ export default function LeavePage() {
                     )}
                   </div>
 
-                  {/* Destination — only for Office Tour */}
+                  {/* Destination — only for Sales Field Work */}
                   {applyForm.type === 'office_tour' && !floatingPreset && (
                     <div>
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">

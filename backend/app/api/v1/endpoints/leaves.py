@@ -89,7 +89,7 @@ def apply_leave_route(
         raise HTTPException(status_code=422, detail="Reason is required.")
     if data.leave_type.lower() == "office_tour":
         if not data.destination or not data.destination.strip():
-            raise HTTPException(status_code=422, detail="Destination is required for Office Tour applications.")
+            raise HTTPException(status_code=422, detail="Destination is required for Sales Field Work applications.")
 
     lv = apply_leave(
         user=current_user,
@@ -110,7 +110,7 @@ def apply_leave_route(
     if lv.leave_type == "office_tour" and data.destination:
         reason_for_email = f"Destination: {data.destination.strip()} | {data.reason}"
 
-    subject_prefix = "Office Tour Approval Required" if lv.leave_type == "office_tour" else "Leave Approval Required"
+    subject_prefix = "Sales Field Work Approval Required" if lv.leave_type == "office_tour" else "Leave Approval Required"
     if pm:
         if immediate_manager and immediate_manager.email and immediate_manager.id != pm.id:
             send_email(
