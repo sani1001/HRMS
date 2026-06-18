@@ -6,6 +6,7 @@ from typing import Optional
 class ProfileUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    gender: Optional[str] = None
     phone: Optional[str] = None
     date_of_birth: Optional[date] = None
     department: Optional[str] = None

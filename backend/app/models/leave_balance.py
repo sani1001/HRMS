@@ -19,6 +19,7 @@ class LeaveBalance(Base):
     # Paid/earned leave — 0 until employee completes 1 year of service
     paid_total = Column(Integer, default=0, nullable=False)
     paid_used = Column(Integer, default=0, nullable=False)
+    paid_carry_forward = Column(Integer, default=0, nullable=False)
 
     # Floating holidays — employees may avail any 2 per year
     floating_total = Column(Integer, default=2, nullable=False)

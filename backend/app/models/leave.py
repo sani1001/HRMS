@@ -30,6 +30,7 @@ class Leave(Base):
     working_days = Column(Integer, nullable=True)
     reason = Column(String, nullable=True)
     destination = Column(String, nullable=True)
+    document_url = Column(String, nullable=True)
     status = Column(String, default="pending", nullable=False)
 
     user = relationship("User", back_populates="leaves")

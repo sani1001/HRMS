@@ -32,8 +32,6 @@ _BALANCE_MAP: dict[str, tuple[str, str]] = {
 
 FLOATING_HOLIDAY_TOTAL = 2
 
-MAX_EARNED_CARRY_FORWARD = 15
-
 
 def get_joining_date(user: User, db: Session):
     from app.models.employee_profile import EmployeeProfile
@@ -114,13 +112,13 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
                 LeaveBalance.year == year - 1,
             ).first()
             if prev:
-                unused = max(0, prev.paid_total - prev.paid_used)
-                carry_forward = min(unused, MAX_EARNED_CARRY_FORWARD)
+                carry_forward = max(0, prev.paid_total - prev.paid_used)
         balance = LeaveBalance(
             user_id=user.id, year=year,
             casual_total=casual_total, casual_used=0,
             sick_total=sick_total, sick_used=0,
             paid_total=earned_total + carry_forward, paid_used=0,
+            paid_carry_forward=carry_forward,
             floating_total=FLOATING_HOLIDAY_TOTAL, floating_used=0,
         )
         db.add(balance)
@@ -145,13 +143,30 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
     return balance
 
 
-def balance_dict(balance: LeaveBalance) -> dict:
+def balance_dict(balance: LeaveBalance, user: "User | None" = None, db: "Session | None" = None) -> dict:
     casual_remaining = balance.casual_total - balance.casual_used
     sick_remaining = balance.sick_total - balance.sick_used
     paid_remaining = balance.paid_total - balance.paid_used
+    paid_carry_forward = getattr(balance, "paid_carry_forward", 0) or 0
     floating_total = getattr(balance, "floating_total", FLOATING_HOLIDAY_TOTAL)
     floating_used = getattr(balance, "floating_used", 0)
     floating_remaining = floating_total - floating_used
+
+    # Maternity / paternity: compute used days from actual leave records this year
+    maternity_used = 0
+    paternity_used = 0
+    if user and db:
+        year_leaves = db.query(Leave).filter(
+            Leave.user_id == user.id,
+            Leave.status.in_(["pending", "approved", "pm_approved"]),
+        ).all()
+        for lv in year_leaves:
+            if lv.start_date.year == balance.year:
+                if lv.leave_type == "maternity":
+                    maternity_used += lv.working_days or 0
+                elif lv.leave_type == "paternity":
+                    paternity_used += lv.working_days or 0
+
     return {
         "year": balance.year,
         "casual_total": balance.casual_total,
@@ -163,9 +178,16 @@ def balance_dict(balance: LeaveBalance) -> dict:
         "paid_total": balance.paid_total,
         "paid_used": balance.paid_used,
         "paid_remaining": paid_remaining,
+        "paid_carry_forward": paid_carry_forward,
         "floating_total": floating_total,
         "floating_used": floating_used,
         "floating_remaining": floating_remaining,
+        "maternity_total": MATERNITY_MAX_DAYS,
+        "maternity_used": maternity_used,
+        "maternity_remaining": max(0, MATERNITY_MAX_DAYS - maternity_used),
+        "paternity_total": PATERNITY_MAX_DAYS,
+        "paternity_used": paternity_used,
+        "paternity_remaining": max(0, PATERNITY_MAX_DAYS - paternity_used),
         "casual":   {"total": balance.casual_total, "used": balance.casual_used, "remaining": casual_remaining},
         "sick":     {"total": balance.sick_total,   "used": balance.sick_used,   "remaining": sick_remaining},
         "paid":     {"total": balance.paid_total,   "used": balance.paid_used,   "remaining": paid_remaining},
@@ -224,6 +246,7 @@ def apply_leave(
     reason: Optional[str],
     db: Session,
     destination: Optional[str] = None,
+    document_url: Optional[str] = None,
 ) -> Leave:
     try:
         start = date.fromisoformat(start_date)
@@ -251,6 +274,8 @@ def apply_leave(
         raise HTTPException(status_code=400, detail=f"Maternity leave cannot exceed {MATERNITY_MAX_DAYS} days per policy.")
     if leave_type_lower == "paternity" and days > PATERNITY_MAX_DAYS:
         raise HTTPException(status_code=400, detail=f"Paternity leave cannot exceed {PATERNITY_MAX_DAYS} days per policy.")
+    if leave_type_lower == "maternity" and not document_url:
+        raise HTTPException(status_code=400, detail="A medical document is required to apply for maternity leave.")
 
     # Floating holiday: validate that HR has marked this date as a floating holiday
     if leave_type_lower == "floating":
@@ -301,6 +326,7 @@ def apply_leave(
         working_days=days,
         reason=reason,
         destination=destination,
+        document_url=document_url,
         status="pending",
     )
     db.add(lv)

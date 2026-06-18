@@ -23,6 +23,7 @@ class EmployeeProfile(Base):
     branch_name = Column(String, nullable=True)
 
     # Personal
+    gender = Column(String, nullable=True)   # 'male' | 'female' | 'other'
     phone = Column(String, nullable=True)
     date_of_birth = Column(Date, nullable=True)
     department = Column(String, nullable=True)

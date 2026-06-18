@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { Calendar, Plus, Clock, X, Shield, ChevronLeft, ChevronRight, Lock } from 'lucide-react'
+import { useState, useEffect, useRef } from 'react'
+import { Calendar, Plus, Clock, X, Shield, ChevronLeft, ChevronRight, Lock, Upload, FileText } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { useAuth } from '../../context/AuthContext'
@@ -25,9 +25,16 @@ interface LeaveBalance {
   paid_total: number
   paid_used: number
   paid_remaining: number
+  paid_carry_forward: number
   floating_total: number
   floating_used: number
   floating_remaining: number
+  maternity_total: number
+  maternity_used: number
+  maternity_remaining: number
+  paternity_total: number
+  paternity_used: number
+  paternity_remaining: number
 }
 
 const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
@@ -182,6 +189,11 @@ export default function LeavePage() {
   const [holidays, setHolidays] = useState<HolidayEntry[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
+  const [documentUrl, setDocumentUrl] = useState<string | null>(null)
+  const [docUploading, setDocUploading] = useState(false)
+  const [docFileName, setDocFileName] = useState<string | null>(null)
+  const [gender, setGender] = useState<string | null>(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadLeaves = () => {
     api.get<LeaveRecord[]>('/leaves/my').then(setLeaves).catch(() => {})
@@ -200,7 +212,33 @@ export default function LeavePage() {
         const today = new Date(); today.setHours(0, 0, 0, 0)
         setHolidays(data.filter(h => new Date(h.date) >= today))
       }).catch(() => {})
+    api.get<{ gender?: string }>('/profile/me').then(p => setGender(p?.gender ?? null)).catch(() => {})
   }, [])
+
+  const handleDocUpload = async (file: File) => {
+    setDocUploading(true)
+    setFormError('')
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await fetch('/api/v1/leaves/upload-document', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` },
+        body: formData,
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.detail || 'Upload failed')
+      }
+      const data = await res.json()
+      setDocumentUrl(data.document_url)
+      setDocFileName(file.name)
+    } catch (e: unknown) {
+      setFormError(e instanceof Error ? e.message : 'Document upload failed')
+    } finally {
+      setDocUploading(false)
+    }
+  }
 
   const handleSubmit = async () => {
     setFormError('')
@@ -212,6 +250,10 @@ export default function LeavePage() {
     }
     const sortedDates = Array.from(selectedDates).sort()
     const requestedDays = sortedDates.length
+    if (applyForm.type === 'maternity' && !documentUrl) {
+      setFormError('A medical document is required for maternity leave. Please upload it above.')
+      return
+    }
     const currentBalance = getBalanceForType(balance, applyForm.type)
     if (currentBalance) {
       if (currentBalance.total === 0) {
@@ -234,10 +276,12 @@ export default function LeavePage() {
         specific_dates: sortedDates,
         reason: applyForm.reason.trim(),
         destination: applyForm.destination.trim() || null,
+        document_url: documentUrl,
       })
       setShowApply(false)
       setApplyForm({ type: 'casual', reason: '', destination: '' })
       setSelectedDates(new Set())
+      setDocumentUrl(null); setDocFileName(null)
       loadLeaves()
       loadBalance()
     } catch (e: unknown) {
@@ -366,6 +410,7 @@ export default function LeavePage() {
                     : 'from-green-500/20 to-green-600/10',
                   bar: 'bg-green-500',
                   border: balance.paid_total === 0 ? 'border-white/[0.07]' : 'border-green-500/20',
+                  carryForward: balance.paid_carry_forward ?? 0,
                 },
                 {
                   label: 'Floating Holidays',
@@ -394,6 +439,11 @@ export default function LeavePage() {
                         <span className="text-xs text-gray-500">/ {card.total}</span>
                       </div>
                       <p className="text-[10px] text-gray-500 mb-2">days remaining</p>
+                      {'carryForward' in card && (card.carryForward ?? 0) > 0 && (
+                        <p className="text-[10px] text-green-400 mb-1.5">
+                          incl. {card.carryForward} carried forward
+                        </p>
+                      )}
                       <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
                         <div
                           className={`h-full rounded-full ${card.bar}`}
@@ -405,15 +455,49 @@ export default function LeavePage() {
                 </div>
               ))}
             </div>
+
+            {/* Maternity / Paternity balance */}
+            {(gender === 'female' || gender === 'male') && (
+              <div className="mt-3">
+                {gender === 'female' && (
+                  <div className="rounded-2xl bg-gradient-to-br from-pink-500/20 to-pink-600/10 border border-pink-500/20 p-4">
+                    <p className="text-[10px] font-bold text-pink-300 uppercase tracking-wider mb-1">Maternity Leave</p>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl font-bold text-white">{balance.maternity_remaining}</span>
+                      <span className="text-xs text-gray-500">/ {balance.maternity_total} days</span>
+                    </div>
+                    <p className="text-[10px] text-gray-500 mb-2">days remaining this year</p>
+                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                      <div className="h-full rounded-full bg-pink-500" style={{ width: `${Math.max(0, balance.maternity_remaining / balance.maternity_total) * 100}%` }} />
+                    </div>
+                    <p className="text-[10px] text-pink-400 mt-1.5">Medical document required when applying</p>
+                  </div>
+                )}
+                {gender === 'male' && (
+                  <div className="rounded-2xl bg-gradient-to-br from-cyan-500/20 to-cyan-600/10 border border-cyan-500/20 p-4">
+                    <p className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider mb-1">Paternity Leave</p>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl font-bold text-white">{balance.paternity_remaining}</span>
+                      <span className="text-xs text-gray-500">/ {balance.paternity_total} days</span>
+                    </div>
+                    <p className="text-[10px] text-gray-500 mb-2">days remaining this year</p>
+                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                      <div className="h-full rounded-full bg-cyan-500" style={{ width: `${Math.max(0, balance.paternity_remaining / balance.paternity_total) * 100}%` }} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="mt-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">
               <p className="text-[10px] text-gray-500">
                 <span className="text-orange-400 font-semibold">Probation (first 6 months):</span> 3 Casual + 2 Sick leaves. Earned leave not applicable.
               </p>
               <p className="text-[10px] text-gray-500">
-                <span className="text-green-400 font-semibold">After probation:</span> 5 Casual + 5 Sick + 12 Earned (pro-rata) per year. Unused earned leaves carry forward (max 15 days).
+                <span className="text-green-400 font-semibold">After probation:</span> 5 Casual + 5 Sick + 12 Earned (pro-rata) per year. Unused earned leaves carry forward without limit.
               </p>
               <p className="text-[10px] text-gray-500">
-                <span className="text-purple-400 font-semibold">Special:</span> Maternity leave up to 180 days · Paternity leave up to 3 days · LOP requires HR approval.
+                <span className="text-purple-400 font-semibold">Special:</span> Maternity leave up to 180 days (medical doc required) · Paternity leave up to 3 days · LOP requires HR approval.
               </p>
             </div>
           </div>
@@ -438,7 +522,7 @@ export default function LeavePage() {
                 <h3 className="font-bold text-white">
                   {floatingPreset ? `Floating Holiday — ${floatingPreset.name}` : 'New Application'}
                 </h3>
-                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }) }} className="text-gray-500 hover:text-white transition">
+                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
               </div>
@@ -535,6 +619,42 @@ export default function LeavePage() {
                       placeholder={applyForm.type === 'office_tour' ? 'Brief purpose of the tour...' : 'Brief reason for leave...'}
                       className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white placeholder-gray-700 outline-none focus:border-[#F47B35]/60 transition resize-none" />
                   </div>
+
+                  {/* Document upload — required for maternity, optional for sick/others */}
+                  {(applyForm.type === 'maternity' || applyForm.type === 'sick') && (
+                    <div>
+                      <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
+                        Supporting Document {applyForm.type === 'maternity' && <span className="text-red-400">* Required</span>}
+                        {applyForm.type === 'sick' && <span className="text-gray-600 normal-case font-normal ml-1">(optional)</span>}
+                      </label>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className="hidden"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) handleDocUpload(f) }}
+                      />
+                      {documentUrl ? (
+                        <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-green-500/10 border border-green-500/20">
+                          <FileText size={14} className="text-green-400 flex-shrink-0" />
+                          <span className="text-xs text-green-400 flex-1 truncate">{docFileName}</span>
+                          <button type="button" onClick={() => { setDocumentUrl(null); setDocFileName(null) }} className="text-gray-500 hover:text-red-400 transition">
+                            <X size={13} />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={docUploading}
+                          onClick={() => fileInputRef.current?.click()}
+                          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-dashed border-white/20 text-gray-400 hover:border-[#F47B35]/40 hover:text-[#F47B35] transition text-sm disabled:opacity-50"
+                        >
+                          <Upload size={14} />
+                          {docUploading ? 'Uploading…' : 'Upload PDF / JPG / PNG (max 5 MB)'}
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {formError && <p className="text-red-400 text-xs">{formError}</p>}
                 {!formError && hasInsufficientBalance && (
@@ -557,7 +677,7 @@ export default function LeavePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }) }}
+                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }}
                     className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
                   >
                     Cancel

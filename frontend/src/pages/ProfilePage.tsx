@@ -53,6 +53,7 @@ type FormState = Omit<EmployeeProfile, 'id' | 'user_id'> & { first_name: string;
 function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
   return {
     first_name: user.first_name, last_name: user.last_name,
+    gender: p?.gender ?? '',
     phone: p?.phone ?? '', date_of_birth: p?.date_of_birth ?? '',
     department: p?.department ?? '', designation: p?.designation ?? '',
     photo_url: p?.photo_url ?? '', manager_id: p?.manager_id ?? null,
@@ -184,7 +185,7 @@ export default function ProfilePage() {
       await api.put('/profile/me', {
         first_name: form.first_name.trim() || undefined,
         last_name: form.last_name.trim() || undefined,
-        phone: nullify(form.phone), date_of_birth: nullify(form.date_of_birth),
+        gender: nullify(form.gender), phone: nullify(form.phone), date_of_birth: nullify(form.date_of_birth),
         // HR-managed fields — only sent when the user has HR/admin privileges
         ...(canEditHrFields && {
           department: nullify(form.department),
@@ -328,6 +329,19 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Field label="First Name" name="first_name" value={form.first_name} onChange={handleChange} placeholder="First name" />
                 <Field label="Last Name" name="last_name" value={form.last_name} onChange={handleChange} placeholder="Last name" />
+                <div>
+                  <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500 mb-1.5">Gender</label>
+                  <select
+                    value={form.gender ?? ''}
+                    onChange={e => handleChange('gender', e.target.value)}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+                  >
+                    <option value="">— Select —</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
                 <Field label="Phone Number" name="phone" value={form.phone ?? ''} onChange={handleChange} placeholder="+91 98765 43210" />
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />
                 <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" locked={!canEditHrFields} />

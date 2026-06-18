@@ -15,6 +15,7 @@ export interface User {
 export interface EmployeeProfile {
   id: number
   user_id: number
+  gender: 'male' | 'female' | 'other' | null
   phone: string | null
   date_of_birth: string | null
   department: string | null

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { CheckCircle2, XCircle, ChevronDown } from 'lucide-react'
+import { CheckCircle2, XCircle, ChevronDown, FileText, ExternalLink } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface LeaveRecord {
@@ -13,6 +13,7 @@ interface LeaveRecord {
   start_date: string
   end_date: string
   reason: string | null
+  document_url: string | null
   status: string
   days: number
 }
@@ -150,6 +151,16 @@ export default function HRLeavesPage() {
                           <span className="text-[#F47B35]">{lv.days} day{lv.days !== 1 ? 's' : ''}</span>
                         </div>
                         {lv.reason && <p className="text-xs text-gray-500 mt-1 italic">"{lv.reason}"</p>}
+                        {lv.document_url && (
+                          <a
+                            href={lv.document_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 mt-1 text-[10px] font-semibold text-blue-400 hover:text-blue-300 transition"
+                          >
+                            <FileText size={11} /> View Medical Document <ExternalLink size={10} />
+                          </a>
+                        )}
                       </div>
                       {lv.status === 'pending' && (
                         <div className="flex gap-2 flex-shrink-0">

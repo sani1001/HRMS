@@ -1,13 +1,15 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel
+import uuid
 
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
 from app.core.email import send_email, new_leave_request_email_html, leave_manager_notify_html, leave_pm_action_html
 from app.models.user import User
+from app.core.storage import upload_file
 from app.services.leave_service import (
     get_or_create_balance, balance_dict, _BALANCE_MAP,
     list_my_leaves, apply_leave, cancel_leave, find_manager_and_pm, get_holidays,
@@ -27,6 +29,7 @@ class LeaveRequest(BaseModel):
     specific_dates: Optional[list[str]] = None
     reason: Optional[str] = None
     destination: Optional[str] = None
+    document_url: Optional[str] = None
 
 
 @router.get("/holidays")
@@ -47,7 +50,7 @@ def get_balance(
 ):
     year = datetime.now().year
     balance = get_or_create_balance(current_user, year, db)
-    return balance_dict(balance)
+    return balance_dict(balance, user=current_user, db=db)
 
 
 @router.get("/my")
@@ -56,6 +59,24 @@ def my_leaves(
     db: Session = Depends(get_db),
 ):
     return list_my_leaves(current_user.id, db)
+
+
+@router.post("/upload-document")
+async def upload_leave_document(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    allowed = {"application/pdf", "image/jpeg", "image/png", "image/jpg"}
+    if file.content_type not in allowed:
+        raise HTTPException(status_code=400, detail="Only PDF, JPG, and PNG files are allowed.")
+    max_size = 5 * 1024 * 1024  # 5 MB
+    data = await file.read()
+    if len(data) > max_size:
+        raise HTTPException(status_code=400, detail="File too large. Maximum allowed size is 5 MB.")
+    ext = file.filename.rsplit(".", 1)[-1] if "." in file.filename else "bin"
+    object_name = f"leave-docs/{current_user.id}/{uuid.uuid4()}.{ext}"
+    url = upload_file(object_name, data, file.content_type)
+    return {"document_url": url}
 
 
 @router.post("/")
@@ -78,6 +99,7 @@ def apply_leave_route(
         specific_dates=data.specific_dates,
         reason=data.reason,
         destination=data.destination,
+        document_url=data.document_url,
         db=db,
     )
 

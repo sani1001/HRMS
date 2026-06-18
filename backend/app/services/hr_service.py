@@ -285,8 +285,9 @@ def list_hr_leaves(status: Optional[str], db: Session) -> list:
             "start_date": lv.start_date.isoformat(),
             "end_date": lv.end_date.isoformat(),
             "reason": lv.reason,
+            "document_url": getattr(lv, "document_url", None),
             "status": lv.status,
-            "days": (lv.end_date - lv.start_date).days + 1,
+            "days": lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1,
         })
     return result
 
