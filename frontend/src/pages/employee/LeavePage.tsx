@@ -384,6 +384,34 @@ export default function LeavePage() {
               </h3>
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {/* Maternity / Paternity — rendered first so they slot into the grid naturally */}
+              {gender === 'female' && (
+                <div className="rounded-2xl bg-gradient-to-br from-pink-500/20 to-pink-600/10 border border-pink-500/20 p-4">
+                  <p className="text-[10px] font-bold text-pink-300 uppercase tracking-wider mb-1">Maternity Leave</p>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-white">{balance.maternity_remaining}</span>
+                    <span className="text-xs text-gray-500">/ {balance.maternity_total} days</span>
+                  </div>
+                  <p className="text-[10px] text-gray-500 mb-2">days remaining this year</p>
+                  <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full bg-pink-500" style={{ width: `${Math.max(0, balance.maternity_remaining / balance.maternity_total) * 100}%` }} />
+                  </div>
+                  <p className="text-[10px] text-pink-400 mt-1.5">Medical doc required</p>
+                </div>
+              )}
+              {gender === 'male' && (
+                <div className="rounded-2xl bg-gradient-to-br from-cyan-500/20 to-cyan-600/10 border border-cyan-500/20 p-4">
+                  <p className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider mb-1">Paternity Leave</p>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-2xl font-bold text-white">{balance.paternity_remaining}</span>
+                    <span className="text-xs text-gray-500">/ {balance.paternity_total} days</span>
+                  </div>
+                  <p className="text-[10px] text-gray-500 mb-2">days remaining this year</p>
+                  <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div className="h-full rounded-full bg-cyan-500" style={{ width: `${Math.max(0, balance.paternity_remaining / balance.paternity_total) * 100}%` }} />
+                  </div>
+                </div>
+              )}
               {[
                 {
                   label: 'Casual Leave',
@@ -455,39 +483,6 @@ export default function LeavePage() {
                 </div>
               ))}
             </div>
-
-            {/* Maternity / Paternity balance */}
-            {(gender === 'female' || gender === 'male') && (
-              <div className="mt-3">
-                {gender === 'female' && (
-                  <div className="rounded-2xl bg-gradient-to-br from-pink-500/20 to-pink-600/10 border border-pink-500/20 p-4">
-                    <p className="text-[10px] font-bold text-pink-300 uppercase tracking-wider mb-1">Maternity Leave</p>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-white">{balance.maternity_remaining}</span>
-                      <span className="text-xs text-gray-500">/ {balance.maternity_total} days</span>
-                    </div>
-                    <p className="text-[10px] text-gray-500 mb-2">days remaining this year</p>
-                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-pink-500" style={{ width: `${Math.max(0, balance.maternity_remaining / balance.maternity_total) * 100}%` }} />
-                    </div>
-                    <p className="text-[10px] text-pink-400 mt-1.5">Medical document required when applying</p>
-                  </div>
-                )}
-                {gender === 'male' && (
-                  <div className="rounded-2xl bg-gradient-to-br from-cyan-500/20 to-cyan-600/10 border border-cyan-500/20 p-4">
-                    <p className="text-[10px] font-bold text-cyan-300 uppercase tracking-wider mb-1">Paternity Leave</p>
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-2xl font-bold text-white">{balance.paternity_remaining}</span>
-                      <span className="text-xs text-gray-500">/ {balance.paternity_total} days</span>
-                    </div>
-                    <p className="text-[10px] text-gray-500 mb-2">days remaining this year</p>
-                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full bg-cyan-500" style={{ width: `${Math.max(0, balance.paternity_remaining / balance.paternity_total) * 100}%` }} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
 
             <div className="mt-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">
               <p className="text-[10px] text-gray-500">
