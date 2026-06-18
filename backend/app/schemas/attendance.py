@@ -30,6 +30,9 @@ class AttendanceResponse(BaseModel):
             if hours >= 5:
                 hours -= 0.5  # deduct 30-min lunch
             return round(hours, 2)
+        # HR marked as present without punch-in → treat as full day
+        if self.hr_status == 'present' and not self.punch_in:
+            return 8.0
         return None
 
     @computed_field
@@ -37,6 +40,9 @@ class AttendanceResponse(BaseModel):
     def total_minutes(self) -> Optional[int]:
         if self.punch_in and self.punch_out:
             return int((self.punch_out - self.punch_in).total_seconds() / 60)
+        # HR marked as present without punch-in → full 8-hour day for progress bar
+        if self.hr_status == 'present' and not self.punch_in:
+            return 480
         return None
 
     @computed_field

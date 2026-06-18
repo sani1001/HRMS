@@ -227,6 +227,7 @@ class MarkAttendanceRequest(BaseModel):
     user_id: int
     date: str
     status: str
+    work_mode: Optional[str] = None  # 'wfh' | 'wfo' — required when status is 'present'
 
 
 @router.post("/attendance/mark")
@@ -235,7 +236,7 @@ def mark_attendance(
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
-    return hr_service.mark_attendance(db, data.user_id, data.date, data.status)
+    return hr_service.mark_attendance(db, data.user_id, data.date, data.status, data.work_mode)
 
 
 # ── SALARY MANAGEMENT ─────────────────────────────────────────────────────

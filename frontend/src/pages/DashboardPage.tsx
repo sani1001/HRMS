@@ -452,7 +452,11 @@ export default function DashboardPage() {
     absent: 'Absent', not_marked: 'Not Marked',
   }
 
-  const trackPct = Math.min(100, ((attendance?.total_minutes ?? 0) / 480) * 100)
+  // HR-marked present without actual punch-in → treat as full day
+  const isHrMarkedPresent = attendance?.hr_status === 'present' && !attendance?.punch_in
+  const trackPct = isHrMarkedPresent
+    ? 100
+    : Math.min(100, ((attendance?.total_minutes ?? 0) / 480) * 100)
 
   return (
     <AppLayout title="Dashboard">
@@ -561,8 +565,8 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* IP + Location */}
-            {hasPunchedIn && (
+            {/* IP + Location — only shown for self punch-in, not HR-marked */}
+            {hasPunchedIn && !isHrMarkedPresent && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4">
                 <div className="flex items-center gap-3 px-4 py-3 rounded-xl border border-white/[0.07]" style={{ background: '#0f1422' }}>
                   <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/[0.04] text-gray-400 flex-shrink-0">

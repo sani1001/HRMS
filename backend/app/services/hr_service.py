@@ -587,7 +587,7 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
     return result
 
 
-def mark_attendance(db: Session, user_id: int, date_str: str, status: str) -> dict:
+def mark_attendance(db: Session, user_id: int, date_str: str, status: str, work_mode: str | None = None) -> dict:
     if status not in ('present', 'absent'):
         raise HTTPException(status_code=400, detail="Status must be 'present' or 'absent'")
     try:
@@ -606,12 +606,20 @@ def mark_attendance(db: Session, user_id: int, date_str: str, status: str) -> di
 
     if att:
         att.hr_status = status
+        if work_mode and status == 'present':
+            att.work_mode = work_mode
     else:
-        att = Attendance(user_id=user_id, date=target, hr_status=status, total_worked_seconds=0)
+        att = Attendance(
+            user_id=user_id,
+            date=target,
+            hr_status=status,
+            total_worked_seconds=0,
+            work_mode=work_mode if status == 'present' else None,
+        )
         db.add(att)
 
     db.commit()
-    return {"user_id": user_id, "date": date_str, "status": status}
+    return {"user_id": user_id, "date": date_str, "status": status, "work_mode": work_mode}
 
 
 def list_all_attendance(
