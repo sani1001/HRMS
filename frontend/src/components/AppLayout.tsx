@@ -5,7 +5,7 @@ import {
   Users, CreditCard, UserPlus, Code2, DoorOpen, FileText,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
   ClipboardList, Ticket, Upload, Bell, Calendar as CalendarIcon,
-  CheckCircle2, Info,
+  CheckCircle2, Info, Fingerprint,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
@@ -45,6 +45,7 @@ const ADMIN_PANEL_NAV: NavItem[] = [
   { path: '/developer', icon: Code2, label: 'Access Tokens' },
   { path: '/register', icon: UserPlus, label: 'Add Employee' },
   { path: '/bulk-upload', icon: Upload, label: 'Bulk Upload' },
+  { path: '/punch-upload', icon: Fingerprint, label: 'Punch Data Upload' },
 ]
 
 const IT_NAV: NavItem[] = [

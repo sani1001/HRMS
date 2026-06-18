@@ -24,6 +24,7 @@ import HRExitPage from './pages/hr/HRExitPage'
 import HRHolidaysPage from './pages/hr/HRHolidaysPage'
 import ComingSoon from './components/ComingSoon'
 import BulkUploadPage from './pages/BulkUploadPage'
+import PunchDataUploadPage from './pages/admin/PunchDataUploadPage'
 import PMHierarchyPage from './pages/pm/PMHierarchyPage'
 import HierarchyPage from './pages/HierarchyPage'
 import ITManagerPage from './pages/it/ITManagerPage'
@@ -157,6 +158,7 @@ function AppRoutes() {
       <Route path="/documents" element={<RequireEmployee><DocumentsPage /></RequireEmployee>} />
       <Route path="/developer" element={<RequireAdmin><DeveloperPage /></RequireAdmin>} />
       <Route path="/bulk-upload" element={<RequireAdminNotSystem><BulkUploadPage /></RequireAdminNotSystem>} />
+      <Route path="/punch-upload" element={<RequireAdminNotSystem><PunchDataUploadPage /></RequireAdminNotSystem>} />
 
       {/* HR Panel */}
       <Route path="/hr" element={<RequireHR><HRDashboardPage /></RequireHR>} />
