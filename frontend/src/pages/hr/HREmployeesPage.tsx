@@ -40,7 +40,7 @@ export default function HREmployeesPage() {
   const [filterRole, setFilterRole] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [editEmp, setEditEmp] = useState<Employee | null>(null)
-  const [editForm, setEditForm] = useState({ first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '' })
+  const [editForm, setEditForm] = useState({ first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '', gender: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -68,6 +68,7 @@ export default function HREmployeesPage() {
       designation: e.designation ?? '',
       phone: e.phone ?? '',
       date_of_joining: e.date_of_joining ?? '',
+      gender: (e as Employee & { gender?: string }).gender ?? '',
     })
     setError('')
   }
@@ -84,6 +85,7 @@ export default function HREmployeesPage() {
         designation: editForm.designation || null,
         phone: editForm.phone || null,
         date_of_joining: editForm.date_of_joining || null,
+        gender: editForm.gender || null,
       })
       setEditEmp(null)
       load()
@@ -266,6 +268,16 @@ export default function HREmployeesPage() {
                       {DEPTS.map(d => <option key={d} value={d}>{d}</option>)}
                     </select>
                   </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Gender</label>
+                  <select value={editForm.gender} onChange={e => setEditForm(p => ({ ...p, gender: e.target.value }))}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                    <option value="">— Not set —</option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                    <option value="other">Other</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">

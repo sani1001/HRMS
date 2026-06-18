@@ -330,17 +330,30 @@ export default function ProfilePage() {
                 <Field label="First Name" name="first_name" value={form.first_name} onChange={handleChange} placeholder="First name" />
                 <Field label="Last Name" name="last_name" value={form.last_name} onChange={handleChange} placeholder="Last name" />
                 <div>
-                  <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500 mb-1.5">Gender</label>
-                  <select
-                    value={form.gender ?? ''}
-                    onChange={e => handleChange('gender', e.target.value)}
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
-                  >
-                    <option value="">— Select —</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500">Gender</label>
+                    {form.gender && !canEditHrFields && (
+                      <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-amber-500/70">
+                        <Lock size={8} /> HR Managed
+                      </span>
+                    )}
+                  </div>
+                  {form.gender && !canEditHrFields ? (
+                    <div className="w-full bg-white/[0.04] border border-amber-500/20 rounded-xl px-4 py-2.5 text-sm text-gray-400 capitalize cursor-not-allowed">
+                      {form.gender}
+                    </div>
+                  ) : (
+                    <select
+                      value={form.gender ?? ''}
+                      onChange={e => handleChange('gender', e.target.value)}
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+                    >
+                      <option value="">— Select —</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  )}
                 </div>
                 <Field label="Phone Number" name="phone" value={form.phone ?? ''} onChange={handleChange} placeholder="+91 98765 43210" />
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />

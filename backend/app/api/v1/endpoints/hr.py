@@ -55,6 +55,7 @@ class EmployeeUpdateRequest(BaseModel):
     date_of_birth: Optional[str] = None
     date_of_joining: Optional[str] = None
     manager_id: Optional[int] = None
+    gender: Optional[str] = None
 
 
 @router.patch("/employees/{user_id}")

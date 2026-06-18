@@ -69,10 +69,11 @@ const STATUS_LABEL: Record<string, string> = {
 const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December']
 const DAY_HEADERS = ['Mo','Tu','We','Th','Fr','Sa','Su']
 
-function MiniCalendar({ selected, onChange, blocked = new Set<string>() }: {
+function MiniCalendar({ selected, onChange, blocked = new Set<string>(), maxDays }: {
   selected: Set<string>
   onChange: (d: Set<string>) => void
   blocked?: Set<string>
+  maxDays?: number
 }) {
   const [view, setView] = useState(() => { const n = new Date(); return { year: n.getFullYear(), month: n.getMonth() } })
   const { year, month } = view
@@ -85,6 +86,7 @@ function MiniCalendar({ selected, onChange, blocked = new Set<string>() }: {
   for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d))
 
   const todayStr = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}` })()
+  const atLimit = maxDays !== undefined && selected.size >= maxDays
 
   const toggle = (d: Date) => {
     const dow = d.getDay()
@@ -93,7 +95,12 @@ function MiniCalendar({ selected, onChange, blocked = new Set<string>() }: {
     if (key < todayStr) return
     if (blocked.has(key)) return
     const next = new Set(selected)
-    if (next.has(key)) { next.delete(key) } else { next.add(key) }
+    if (next.has(key)) {
+      next.delete(key)
+    } else {
+      if (atLimit) return   // already at max — block adding more
+      next.add(key)
+    }
     onChange(next)
   }
 
@@ -112,6 +119,11 @@ function MiniCalendar({ selected, onChange, blocked = new Set<string>() }: {
           <ChevronRight size={14} />
         </button>
       </div>
+      {maxDays && (
+        <div className={`mb-2 text-center text-[10px] font-semibold px-2 py-1 rounded-lg ${atLimit ? 'bg-orange-500/20 text-orange-400' : 'text-gray-500'}`}>
+          {selected.size} / {maxDays} days max
+        </div>
+      )}
       <div className="grid grid-cols-7 gap-0.5">
         {DAY_HEADERS.map(h => (
           <div key={h} className={`text-center text-[10px] font-bold pb-1.5 ${h === 'Sa' || h === 'Su' ? 'text-gray-700' : 'text-gray-500'}`}>{h}</div>
@@ -123,15 +135,17 @@ function MiniCalendar({ selected, onChange, blocked = new Set<string>() }: {
           const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
           const isPast = key < todayStr
           const isBlocked = blocked.has(key)
-          const isDisabled = isWeekend || isPast || isBlocked
           const isSelected = selected.has(key)
+          const isLimitBlocked = atLimit && !isSelected
+          const isDisabled = isWeekend || isPast || isBlocked || isLimitBlocked
           return (
             <button key={key} type="button" onClick={() => toggle(d)} disabled={isDisabled}
-              title={isBlocked ? 'Leave already applied for this day' : undefined}
+              title={isBlocked ? 'Leave already applied for this day' : isLimitBlocked ? `Max ${maxDays} days allowed` : undefined}
               className={`aspect-square flex items-center justify-center text-xs rounded-lg transition ${
                 isWeekend || isPast ? 'text-gray-700 cursor-not-allowed' :
                 isBlocked ? 'bg-amber-500/20 text-amber-500 cursor-not-allowed font-semibold' :
                 isSelected ? 'bg-[#F47B35] text-white font-bold shadow-[0_0_8px_rgba(244,123,53,0.4)]' :
+                isLimitBlocked ? 'text-gray-700 cursor-not-allowed' :
                 'text-gray-300 hover:bg-white/10 hover:text-white'
               }`}>
               {d.getDate()}
@@ -601,7 +615,12 @@ export default function LeavePage() {
                         </div>
                       </div>
                     ) : (
-                      <MiniCalendar selected={selectedDates} onChange={setSelectedDates} blocked={getBlockedDates(leaves)} />
+                      <MiniCalendar
+                        selected={selectedDates}
+                        onChange={setSelectedDates}
+                        blocked={getBlockedDates(leaves)}
+                        maxDays={applyForm.type === 'paternity' ? 3 : applyForm.type === 'maternity' ? 180 : undefined}
+                      />
                     )}
                   </div>
 
