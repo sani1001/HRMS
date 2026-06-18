@@ -1,5 +1,5 @@
 import logoLight from '../assets/artelusLogo.webp'
-import logoDark from '../assets/ChatGPT Image Jun 11, 2026, 08_37_42 PM.png'
+import logoDark from '../assets/artelusLogoTwo.png'
 
 interface ArtelusLogoProps {
   className?: string
