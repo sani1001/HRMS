@@ -53,7 +53,7 @@ type FormState = Omit<EmployeeProfile, 'id' | 'user_id'> & { first_name: string;
 function toFormState(user: IUser, p: EmployeeProfile | null): FormState {
   return {
     first_name: user.first_name, last_name: user.last_name,
-    gender: p?.gender ?? '',
+    gender: p?.gender ?? null,
     phone: p?.phone ?? '', date_of_birth: p?.date_of_birth ?? '',
     department: p?.department ?? '', designation: p?.designation ?? '',
     photo_url: p?.photo_url ?? '', manager_id: p?.manager_id ?? null,
