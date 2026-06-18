@@ -67,32 +67,40 @@ def is_on_probation(user: User, db: Session) -> bool:
     return date.today() < get_probation_end(joining_date)
 
 
+def _prorata(annual_quota: int, confirmation_date: date, year: int) -> int:
+    """Policy Rule D: round(annual_quota * remaining_months / 12)
+    remaining_months = full months from confirmation month through Dec 31."""
+    if confirmation_date.year > year:
+        return 0
+    if confirmation_date.year < year:
+        return annual_quota
+    remaining_months = 12 - confirmation_date.month + 1
+    return round(annual_quota * remaining_months / 12)
+
+
 def earned_leave_for_year(user: User, year: int, db: Session) -> int:
     joining_date = get_joining_date(user, db)
     if not joining_date:
         return 0
-    prob_month = joining_date.month + PROBATION_MONTHS
-    prob_year = joining_date.year
-    if prob_month > 12:
-        prob_month -= 12
-        prob_year += 1
-    if prob_year > year:
-        return 0
-    today = datetime.now(timezone.utc).date()
-    if year < today.year:
-        if prob_year < year:
-            return PAID_LEAVE_TOTAL
-        months = 12 - prob_month + 1
-        return min(PAID_LEAVE_TOTAL, max(1, months))
-    start_month = 1 if prob_year < year else prob_month
-    months_accrued = max(0, today.month - start_month + 1)
-    return min(PAID_LEAVE_TOTAL, months_accrued)
+    confirmation_date = get_probation_end(joining_date)
+    return _prorata(PAID_LEAVE_TOTAL, confirmation_date, year)
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
     on_probation = is_on_probation(user, db)
-    casual_total = CASUAL_PROBATION if on_probation else CASUAL_LEAVE_TOTAL
-    sick_total = SICK_PROBATION if on_probation else SICK_LEAVE_TOTAL
+    if on_probation:
+        casual_total = CASUAL_PROBATION
+        sick_total = SICK_PROBATION
+    else:
+        joining_date = get_joining_date(user, db)
+        if joining_date:
+            confirmation_date = get_probation_end(joining_date)
+            # Policy Rule D: pro-rata casual & sick based on confirmation month
+            casual_total = max(1, _prorata(CASUAL_LEAVE_TOTAL, confirmation_date, year))
+            sick_total = max(1, _prorata(SICK_LEAVE_TOTAL, confirmation_date, year))
+        else:
+            casual_total = CASUAL_LEAVE_TOTAL
+            sick_total = SICK_LEAVE_TOTAL
     earned_total = earned_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
