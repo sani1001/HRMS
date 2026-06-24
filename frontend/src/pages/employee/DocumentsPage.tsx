@@ -89,6 +89,10 @@ export default function DocumentsPage() {
     docsByType[doc.doc_type].push(doc)
   }
 
+  // Only "other" allows multiple uploads — every other type is capped at one;
+  // the employee must delete the existing one before uploading a replacement.
+  const alreadyUploadedForType = docType !== 'other' && (docsByType[docType]?.length ?? 0) > 0
+
   return (
     <AppLayout title="My Documents">
       <div className="max-w-4xl mx-auto px-4 md:px-8 py-6 space-y-6">
@@ -127,11 +131,22 @@ export default function DocumentsPage() {
             )}
           </div>
 
+          {alreadyUploadedForType && (
+            <div className="mt-4 flex items-center gap-2 text-amber-400 text-xs px-3 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+              <AlertCircle size={13} className="flex-shrink-0" />
+              You've already uploaded a {EMPLOYEE_DOC_TYPES[docType]}. Delete it below before uploading a new one.
+            </div>
+          )}
+
           <div className="mt-4">
             <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
               File <span className="normal-case font-normal text-gray-600">(PDF, JPEG or PNG · max 10 MB)</span>
             </label>
-            <label className="flex items-center gap-3 w-full bg-white/[0.04] border border-dashed border-white/[0.15] hover:border-[#F47B35]/50 rounded-xl px-4 py-4 cursor-pointer transition group">
+            <label className={`flex items-center gap-3 w-full bg-white/[0.04] border border-dashed rounded-xl px-4 py-4 transition group ${
+              alreadyUploadedForType
+                ? 'border-white/[0.07] opacity-40 cursor-not-allowed'
+                : 'border-white/[0.15] hover:border-[#F47B35]/50 cursor-pointer'
+            }`}>
               <Upload size={18} className="text-gray-500 group-hover:text-[#F47B35] transition flex-shrink-0" />
               <span className="text-sm text-gray-500 group-hover:text-gray-300 transition truncate">
                 {file ? file.name : 'Click to select file…'}
@@ -140,6 +155,7 @@ export default function DocumentsPage() {
                 ref={fileRef}
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
+                disabled={alreadyUploadedForType}
                 className="hidden"
                 onChange={e => {
                   setFile(e.target.files?.[0] ?? null)
@@ -171,7 +187,7 @@ export default function DocumentsPage() {
 
           <button
             onClick={handleUpload}
-            disabled={!file || uploading || (docType === 'other' && !docLabel.trim())}
+            disabled={!file || uploading || alreadyUploadedForType || (docType === 'other' && !docLabel.trim())}
             className="mt-4 w-full md:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-40 transition hover:from-[#FF9A5C] hover:to-[#F47B35]"
           >
             {uploading ? 'Uploading…' : 'Upload Document'}

@@ -6,7 +6,7 @@ from typing import Optional
 from app.core.database import get_db
 from app.api.dependencies.auth import get_current_user
 from app.models.user import User
-from app.models.employee_document import EmployeeDocument, EMPLOYEE_DOC_TYPES
+from app.models.employee_document import EmployeeDocument, EMPLOYEE_DOC_TYPES, DOC_TYPE_LABELS
 from app.core.storage import upload_file
 from app.core.permissions import validate_document_upload
 
@@ -57,6 +57,20 @@ async def upload_document(
             status_code=400,
             detail=f"Invalid doc_type. Allowed: {', '.join(EMPLOYEE_DOC_TYPES)}",
         )
+
+    # One document per type (except "other", which is free-form/multi-purpose) —
+    # the employee must delete the existing one before uploading a replacement.
+    if doc_type != "other":
+        existing = db.query(EmployeeDocument).filter(
+            EmployeeDocument.user_id == current_user.id,
+            EmployeeDocument.doc_type == doc_type,
+        ).first()
+        if existing:
+            label = DOC_TYPE_LABELS.get(doc_type, doc_type)
+            raise HTTPException(
+                status_code=400,
+                detail=f"You've already uploaded a {label}. Delete it first if you want to upload a new one.",
+            )
 
     data = await file.read()
     if len(data) > MAX_DOC_SIZE_MB * 1024 * 1024:
