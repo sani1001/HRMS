@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDelayedLoading } from '../hooks/useDelayedLoading'
-import { User, MapPin, Pencil, Phone, Mail, Calendar, Building2, Briefcase, HeartHandshake } from 'lucide-react'
+import { User, MapPin, Pencil, Phone, Mail, Calendar, Building2, Briefcase, HeartHandshake, UserCircle2 } from 'lucide-react'
 import { api } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type { User as IUser, EmployeeProfile } from '../types'
@@ -112,12 +112,13 @@ export default function ProfileViewPage() {
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
-                  <InfoRow icon={Mail}      label="Email"           value={user.email} />
-                  <InfoRow icon={Phone}     label="Phone"           value={profile?.phone} />
-                  <InfoRow icon={Calendar}  label="Date of Birth"   value={profile?.date_of_birth} />
-                  <InfoRow icon={Building2} label="Department"      value={profile?.department} />
-                  <InfoRow icon={Briefcase} label="Designation"     value={profile?.designation} />
-                  <InfoRow icon={Calendar}  label="Date of Joining" value={profile?.date_of_joining} />
+                  <InfoRow icon={Mail}        label="Email"           value={user.email} />
+                  <InfoRow icon={Phone}       label="Phone"           value={profile?.phone} />
+                  <InfoRow icon={UserCircle2} label="Gender"          value={profile?.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : null} />
+                  <InfoRow icon={Calendar}    label="Date of Birth"   value={profile?.date_of_birth} />
+                  <InfoRow icon={Building2}   label="Department"      value={profile?.department} />
+                  <InfoRow icon={Briefcase}   label="Designation"     value={profile?.designation} />
+                  <InfoRow icon={Calendar}    label="Date of Joining" value={profile?.date_of_joining} />
                 </div>
                 {(profile?.emergency_contact_name || profile?.emergency_contact_phone) && (
                   <div className="mt-4 pt-4 border-t border-white/[0.04]">
