@@ -103,14 +103,17 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         LeaveBalance.year == year,
     ).first()
     if not balance:
+        # Carry-forward is independent of this year's fresh accrual — even an
+        # employee on probation this year (earned_total forced to 0) should
+        # still receive whatever unused earned leave they already had banked
+        # from last year.
         carry_forward = 0
-        if earned_total > 0:
-            prev = db.query(LeaveBalance).filter(
-                LeaveBalance.user_id == user.id,
-                LeaveBalance.year == year - 1,
-            ).first()
-            if prev:
-                carry_forward = max(0, prev.paid_total - prev.paid_used)
+        prev = db.query(LeaveBalance).filter(
+            LeaveBalance.user_id == user.id,
+            LeaveBalance.year == year - 1,
+        ).first()
+        if prev:
+            carry_forward = max(0, prev.paid_total - prev.paid_used)
         balance = LeaveBalance(
             user_id=user.id, year=year,
             casual_total=casual_total, casual_used=0,
