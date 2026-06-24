@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { CheckCircle2, XCircle, ChevronDown, FileText, ExternalLink } from 'lucide-react'
+import { CheckCircle2, XCircle, ChevronDown, FileText, ExternalLink, RefreshCw } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface LeaveRecord {
@@ -34,6 +34,16 @@ interface EmployeeLeaveBalance {
   paid_remaining: number
 }
 
+interface CarryForwardResult {
+  year: number
+  source_year: number
+  employees_checked: number
+  balances_created: number
+  balances_already_existed: number
+  total_days_carried_forward: number
+  details: { user_id: number; employee_name: string; days_carried_forward: number }[]
+}
+
 const STATUS_STYLES: Record<string, string> = {
   pending: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
   approved: 'text-green-400 bg-green-500/10 border-green-500/20',
@@ -52,6 +62,9 @@ export default function HRLeavesPage() {
   // Leave balances state
   const [balances, setBalances] = useState<EmployeeLeaveBalance[]>([])
   const [loadingBalances, setLoadingBalances] = useState(false)
+  const [carryingForward, setCarryingForward] = useState(false)
+  const [carryForwardResult, setCarryForwardResult] = useState<CarryForwardResult | null>(null)
+  const [carryForwardError, setCarryForwardError] = useState('')
 
   const loadLeaves = (s: string) => {
     setLoadingLeaves(true)
@@ -68,6 +81,21 @@ export default function HRLeavesPage() {
       .then(setBalances)
       .catch(() => {})
       .finally(() => setLoadingBalances(false))
+  }
+
+  const runCarryForward = async () => {
+    setCarryingForward(true)
+    setCarryForwardError('')
+    setCarryForwardResult(null)
+    try {
+      const result = await api.post<CarryForwardResult>('/hr/leave-balances/carry-forward')
+      setCarryForwardResult(result)
+      loadBalances()
+    } catch (e: unknown) {
+      setCarryForwardError(e instanceof Error ? e.message : 'Failed to carry forward leave balances')
+    } finally {
+      setCarryingForward(false)
+    }
   }
 
   useEffect(() => { loadLeaves(filter) }, [filter])
@@ -189,15 +217,54 @@ export default function HRLeavesPage() {
         {/* ── Leave Balances tab ── */}
         {tab === 'balances' && (
           <>
-            <div className="flex items-center justify-between mb-5">
+            <div className="flex items-center justify-between mb-5 gap-3 flex-wrap">
               <span className="text-xs text-gray-500">{balances.length} employee{balances.length !== 1 ? 's' : ''}</span>
-              <button
-                onClick={loadBalances}
-                className="text-xs text-gray-500 hover:text-[#F47B35] transition"
-              >
-                Refresh
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={runCarryForward}
+                  disabled={carryingForward}
+                  className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border border-[#F47B35]/30 text-[#F47B35] hover:bg-[#F47B35]/10 transition disabled:opacity-50"
+                >
+                  <RefreshCw size={12} className={carryingForward ? 'animate-spin' : ''} />
+                  {carryingForward ? 'Carrying forward…' : 'Carry Forward Earned Leave'}
+                </button>
+                <button
+                  onClick={loadBalances}
+                  className="text-xs text-gray-500 hover:text-[#F47B35] transition"
+                >
+                  Refresh
+                </button>
+              </div>
             </div>
+
+            {carryForwardError && (
+              <div className="mb-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+                {carryForwardError}
+              </div>
+            )}
+
+            {carryForwardResult && (
+              <div className="mb-4 px-4 py-3 rounded-xl bg-green-500/10 border border-green-500/20 text-xs space-y-1">
+                <p className="text-green-400 font-semibold">
+                  Carry-forward for {carryForwardResult.year} (from {carryForwardResult.source_year}) complete.
+                </p>
+                <p className="text-gray-400">
+                  {carryForwardResult.employees_checked} employee{carryForwardResult.employees_checked !== 1 ? 's' : ''} checked ·{' '}
+                  {carryForwardResult.balances_created} new balance{carryForwardResult.balances_created !== 1 ? 's' : ''} created ·{' '}
+                  {carryForwardResult.balances_already_existed} already existed (skipped) ·{' '}
+                  <span className="text-green-400 font-semibold">{carryForwardResult.total_days_carried_forward} day(s) carried forward</span>
+                </p>
+                {carryForwardResult.details.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5">
+                    {carryForwardResult.details.map(d => (
+                      <li key={d.user_id} className="text-gray-500">
+                        {d.employee_name}: <span className="text-gray-300">{d.days_carried_forward} day(s)</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
               {showLoadingBalances ? (

@@ -144,6 +144,16 @@ def get_employee_leave_balance(
     return hr_service.get_employee_leave_balance(user_id, year or _dt.now().year, db)
 
 
+@router.post("/leave-balances/carry-forward")
+def carry_forward_leave_balances(
+    year: Optional[int] = Query(None, description="Target year (defaults to current year)"),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from datetime import datetime as _dt
+    return hr_service.carry_forward_leave_balances(year or _dt.now().year, db)
+
+
 class BalanceAdjust(BaseModel):
     leave_type: str
     field: str

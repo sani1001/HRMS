@@ -387,6 +387,54 @@ def get_employee_leave_balance(user_id: int, year: int, db: Session) -> dict:
     return {"user_id": emp.id, "employee_name": f"{emp.first_name} {emp.last_name}", **balance_dict(bal)}
 
 
+def carry_forward_leave_balances(year: int, db: Session) -> dict:
+    """Materialize `year`'s leave balance for every active employee, applying
+    carry-forward of unused earned leave from `year - 1` where applicable.
+
+    Idempotent: an employee whose `year` balance already exists is left
+    untouched (carry-forward is only ever computed once, at the moment the
+    balance row is first created)."""
+    if year > date.today().year:
+        raise HTTPException(status_code=400, detail="Cannot carry forward into a year that hasn't started yet.")
+
+    employees = db.query(User).filter(
+        User.is_system == False, User.role != "admin", User.is_active == True,  # noqa: E712
+    ).all()
+
+    newly_created = 0
+    already_existed = 0
+    total_days_carried = 0
+    details = []
+
+    for emp in employees:
+        existing = db.query(LeaveBalance).filter(
+            LeaveBalance.user_id == emp.id, LeaveBalance.year == year,
+        ).first()
+        balance = get_or_create_balance(emp, year, db)
+        carried = getattr(balance, "paid_carry_forward", 0) or 0
+        if existing:
+            already_existed += 1
+        else:
+            newly_created += 1
+            total_days_carried += carried
+            if carried > 0:
+                details.append({
+                    "user_id": emp.id,
+                    "employee_name": f"{emp.first_name} {emp.last_name}",
+                    "days_carried_forward": carried,
+                })
+
+    return {
+        "year": year,
+        "source_year": year - 1,
+        "employees_checked": len(employees),
+        "balances_created": newly_created,
+        "balances_already_existed": already_existed,
+        "total_days_carried_forward": total_days_carried,
+        "details": details,
+    }
+
+
 def adjust_leave_balance(user_id: int, year: int, leave_type: str, field: str, value: int, db: Session) -> dict:
     emp = db.query(User).filter(User.id == user_id).first()
     if not emp:
