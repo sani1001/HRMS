@@ -22,6 +22,9 @@ SUPER_ADMIN_ROLES  = frozenset({"product_owner", "admin"})
 # Roles that HR is allowed to assign (cannot escalate beyond these)
 HR_ASSIGNABLE_ROLES = frozenset({"employee", "intern"})
 
+# Roles allowed to change an employee's gender once it has been set once.
+GENDER_EDIT_ROLES = frozenset({"hr", "admin", "product_owner"})
+
 
 # ── IT ticket ────────────────────────────────────────────────────────────────
 

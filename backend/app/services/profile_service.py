@@ -2,10 +2,12 @@
 Profile Service — get, update employee profiles.
 """
 
+from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.employee_profile import EmployeeProfile
+from app.core.permissions import GENDER_EDIT_ROLES
 
 
 def get_or_create_profile(user: User, db: Session) -> EmployeeProfile:
@@ -25,6 +27,8 @@ def update_profile(user: User, data: dict, db: Session) -> EmployeeProfile:
             if value:
                 setattr(user, name_field, value)
     profile = get_or_create_profile(user, db)
+    if "gender" in data and profile.gender and user.role not in GENDER_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Gender is locked once set. Contact HR to update it.")
     for field, value in data.items():
         setattr(profile, field, value)
     db.commit()
