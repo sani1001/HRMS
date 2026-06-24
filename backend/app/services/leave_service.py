@@ -91,15 +91,12 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         sick_total = SICK_PROBATION
         earned_total = 0   # Earned leave is not granted until probation is completed
     else:
-        joining_date = get_joining_date(user, db)
-        if joining_date:
-            confirmation_date = get_probation_end(joining_date)
-            # Policy Rule D: pro-rata casual & sick based on confirmation month
-            casual_total = max(1, _prorata(CASUAL_LEAVE_TOTAL, confirmation_date, year))
-            sick_total = max(1, _prorata(SICK_LEAVE_TOTAL, confirmation_date, year))
-        else:
-            casual_total = CASUAL_LEAVE_TOTAL
-            sick_total = SICK_LEAVE_TOTAL
+        # Once probation is complete, casual/sick jump straight to the full
+        # annual entitlement — pro-rating these the same way earned leave is
+        # pro-rated could make the post-probation total smaller than the
+        # probation total, which makes no sense. Only earned leave is pro-rated.
+        casual_total = CASUAL_LEAVE_TOTAL
+        sick_total = SICK_LEAVE_TOTAL
         earned_total = earned_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
@@ -127,11 +124,13 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         db.refresh(balance)
     else:
         changed = False
-        # Upgrade casual/sick when employee transitions out of probation
-        if balance.casual_total != casual_total and balance.casual_total < casual_total:
+        # Keep casual/sick totals in sync with current probation status (e.g. when
+        # an employee transitions out of probation, or date_of_joining is corrected
+        # after the balance row was first created with stale totals).
+        if balance.casual_total != casual_total:
             balance.casual_total = casual_total
             changed = True
-        if balance.sick_total != sick_total and balance.sick_total < sick_total:
+        if balance.sick_total != sick_total:
             balance.sick_total = sick_total
             changed = True
         carry_forward = getattr(balance, "paid_carry_forward", 0) or 0
