@@ -164,6 +164,29 @@ function MiniCalendar({ selected, onChange, blocked = new Set<string>(), maxDays
   )
 }
 
+function todayStr(): string {
+  const n = new Date()
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+}
+
+function weekdaysInRange(fromStr: string, toStr: string, blocked: Set<string>): string[] {
+  if (!fromStr || !toStr) return []
+  const start = new Date(`${fromStr}T00:00:00`)
+  const end = new Date(`${toStr}T00:00:00`)
+  if (end < start) return []
+  const today = todayStr()
+  const days: string[] = []
+  for (const d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+    const dow = d.getDay()
+    if (dow === 0 || dow === 6) continue   // skip Saturday & Sunday
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    if (key < today) continue              // skip past dates
+    if (blocked.has(key)) continue          // skip dates already applied for
+    days.push(key)
+  }
+  return days
+}
+
 function getBlockedDates(leaves: LeaveRecord[]): Set<string> {
   const blocked = new Set<string>()
   const activeStatuses = new Set(['pending', 'approved', 'pm_approved'])
@@ -198,6 +221,8 @@ export default function LeavePage() {
   const [showApply, setShowApply] = useState(false)
   const [applyForm, setApplyForm] = useState({ type: 'casual', reason: '', destination: '' })
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set())
+  const [rangeFrom, setRangeFrom] = useState('')
+  const [rangeTo, setRangeTo] = useState('')
   const [floatingPreset, setFloatingPreset] = useState<HolidayEntry | null>(null)
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [balance, setBalance] = useState<LeaveBalance | null>(null)
@@ -296,6 +321,7 @@ export default function LeavePage() {
       setShowApply(false)
       setApplyForm({ type: 'casual', reason: '', destination: '' })
       setSelectedDates(new Set())
+      setRangeFrom(''); setRangeTo('')
       setDocumentUrl(null); setDocFileName(null)
       loadLeaves()
       loadBalance()
@@ -312,6 +338,25 @@ export default function LeavePage() {
     setSelectedDates(new Set([h.date]))
     setFormError('')
     setShowApply(true)
+  }
+
+  const applyDateRange = () => {
+    setFormError('')
+    if (!rangeFrom || !rangeTo) return
+    const maxDays = applyForm.type === 'paternity' ? 3 : applyForm.type === 'maternity' ? 180 : undefined
+    const days = weekdaysInRange(rangeFrom, rangeTo, getBlockedDates(leaves))
+    if (days.length === 0) {
+      setFormError('No selectable working days in that range (weekends, past dates, and already-applied days are skipped).')
+      return
+    }
+    setSelectedDates(prev => {
+      const next = new Set(prev)
+      for (const d of days) {
+        if (maxDays !== undefined && next.size >= maxDays) break
+        next.add(d)
+      }
+      return next
+    })
   }
 
   const pending = leaves.filter(l => l.status === 'pending').length
@@ -533,7 +578,7 @@ export default function LeavePage() {
                 <h3 className="font-bold text-white">
                   {floatingPreset ? `Floating Holiday — ${floatingPreset.name}` : 'New Application'}
                 </h3>
-                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }} className="text-gray-500 hover:text-white transition">
+                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setRangeFrom(''); setRangeTo(''); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
               </div>
@@ -617,12 +662,47 @@ export default function LeavePage() {
                         </div>
                       </div>
                     ) : (
-                      <MiniCalendar
-                        selected={selectedDates}
-                        onChange={setSelectedDates}
-                        blocked={getBlockedDates(leaves)}
-                        maxDays={applyForm.type === 'paternity' ? 3 : applyForm.type === 'maternity' ? 180 : undefined}
-                      />
+                      <>
+                        <div className="flex items-end gap-2 mb-3">
+                          <div className="flex-1">
+                            <label className="block text-[9px] text-gray-600 mb-1">From</label>
+                            <input
+                              type="date"
+                              value={rangeFrom}
+                              min={todayStr()}
+                              onChange={e => setRangeFrom(e.target.value)}
+                              className="w-full bg-white/[0.04] border border-white/[0.12] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <label className="block text-[9px] text-gray-600 mb-1">To</label>
+                            <input
+                              type="date"
+                              value={rangeTo}
+                              min={rangeFrom || todayStr()}
+                              onChange={e => setRangeTo(e.target.value)}
+                              className="w-full bg-white/[0.04] border border-white/[0.12] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                            />
+                          </div>
+                          <button
+                            type="button"
+                            onClick={applyDateRange}
+                            disabled={!rangeFrom || !rangeTo}
+                            className="px-3 py-2 rounded-lg bg-[#F47B35]/10 border border-[#F47B35]/30 text-[#F47B35] text-xs font-semibold hover:bg-[#F47B35]/20 transition disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                          >
+                            Add Range
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-gray-600 mb-2">
+                          Pick a date range to select all working days in it, or click individual days below. Saturdays and Sundays are never counted.
+                        </p>
+                        <MiniCalendar
+                          selected={selectedDates}
+                          onChange={setSelectedDates}
+                          blocked={getBlockedDates(leaves)}
+                          maxDays={applyForm.type === 'paternity' ? 3 : applyForm.type === 'maternity' ? 180 : undefined}
+                        />
+                      </>
                     )}
                   </div>
 
@@ -693,7 +773,7 @@ export default function LeavePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }}
+                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setRangeFrom(''); setRangeTo(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }}
                     className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
                   >
                     Cancel
