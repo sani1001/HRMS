@@ -241,6 +241,9 @@ def update_employee(
         except ValueError:
             pass
     if data.get("date_of_joining") is not None:
+        from app.core.permissions import SENSITIVE_FIELD_EDIT_ROLES
+        if current_user.role not in SENSITIVE_FIELD_EDIT_ROLES:
+            raise HTTPException(status_code=403, detail="Date of joining can only be changed by an admin or product owner.")
         p.date_of_joining = data["date_of_joining"] or None
     if data.get("manager_id") is not None:
         p.manager_id = data["manager_id"]

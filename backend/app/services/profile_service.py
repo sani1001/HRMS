@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.employee_profile import EmployeeProfile
-from app.core.permissions import GENDER_EDIT_ROLES
+from app.core.permissions import SENSITIVE_FIELD_EDIT_ROLES
 
 
 def get_or_create_profile(user: User, db: Session) -> EmployeeProfile:
@@ -27,8 +27,10 @@ def update_profile(user: User, data: dict, db: Session) -> EmployeeProfile:
             if value:
                 setattr(user, name_field, value)
     profile = get_or_create_profile(user, db)
-    if "gender" in data and profile.gender and user.role not in GENDER_EDIT_ROLES:
-        raise HTTPException(status_code=403, detail="Gender is locked once set. Contact HR to update it.")
+    if "gender" in data and profile.gender and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Gender is locked once set. Contact an admin to update it.")
+    if "date_of_joining" in data and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Date of joining can only be set by an admin or product owner.")
     for field, value in data.items():
         setattr(profile, field, value)
     db.commit()

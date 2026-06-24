@@ -190,6 +190,9 @@ export default function ProfilePage() {
         ...(canEditHrFields && {
           department: nullify(form.department),
           designation: nullify(form.designation),
+        }),
+        // Admin/product_owner only — HR cannot change date of joining
+        ...(canEditSensitiveFields && {
           date_of_joining: nullify(form.date_of_joining),
         }),
         photo_url: nullify(form.photo_url),
@@ -253,6 +256,8 @@ export default function ProfilePage() {
   const fullName = `${user.first_name} ${user.last_name}`
   const initials = fullName.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
   const canEditHrFields = !!user.role && ['hr', 'admin', 'product_owner'].includes(user.role)
+  // Gender and date of joining are reserved for admin/product_owner — HR cannot change these.
+  const canEditSensitiveFields = !!user.role && ['admin', 'product_owner'].includes(user.role)
 
   return (
     <AppLayout title="Edit Profile">
@@ -332,13 +337,13 @@ export default function ProfilePage() {
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500">Gender</label>
-                    {form.gender && !canEditHrFields && (
+                    {form.gender && !canEditSensitiveFields && (
                       <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-amber-500/70">
-                        <Lock size={8} /> HR Managed
+                        <Lock size={8} /> Admin Managed
                       </span>
                     )}
                   </div>
-                  {form.gender && !canEditHrFields ? (
+                  {form.gender && !canEditSensitiveFields ? (
                     <div className="w-full bg-white/[0.04] border border-amber-500/20 rounded-xl px-4 py-2.5 text-sm text-gray-400 capitalize cursor-not-allowed">
                       {form.gender}
                     </div>
@@ -359,7 +364,7 @@ export default function ProfilePage() {
                 <Field label="Date of Birth" name="date_of_birth" value={form.date_of_birth ?? ''} onChange={handleChange} type="date" />
                 <Field label="Department" name="department" value={form.department ?? ''} onChange={handleChange} placeholder="e.g. Engineering" locked={!canEditHrFields} />
                 <Field label="Designation" name="designation" value={form.designation ?? ''} onChange={handleChange} placeholder="e.g. Senior Developer" locked={!canEditHrFields} />
-                <Field label="Date of Joining" name="date_of_joining" value={form.date_of_joining ?? ''} onChange={handleChange} type="date" locked={!canEditHrFields} />
+                <Field label="Date of Joining" name="date_of_joining" value={form.date_of_joining ?? ''} onChange={handleChange} type="date" locked={!canEditSensitiveFields} />
               </div>
 
               <div className="mt-6 mb-3 flex items-center gap-2">
