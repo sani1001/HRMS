@@ -38,6 +38,7 @@ interface LeaveBalance {
 }
 
 const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
+const EARNED_LEAVE_ANNUAL_QUOTA = 12   // matches PAID_LEAVE_TOTAL in backend leave_service.py
 
 function formatLeaveType(type: string): string {
   if (type === 'lop') return 'LOP'
@@ -447,6 +448,8 @@ export default function LeavePage() {
                   label: 'Earned Leave',
                   remaining: balance.paid_remaining,
                   total: balance.paid_total,
+                  displayTotal: balance.paid_total > 0 ? balance.paid_total : EARNED_LEAVE_ANNUAL_QUOTA,
+                  onProbation: balance.paid_total === 0,
                   color: balance.paid_total === 0
                     ? 'from-gray-500/10 to-gray-600/5'
                     : 'from-green-500/20 to-green-600/10',
@@ -464,38 +467,37 @@ export default function LeavePage() {
                   bar: 'bg-orange-500',
                   border: (balance.floating_remaining ?? 2) > 0 ? 'border-orange-500/20' : 'border-white/[0.07]',
                 },
-              ].map(card => (
-                <div
-                  key={card.label}
-                  className={`rounded-2xl bg-gradient-to-br ${card.color} border ${card.border} p-4`}
-                >
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{card.label}</p>
-                  {card.total === 0 ? (
-                    <p className="text-xs text-gray-500 mt-1 leading-snug">
-                      Available after 6 months of service
+              ].map(card => {
+                const displayTotal = 'displayTotal' in card ? card.displayTotal! : card.total
+                const isProbationCard = 'onProbation' in card && Boolean(card.onProbation)
+                const carryForwardDays = 'carryForward' in card ? (card.carryForward ?? 0) : 0
+                return (
+                  <div
+                    key={card.label}
+                    className={`rounded-2xl bg-gradient-to-br ${card.color} border ${card.border} p-4`}
+                  >
+                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">{card.label}</p>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-2xl font-bold text-white">{card.remaining}</span>
+                      <span className="text-xs text-gray-500">/ {displayTotal}</span>
+                    </div>
+                    <p className="text-[10px] text-gray-500 mb-2">
+                      {isProbationCard ? 'available after probation' : 'days remaining'}
                     </p>
-                  ) : (
-                    <>
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-2xl font-bold text-white">{card.remaining}</span>
-                        <span className="text-xs text-gray-500">/ {card.total}</span>
-                      </div>
-                      <p className="text-[10px] text-gray-500 mb-2">days remaining</p>
-                      {'carryForward' in card && (card.carryForward ?? 0) > 0 && (
-                        <p className="text-[10px] text-green-400 mb-1.5">
-                          incl. {card.carryForward} carried forward
-                        </p>
-                      )}
-                      <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
-                        <div
-                          className={`h-full rounded-full ${card.bar}`}
-                          style={{ width: `${Math.max(0, (card.remaining / card.total)) * 100}%` }}
-                        />
-                      </div>
-                    </>
-                  )}
-                </div>
-              ))}
+                    {carryForwardDays > 0 && (
+                      <p className="text-[10px] text-green-400 mb-1.5">
+                        incl. {carryForwardDays} carried forward
+                      </p>
+                    )}
+                    <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${card.bar}`}
+                        style={{ width: `${Math.max(0, (card.remaining / displayTotal)) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })}
             </div>
 
             <div className="mt-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">

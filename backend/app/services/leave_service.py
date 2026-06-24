@@ -89,6 +89,7 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
     if on_probation:
         casual_total = CASUAL_PROBATION
         sick_total = SICK_PROBATION
+        earned_total = 0   # Earned leave is not granted until probation is completed
     else:
         joining_date = get_joining_date(user, db)
         if joining_date:
@@ -99,7 +100,7 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         else:
             casual_total = CASUAL_LEAVE_TOTAL
             sick_total = SICK_LEAVE_TOTAL
-    earned_total = earned_leave_for_year(user, year, db)
+        earned_total = earned_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
         LeaveBalance.year == year,
@@ -133,7 +134,8 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         if balance.sick_total != sick_total and balance.sick_total < sick_total:
             balance.sick_total = sick_total
             changed = True
-        new_paid = max(balance.paid_used, earned_total)
+        carry_forward = getattr(balance, "paid_carry_forward", 0) or 0
+        new_paid = max(balance.paid_used, earned_total + carry_forward)
         if balance.paid_total != new_paid:
             balance.paid_total = new_paid
             changed = True
