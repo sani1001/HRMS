@@ -623,15 +623,25 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
         )
         comment_counts = {att_id: cnt for att_id, cnt in rows}
 
+    from app.schemas.attendance import AttendanceResponse
+
     result = []
     for u, profile in employees:
         att = att_map.get(u.id)
+        if att:
+            # A self-punched day (present/partial/still in progress) counts as
+            # present for HR's view even without an explicit HR mark — only
+            # "not marked" should mean nobody showed up and HR hasn't acted.
+            derived = AttendanceResponse.model_validate(att).status
+            display_status = "absent" if derived == "absent" else "not_marked" if derived == "not_marked" else "present"
+        else:
+            display_status = "not_marked"
         result.append({
             "user_id": u.id,
             "employee_name": f"{u.first_name} {u.last_name}",
             "department": profile.department if profile else None,
             "designation": profile.designation if profile else None,
-            "status": att.hr_status if att and att.hr_status else "not_marked",
+            "status": display_status,
             "attendance_id": att.id if att else None,
             "comments_count": comment_counts.get(att.id, 0) if att else 0,
         })

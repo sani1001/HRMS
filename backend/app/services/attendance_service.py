@@ -115,8 +115,14 @@ def get_monthly_summary(user: User, db: Session) -> dict:
         1 for d in range(1, today.day + 1)
         if date(today.year, today.month, d).weekday() < 5
     )
-    days_present = sum(1 for r in records if r.hr_status == 'present')
-    days_absent = sum(1 for r in records if r.hr_status == 'absent')
+    from app.schemas.attendance import AttendanceResponse
+    statuses = [AttendanceResponse.model_validate(r).status for r in records]
+    # A self-punched day (present/partial/still in progress today) counts as
+    # present even if HR never explicitly marked it — HR override still wins
+    # via AttendanceResponse.status, but absence of HR action shouldn't hide
+    # a real punch-in.
+    days_present = sum(1 for s in statuses if s in ('present', 'partial', 'in_progress'))
+    days_absent = sum(1 for s in statuses if s == 'absent')
     not_marked = max(0, working_days_elapsed - days_present - days_absent)
     return {
         "working_days_elapsed": working_days_elapsed,

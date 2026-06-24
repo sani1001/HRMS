@@ -1,6 +1,12 @@
 from pydantic import BaseModel, computed_field
-from datetime import date, datetime
+from datetime import date, datetime, timezone, timedelta
 from typing import Optional
+
+_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def _ist_today() -> date:
+    return datetime.now(_IST).date()
 
 
 class PunchInRequest(BaseModel):
@@ -53,6 +59,11 @@ class AttendanceResponse(BaseModel):
             return self.hr_status
         if self.punch_in:
             if not self.punch_out:
+                # Only today's still-open punch is "in progress" — a past day
+                # left open (forgotten punch-out) shouldn't stay stuck there
+                # forever. Give the benefit of the doubt and count it present.
+                if self.date < _ist_today():
+                    return 'present'
                 return 'in_progress'
             hours = self.effective_hours or 0
             if hours >= 8:
