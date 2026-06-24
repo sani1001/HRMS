@@ -61,6 +61,7 @@ def _migrate_db() -> None:
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS hr_status VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS work_mode VARCHAR",
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS upi_id VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS gender VARCHAR",
         "ALTER TABLE salary_slips ADD COLUMN IF NOT EXISTS pdf_url VARCHAR",
         "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS position VARCHAR",
         "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS offer_letter_released BOOLEAN NOT NULL DEFAULT FALSE",

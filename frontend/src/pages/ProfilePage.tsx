@@ -368,8 +368,8 @@ export default function ProfilePage() {
                 <div className="flex-1 h-px bg-white/[0.07]" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Contact Person Name" name="emergency_contact_name" value={form.emergency_contact_name ?? ''} onChange={handleChange} placeholder="e.g. Rahul Satpati" />
-                <Field label="Contact Person Phone" name="emergency_contact_phone" value={form.emergency_contact_phone ?? ''} onChange={handleChange} placeholder="+91 98765 43210" />
+                <Field label="Contact Person Name" name="emergency_contact_name" value={form.emergency_contact_name ?? ''} onChange={handleChange} placeholder="e.g. John Doe" />
+                <Field label="Contact Person Phone (optional)" name="emergency_contact_phone" value={form.emergency_contact_phone ?? ''} onChange={handleChange} placeholder="" />
               </div>
             </div>
           )}
