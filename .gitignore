@@ -12,6 +12,7 @@ frontend/.env
 
 # Environment
 .env
+.env.production
 *.env.local
 
 # Docker
