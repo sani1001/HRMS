@@ -216,15 +216,23 @@ def update_employee(
     data: dict,
     db: Session,
 ) -> dict:
-    from app.core.permissions import validate_role_assignment
+    from app.core.permissions import validate_role_assignment, SUPER_ADMIN_ROLES
     u = db.query(User).filter(User.id == user_id).first()
     if not u:
         raise HTTPException(status_code=404, detail="Employee not found")
+    # HR accounts (including one's own) are managed by admin/product owner only.
+    if u.role == "hr" and current_user.role not in SUPER_ADMIN_ROLES:
+        raise HTTPException(
+            status_code=403,
+            detail="HR account details are managed by an Admin or Product Owner.",
+        )
     if data.get("first_name") is not None:
         u.first_name = data["first_name"]
     if data.get("last_name") is not None:
         u.last_name = data["last_name"]
-    if data.get("role") is not None:
+    # The edit form echoes the current role back on every save; only treat a
+    # different value as a role assignment.
+    if data.get("role") is not None and data["role"] != u.role:
         validate_role_assignment(current_user, data["role"])
         u.role = data["role"]
 
@@ -240,7 +248,9 @@ def update_employee(
             p.date_of_birth = date.fromisoformat(data["date_of_birth"])
         except ValueError:
             pass
-    if data.get("date_of_joining") is not None:
+    # Same echo problem as role: only a value different from the stored one
+    # counts as an edit of this admin-only field.
+    if data.get("date_of_joining") is not None and data["date_of_joining"] != getattr(p, "date_of_joining", None):
         from app.core.permissions import SENSITIVE_FIELD_EDIT_ROLES
         if current_user.role not in SENSITIVE_FIELD_EDIT_ROLES:
             raise HTTPException(status_code=403, detail="Date of joining can only be changed by an admin or product owner.")
