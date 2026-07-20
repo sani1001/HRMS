@@ -322,7 +322,7 @@ export default function RegisterPage() {
             <div className="mb-5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">{errors.api}</div>
           )}
 
-          <form onSubmit={handleSubmit} noValidate>
+          <form onSubmit={handleSubmit} noValidate autoComplete="off">
 
             {/* ── EMAIL + OTP ── */}
             <div className="mb-4">
@@ -335,6 +335,7 @@ export default function RegisterPage() {
                 <div className="flex-1 relative">
                   <input
                     type="email"
+                    autoComplete="off"
                     placeholder="you@example.com"
                     value={values.email}
                     onChange={e => {
@@ -400,6 +401,7 @@ export default function RegisterPage() {
                       type="text"
                       inputMode="numeric"
                       maxLength={6}
+                      autoComplete="off"
                       placeholder="6-digit OTP"
                       value={otpValue}
                       autoFocus
@@ -455,14 +457,14 @@ export default function RegisterPage() {
                 <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
                   <User size={12} /> First Name <span className="text-red-500">*</span>
                 </label>
-                <input type="text" placeholder="First name" value={values.firstName} onChange={set('firstName')} className={inputCls(!!errors.firstName)} />
+                <input type="text" autoComplete="off" placeholder="First name" value={values.firstName} onChange={set('firstName')} className={inputCls(!!errors.firstName)} />
                 {errors.firstName && <FieldError msg={errors.firstName} />}
               </div>
               <div>
                 <label className="block text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
                   Last Name <span className="text-red-500">*</span>
                 </label>
-                <input type="text" placeholder="Last name" value={values.lastName} onChange={set('lastName')} className={inputCls(!!errors.lastName)} />
+                <input type="text" autoComplete="off" placeholder="Last name" value={values.lastName} onChange={set('lastName')} className={inputCls(!!errors.lastName)} />
                 {errors.lastName && <FieldError msg={errors.lastName} />}
               </div>
             </div>
@@ -501,6 +503,7 @@ export default function RegisterPage() {
                 <div className="relative">
                   <input
                     type={showToken ? 'text' : 'password'}
+                    autoComplete="off"
                     placeholder="Paste your access token here"
                     value={values.accessToken}
                     onChange={set('accessToken')}
@@ -518,7 +521,7 @@ export default function RegisterPage() {
                 <Lock size={12} /> Password <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <input type={showPassword ? 'text' : 'password'} placeholder="Min 8 chars, 1 uppercase, 1 number"
+                <input type={showPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Min 8 chars, 1 uppercase, 1 number"
                   value={values.password} onChange={set('password')} className={inputCls(!!errors.password) + ' pr-11'} />
                 <ToggleEye show={showPassword} onToggle={() => setShowPassword(v => !v)} />
               </div>
@@ -531,7 +534,7 @@ export default function RegisterPage() {
                 <Lock size={12} /> Confirm Password <span className="text-red-500">*</span>
               </label>
               <div className="relative">
-                <input type={showConfirm ? 'text' : 'password'} placeholder="Re-enter your password"
+                <input type={showConfirm ? 'text' : 'password'} autoComplete="new-password" placeholder="Re-enter your password"
                   value={values.confirmPassword} onChange={set('confirmPassword')} className={inputCls(!!errors.confirmPassword) + ' pr-11'} />
                 <ToggleEye show={showConfirm} onToggle={() => setShowConfirm(v => !v)} />
               </div>
