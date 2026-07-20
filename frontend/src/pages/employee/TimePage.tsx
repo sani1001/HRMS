@@ -3,19 +3,7 @@ import { Calendar, TrendingUp, Search, ChevronLeft, ChevronRight } from 'lucide-
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
-
-interface AttendanceRecord {
-  id: number
-  user_id: number
-  date: string
-  punch_in: string | null
-  punch_out: string | null
-  work_mode: 'wfh' | 'wfo' | null
-  effective_hours: number | null
-  hr_status: string | null
-  status: 'present' | 'absent' | 'partial' | 'in_progress' | 'not_marked'
-  notes: string | null
-}
+import type { AttendanceRecord } from '../../types'
 
 interface MonthlySummary {
   working_days_elapsed: number
@@ -45,6 +33,62 @@ function formatDate(iso: string): string {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-IN', {
     weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
   })
+}
+
+function formatDuration(mins: number): string {
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return `${h}h ${m}m`
+}
+
+// Standard workday is 9h (10:30 AM – 7:30 PM) — used as the "full" mark on the bar below.
+const STANDARD_DAY_MINUTES = 540
+
+function hoursLabel(r: AttendanceRecord): string {
+  if (r.effective_hours != null) return `${r.effective_hours}h`
+  if (r.punch_in && !r.punch_out && r.total_minutes) return formatDuration(r.total_minutes)
+  return '—'
+}
+
+function hoursColor(r: AttendanceRecord): string {
+  if (r.effective_hours == null) return 'text-gray-600'
+  if (r.effective_hours >= 9) return 'text-green-400'
+  if (r.effective_hours >= 5) return 'text-yellow-400'
+  return 'text-[#F47B35]'
+}
+
+/** Punch in/out stat row + a track bar showing hours worked against the 9h standard day. */
+function WorkHoursBar({ record }: { record: AttendanceRecord }) {
+  const pct = Math.min(100, ((record.total_minutes ?? 0) / STANDARD_DAY_MINUTES) * 100)
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+          <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch In</p>
+          <p className={`text-sm font-bold ${record.punch_in ? 'text-green-400' : 'text-gray-600'}`}>{fmtTime(record.punch_in)}</p>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+          <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch Out</p>
+          <p className={`text-sm font-bold ${record.punch_out ? 'text-red-400' : 'text-gray-600'}`}>{fmtTime(record.punch_out)}</p>
+        </div>
+        <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
+          <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Work Hours</p>
+          <p className={`text-sm font-bold font-mono ${hoursColor(record)}`}>{hoursLabel(record)}</p>
+        </div>
+      </div>
+      <div>
+        <div className="flex justify-between text-[10px] font-bold text-gray-500 mb-1.5">
+          <span>0h</span><span>4.5h</span><span>9h</span>
+        </div>
+        <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.06)' }}>
+          <div
+            className="h-full rounded-full transition-all"
+            style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#F47B35,#FF8C3F)' }}
+          />
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function TimePage() {
@@ -144,20 +188,7 @@ export default function TimePage() {
                   </div>
                 )}
               </div>
-              {todayRecord?.punch_in && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
-                    <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch In</p>
-                    <p className="text-sm font-bold text-green-400">{fmtTime(todayRecord.punch_in)}</p>
-                  </div>
-                  <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
-                    <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Punch Out</p>
-                    <p className={`text-sm font-bold ${todayRecord.punch_out ? 'text-red-400' : 'text-gray-600'}`}>
-                      {fmtTime(todayRecord.punch_out)}
-                    </p>
-                  </div>
-                </div>
-              )}
+              {todayRecord?.punch_in && <WorkHoursBar record={todayRecord} />}
               {todayStatus === 'not_marked' && !todayRecord?.punch_in && (
                 <p className="text-xs text-gray-500">You haven't punched in yet today.</p>
               )}
@@ -270,11 +301,14 @@ export default function TimePage() {
             </div>
           )}
           {calRecord && (
-            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-white/[0.04] border border-white/10">
-              <p className="text-sm text-gray-300 font-semibold">{formatDate(calRecord.date)}</p>
-              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${STATUS_STYLE[calRecord.status].badge}`}>
-                {STATUS_STYLE[calRecord.status].label}
-              </span>
+            <div className="rounded-xl bg-white/[0.04] border border-white/10 p-4 space-y-4">
+              <div className="flex items-center gap-3 flex-wrap">
+                <p className="text-sm text-gray-300 font-semibold">{formatDate(calRecord.date)}</p>
+                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${STATUS_STYLE[calRecord.status].badge}`}>
+                  {STATUS_STYLE[calRecord.status].label}
+                </span>
+              </div>
+              {calRecord.punch_in && <WorkHoursBar record={calRecord} />}
             </div>
           )}
         </div>
@@ -298,8 +332,8 @@ export default function TimePage() {
           ) : (
             <>
               <div className="divide-y divide-white/[0.06] rounded-xl overflow-hidden border border-white/[0.07]">
-                <div className="grid grid-cols-3 px-4 py-2 bg-white/[0.03]">
-                  {['Date', 'Day', 'Status'].map(h => (
+                <div className="grid grid-cols-4 px-4 py-2 bg-white/[0.03]">
+                  {['Date', 'Day', 'Hours', 'Status'].map(h => (
                     <span key={h} className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">{h}</span>
                   ))}
                 </div>
@@ -307,13 +341,14 @@ export default function TimePage() {
                   const s = STATUS_STYLE[r.status] ?? STATUS_STYLE['not_marked']
                   const d = new Date(r.date + 'T00:00:00')
                   return (
-                    <div key={r.id} className="grid grid-cols-3 px-4 py-3 hover:bg-white/[0.02] transition">
+                    <div key={r.id} className="grid grid-cols-4 px-4 py-3 hover:bg-white/[0.02] transition items-center">
                       <p className="text-xs font-semibold text-white">
                         {d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
                       <p className="text-xs text-gray-500">
                         {d.toLocaleDateString('en-IN', { weekday: 'long' })}
                       </p>
+                      <p className={`text-xs font-bold font-mono ${hoursColor(r)}`}>{hoursLabel(r)}</p>
                       <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${s.badge.split(' ')[0]}`}>
                         <span className={`w-2 h-2 rounded-full ${s.dot}`} />
                         {s.label}

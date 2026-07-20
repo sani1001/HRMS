@@ -248,12 +248,9 @@ def update_employee(
             p.date_of_birth = date.fromisoformat(data["date_of_birth"])
         except ValueError:
             pass
-    # Same echo problem as role: only a value different from the stored one
-    # counts as an edit of this admin-only field.
-    if data.get("date_of_joining") is not None and data["date_of_joining"] != getattr(p, "date_of_joining", None):
-        from app.core.permissions import SENSITIVE_FIELD_EDIT_ROLES
-        if current_user.role not in SENSITIVE_FIELD_EDIT_ROLES:
-            raise HTTPException(status_code=403, detail="Date of joining can only be changed by an admin or product owner.")
+    # HR manages joining dates through this endpoint (already gated to
+    # hr/product_owner); self-service edits stay blocked in profile_service.
+    if data.get("date_of_joining") is not None:
         p.date_of_joining = data["date_of_joining"] or None
     if data.get("manager_id") is not None:
         p.manager_id = data["manager_id"]
@@ -658,6 +655,15 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
     return result
 
 
+def _standard_shift_utc(target: date) -> tuple[datetime, datetime]:
+    """The standard workday HR applies when marking someone present without
+    a real punch: 10:30 AM – 7:30 PM IST (9h)."""
+    ist = timezone(timedelta(hours=5, minutes=30))
+    punch_in = datetime(target.year, target.month, target.day, 10, 30, tzinfo=ist)
+    punch_out = datetime(target.year, target.month, target.day, 19, 30, tzinfo=ist)
+    return punch_in.astimezone(timezone.utc), punch_out.astimezone(timezone.utc)
+
+
 def mark_attendance(db: Session, user_id: int, date_str: str, status: str, work_mode: str | None = None) -> dict:
     if status not in ('present', 'absent'):
         raise HTTPException(status_code=400, detail="Status must be 'present' or 'absent'")
@@ -677,8 +683,19 @@ def mark_attendance(db: Session, user_id: int, date_str: str, status: str, work_
 
     if att:
         att.hr_status = status
-        if work_mode and status == 'present':
-            att.work_mode = work_mode
+        if status == 'present':
+            if work_mode:
+                att.work_mode = work_mode
+            # Only backfill the standard shift if there's no real punch on
+            # record — never overwrite an employee's actual punch-in/out.
+            if not att.punch_in:
+                att.punch_in, att.punch_out = _standard_shift_utc(target)
+        elif att.punch_in and not att.ip_address:
+            # Flipped back to absent — clear a previously HR-auto-filled
+            # shift (no ip_address means it was never a real punch) so the
+            # day doesn't keep showing hours worked.
+            att.punch_in = None
+            att.punch_out = None
     else:
         att = Attendance(
             user_id=user_id,
@@ -687,7 +704,14 @@ def mark_attendance(db: Session, user_id: int, date_str: str, status: str, work_
             total_worked_seconds=0,
             work_mode=work_mode if status == 'present' else None,
         )
+        if status == 'present':
+            att.punch_in, att.punch_out = _standard_shift_utc(target)
         db.add(att)
+
+    att.total_worked_seconds = (
+        max(0, int((att.punch_out - att.punch_in).total_seconds()))
+        if att.punch_in and att.punch_out else 0
+    )
 
     db.commit()
     return {"user_id": user_id, "date": date_str, "status": status, "work_mode": work_mode}

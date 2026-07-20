@@ -452,8 +452,9 @@ export default function DashboardPage() {
     absent: 'Absent', not_marked: 'Not Marked',
   }
 
-  // HR-marked present without actual punch-in → treat as full day
-  const isHrMarkedPresent = attendance?.hr_status === 'present' && !attendance?.punch_in
+  // HR-marked present with no real punch (no ip_address means it was never
+  // an actual self-punch, just the auto-filled standard shift) → full day
+  const isHrMarkedPresent = attendance?.hr_status === 'present' && !attendance?.ip_address
   const trackPct = isHrMarkedPresent
     ? 100
     : Math.min(100, ((attendance?.total_minutes ?? 0) / 480) * 100)

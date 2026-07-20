@@ -22,9 +22,9 @@ SUPER_ADMIN_ROLES  = frozenset({"product_owner", "admin"})
 # Roles that HR is allowed to assign (cannot escalate beyond these)
 HR_ASSIGNABLE_ROLES = frozenset({"employee", "intern"})
 
-# Roles allowed to set or change an employee's gender (once already set) or
-# date of joining. HR can manage most profile fields, but these two are
-# reserved for product_owner / admin only.
+# Roles allowed to change a profile's gender (once already set) or the
+# date of joining via the self-service profile endpoint. HR manages joining
+# dates through the HR employees endpoint instead.
 SENSITIVE_FIELD_EDIT_ROLES = frozenset({"admin", "product_owner"})
 
 

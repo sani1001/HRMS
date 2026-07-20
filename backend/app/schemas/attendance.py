@@ -33,10 +33,12 @@ class AttendanceResponse(BaseModel):
         if self.punch_in and self.punch_out:
             diff = (self.punch_out - self.punch_in).total_seconds()
             hours = diff / 3600
-            if hours >= 5:
+            # HR-marked days use the recorded shift as-is — there's no
+            # observed break to subtract from a nominal 9h day.
+            if hours >= 5 and self.hr_status != 'present':
                 hours -= 0.5  # deduct 30-min lunch
             return round(hours, 2)
-        # HR marked as present without punch-in → treat as full day
+        # Legacy HR-marked records that predate storing explicit punch times
         if self.hr_status == 'present' and not self.punch_in:
             return 8.0
         return None
