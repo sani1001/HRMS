@@ -6,6 +6,11 @@ from app.models.user import User
 
 _IST = timezone(timedelta(hours=5, minutes=30))
 
+# Punching in from the office network (VPN/public IP) is auto-detected and
+# overrides whatever work_mode the client sent — it isn't a self-declared toggle.
+_OFFICE_IP = "122.176.66.248"
+_OFFICE_LOCATION = "Sector V, Bidhannagar, West Bengal"
+
 
 def ist_now() -> datetime:
     return datetime.now(_IST)
@@ -31,6 +36,12 @@ def punch_in(
 ) -> Attendance:
     today = ist_today()
     now = ist_now()
+
+    if ip_address == _OFFICE_IP:
+        work_mode = 'wfo'
+        location = _OFFICE_LOCATION
+    else:
+        work_mode = 'wfh'
 
     record = db.query(Attendance).filter(
         Attendance.user_id == user.id,
