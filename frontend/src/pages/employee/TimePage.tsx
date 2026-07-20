@@ -224,7 +224,7 @@ export default function TimePage() {
             </h3>
           </div>
 
-          <div className="flex gap-2 items-end">
+          <div className="flex gap-2 items-start">
             {weekData.map((d, i) => {
               const hours = d.record?.total_minutes != null ? d.record.total_minutes / 60 : null
               const pct = hours != null ? Math.min(100, (hours / 9) * 100) : 0
@@ -245,14 +245,14 @@ export default function TimePage() {
                     )}
                   </div>
                   <p className={`text-xs font-bold ${d.isToday ? 'text-[#F47B35]' : 'text-gray-400'}`}>{d.day}</p>
-                  {d.isWeekend && <p className="text-[9px] text-gray-600 leading-none">Off</p>}
+                  <p className="text-[9px] text-gray-600 leading-none h-3">{d.isWeekend ? 'Off' : ''}</p>
                 </div>
               )
             })}
           </div>
 
           <div className="flex gap-4 mt-4 text-xs text-gray-500 flex-wrap">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-400 inline-block" /> Present (9h)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-400 inline-block" /> Present</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block" /> Partial</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 inline-block" /> Absent</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block" /> In Progress</span>
