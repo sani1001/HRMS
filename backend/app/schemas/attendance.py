@@ -48,6 +48,11 @@ class AttendanceResponse(BaseModel):
     def total_minutes(self) -> Optional[int]:
         if self.punch_in and self.punch_out:
             return int((self.punch_out - self.punch_in).total_seconds() / 60)
+        if self.punch_in and not self.punch_out:
+            # Still punched in — elapsed so far, so an in-progress day shows
+            # a live-ish value instead of blank.
+            now = datetime.now(timezone.utc)
+            return max(0, int((now - self.punch_in).total_seconds() / 60))
         # HR marked as present without punch-in → full 8-hour day for progress bar
         if self.hr_status == 'present' and not self.punch_in:
             return 480
@@ -68,7 +73,7 @@ class AttendanceResponse(BaseModel):
                     return 'present'
                 return 'in_progress'
             hours = self.effective_hours or 0
-            if hours >= 8:
+            if hours >= 9:
                 return 'present'
             if hours >= 5:
                 return 'partial'

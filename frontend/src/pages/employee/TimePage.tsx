@@ -50,11 +50,30 @@ function hoursLabel(r: AttendanceRecord): string {
   return '—'
 }
 
-function hoursColor(r: AttendanceRecord): string {
-  if (r.effective_hours == null) return 'text-gray-600'
-  if (r.effective_hours >= 9) return 'text-green-400'
-  if (r.effective_hours >= 5) return 'text-yellow-400'
-  return 'text-[#F47B35]'
+// Bar/text color reflects actual completion status, not just a flat accent:
+// green only for a full 9h day or an HR mark (both resolve to status 'present'),
+// other statuses get their own color so an incomplete day doesn't read as done.
+const STATUS_BAR_COLORS: Record<string, [string, string]> = {
+  present:     ['#22c55e', '#4ade80'],
+  partial:     ['#eab308', '#facc15'],
+  absent:      ['#ef4444', '#f87171'],
+  in_progress: ['#3b82f6', '#60a5fa'],
+  not_marked:  ['rgba(255,255,255,.14)', 'rgba(255,255,255,.14)'],
+}
+
+function barGradient(status: string, direction: 'horizontal' | 'vertical'): string {
+  const [a, b] = STATUS_BAR_COLORS[status] ?? STATUS_BAR_COLORS.not_marked
+  return direction === 'horizontal' ? `linear-gradient(90deg,${a},${b})` : `linear-gradient(180deg,${b},${a})`
+}
+
+function hoursColorText(status: string): string {
+  switch (status) {
+    case 'present': return 'text-green-400'
+    case 'partial': return 'text-yellow-400'
+    case 'absent': return 'text-red-400'
+    case 'in_progress': return 'text-blue-400'
+    default: return 'text-gray-600'
+  }
 }
 
 /** Punch in/out stat row + a track bar showing hours worked against the 9h standard day. */
@@ -73,7 +92,7 @@ function WorkHoursBar({ record }: { record: AttendanceRecord }) {
         </div>
         <div className="rounded-xl bg-white/[0.04] border border-white/10 p-3 text-center">
           <p className="text-[9px] text-gray-500 uppercase tracking-widest mb-1">Work Hours</p>
-          <p className={`text-sm font-bold font-mono ${hoursColor(record)}`}>{hoursLabel(record)}</p>
+          <p className={`text-sm font-bold font-mono ${hoursColorText(record.status)}`}>{hoursLabel(record)}</p>
         </div>
       </div>
       <div>
@@ -83,7 +102,7 @@ function WorkHoursBar({ record }: { record: AttendanceRecord }) {
         <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.06)' }}>
           <div
             className="h-full rounded-full transition-all"
-            style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#F47B35,#FF8C3F)' }}
+            style={{ width: `${pct}%`, background: barGradient(record.status, 'horizontal') }}
           />
         </div>
       </div>
@@ -143,7 +162,7 @@ export default function TimePage() {
       return dayIdx === i
     })
     const status: string = record?.status ?? (i <= todayDayIndex && i < 5 ? 'not_marked' : 'none')
-    return { day, status, isToday: i === todayDayIndex, isWeekend: i >= 5 }
+    return { day, status, record, isToday: i === todayDayIndex, isWeekend: i >= 5 }
   })
 
   const todayStatus = todayRecord?.status ?? 'not_marked'
@@ -205,35 +224,38 @@ export default function TimePage() {
             </h3>
           </div>
 
-          <div className="grid grid-cols-7 gap-2">
+          <div className="flex gap-2 items-end">
             {weekData.map((d, i) => {
-              const s = STATUS_STYLE[d.status] ?? STATUS_STYLE['not_marked']
-              const bg = d.isWeekend
-                ? 'bg-white/[0.03] border-white/[0.05]'
-                : d.status === 'present'
-                ? 'bg-green-500/10 border-green-500/30'
-                : d.status === 'absent'
-                ? 'bg-red-500/10 border-red-500/20'
-                : 'bg-white/[0.04] border-white/[0.08]'
+              const hours = d.record?.total_minutes != null ? d.record.total_minutes / 60 : null
+              const pct = hours != null ? Math.min(100, (hours / 9) * 100) : 0
+              const showBar = !d.isWeekend && d.status !== 'none'
               return (
-                <div
-                  key={i}
-                  className={`rounded-xl border p-3 text-center transition ${bg} ${d.isToday ? 'ring-1 ring-[#F47B35]/50' : ''}`}
-                >
-                  <p className={`text-xs font-bold mb-2 ${d.isToday ? 'text-[#F47B35]' : 'text-gray-400'}`}>{d.day}</p>
-                  {d.isWeekend ? (
-                    <p className="text-[10px] text-gray-600">Off</p>
-                  ) : (
-                    <span className={`inline-block w-2.5 h-2.5 rounded-full ${s.dot}`} />
-                  )}
+                <div key={i} className="flex-1 flex flex-col items-center gap-1.5">
+                  <span className="text-[9px] font-bold text-gray-400 leading-none h-3">
+                    {showBar ? (hours != null ? `${Math.round(hours * 10) / 10}h` : '—') : ''}
+                  </span>
+                  <div className="w-full rounded-t-md overflow-hidden" style={{ height: '72px', background: 'rgba(255,255,255,.04)' }}>
+                    {showBar && (
+                      <div className="w-full h-full flex items-end">
+                        <div
+                          className="w-full rounded-t-md transition-all"
+                          style={{ height: `${Math.max(pct, 4)}%`, background: barGradient(d.status, 'vertical') }}
+                        />
+                      </div>
+                    )}
+                  </div>
+                  <p className={`text-xs font-bold ${d.isToday ? 'text-[#F47B35]' : 'text-gray-400'}`}>{d.day}</p>
+                  {d.isWeekend && <p className="text-[9px] text-gray-600 leading-none">Off</p>}
                 </div>
               )
             })}
           </div>
 
           <div className="flex gap-4 mt-4 text-xs text-gray-500 flex-wrap">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-400 inline-block" /> Present</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-400 inline-block" /> Present (9h)</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block" /> Partial</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 inline-block" /> Absent</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block" /> In Progress</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-gray-600 inline-block" /> Not Marked</span>
           </div>
         </div>
@@ -348,7 +370,7 @@ export default function TimePage() {
                       <p className="text-xs text-gray-500">
                         {d.toLocaleDateString('en-IN', { weekday: 'long' })}
                       </p>
-                      <p className={`text-xs font-bold font-mono ${hoursColor(r)}`}>{hoursLabel(r)}</p>
+                      <p className={`text-xs font-bold font-mono ${hoursColorText(r.status)}`}>{hoursLabel(r)}</p>
                       <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${s.badge.split(' ')[0]}`}>
                         <span className={`w-2 h-2 rounded-full ${s.dot}`} />
                         {s.label}

@@ -533,7 +533,7 @@ export default function DashboardPage() {
                 { k: 'PUNCH OUT', v: formatTime(attendance?.punch_out ?? null), color: hasPunchedOut ? 'text-red-400' : 'text-gray-600' },
                 { k: 'WORK HOURS',
                   v: attendance?.effective_hours != null ? `${attendance.effective_hours}h` : hasPunchedIn && !hasPunchedOut && attendance?.total_minutes ? formatDuration(attendance.total_minutes) : '—',
-                  color: attendance?.effective_hours == null ? 'text-gray-600' : attendance.effective_hours >= 8 ? 'text-green-400' : attendance.effective_hours >= 5 ? 'text-yellow-400' : 'text-[#F47B35]',
+                  color: attendance?.effective_hours == null ? 'text-gray-600' : attendance.effective_hours >= 9 ? 'text-green-400' : attendance.effective_hours >= 5 ? 'text-yellow-400' : 'text-[#F47B35]',
                 },
               ].map(stat => (
                 <div key={stat.k} className="rounded-xl border border-white/[0.07] p-4 text-center" style={{ background: '#0f1422' }}>
