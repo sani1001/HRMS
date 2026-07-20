@@ -38,9 +38,15 @@ class AttendanceResponse(BaseModel):
             if hours >= 5 and self.hr_status != 'present':
                 hours -= 0.5  # deduct 30-min lunch
             return round(hours, 2)
-        # Legacy HR-marked records that predate storing explicit punch times
+        if self.punch_in and not self.punch_out and self.date < _ist_today():
+            # Forgotten punch-out on a past day — status below gives the
+            # benefit of the doubt and counts it present, so the hours
+            # shown must match a real day (9h), not the raw gap to "now"
+            # (which could span days and read as a nonsensical 99h+).
+            return 9.0
+        # HR marked present without any real punch on record (legacy or override)
         if self.hr_status == 'present' and not self.punch_in:
-            return 8.0
+            return 9.0
         return None
 
     @computed_field
@@ -49,13 +55,14 @@ class AttendanceResponse(BaseModel):
         if self.punch_in and self.punch_out:
             return int((self.punch_out - self.punch_in).total_seconds() / 60)
         if self.punch_in and not self.punch_out:
-            # Still punched in — elapsed so far, so an in-progress day shows
-            # a live-ish value instead of blank.
+            if self.date < _ist_today():
+                return 540  # forgotten punch-out on a past day — see effective_hours
+            # Still punched in today — elapsed so far, so an in-progress day
+            # shows a live-ish value instead of blank.
             now = datetime.now(timezone.utc)
             return max(0, int((now - self.punch_in).total_seconds() / 60))
-        # HR marked as present without punch-in → full 8-hour day for progress bar
         if self.hr_status == 'present' and not self.punch_in:
-            return 480
+            return 540
         return None
 
     @computed_field
