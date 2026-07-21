@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDelayedLoading } from '../hooks/useDelayedLoading'
-import { User, MapPin, Pencil, Phone, Mail, Calendar, Building2, Briefcase, HeartHandshake, UserCircle2 } from 'lucide-react'
+import { User, MapPin, Pencil, Phone, Mail, Calendar, Building2, Briefcase, HeartHandshake, UserCircle2, Hash } from 'lucide-react'
 import { api } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type { User as IUser, EmployeeProfile } from '../types'
@@ -84,7 +84,14 @@ export default function ProfileViewPage() {
               </p>
             )}
             <p className="text-gray-500 text-xs mt-1">{user.email}</p>
-            <p className="text-[10px] text-gray-600 mt-0.5 capitalize">{user.role ?? 'Employee'}</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <p className="text-[10px] text-gray-600 capitalize">{user.role ?? 'Employee'}</p>
+              {user.employee_id && (
+                <span className="text-[10px] font-mono text-gray-500 bg-white/[0.04] px-2 py-0.5 rounded-full border border-white/[0.07]">
+                  {user.employee_id}
+                </span>
+              )}
+            </div>
           </div>
           <button
             onClick={() => navigate('/profile/edit')}
@@ -112,6 +119,7 @@ export default function ProfileViewPage() {
             ) : (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
+                  <InfoRow icon={Hash}      label="Employee ID"     value={user.employee_id} />
                   <InfoRow icon={Mail}        label="Email"           value={user.email} />
                   <InfoRow icon={Phone}       label="Phone"           value={profile?.phone} />
                   <InfoRow icon={UserCircle2} label="Gender"          value={profile?.gender ? profile.gender.charAt(0).toUpperCase() + profile.gender.slice(1) : null} />

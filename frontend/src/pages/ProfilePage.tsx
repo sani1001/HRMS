@@ -287,7 +287,14 @@ export default function ProfilePage() {
           <div className="flex-1 min-w-0">
             <h2 className="text-2xl font-bold text-white">{fullName}</h2>
             <p className="text-gray-400 text-sm mt-0.5">{form.designation || 'Employee'}{form.department ? ` · ${form.department}` : ''}</p>
-            <p className="text-gray-600 text-xs mt-1">{user.email}</p>
+            <div className="flex items-center gap-2 mt-1">
+              <p className="text-gray-600 text-xs">{user.email}</p>
+              {user.employee_id && (
+                <span className="text-[10px] font-mono text-gray-500 bg-white/[0.04] px-2 py-0.5 rounded-full border border-white/[0.07]">
+                  {user.employee_id}
+                </span>
+              )}
+            </div>
             <div className="mt-2 flex items-center gap-3">
               <button onClick={() => photoRef.current?.click()} disabled={photoUploading || photoClearing}
                 className="text-xs text-[#F47B35] hover:text-orange-300 flex items-center gap-1 transition disabled:opacity-50">
