@@ -60,6 +60,7 @@ def get_resignation_status(user_id: int, db: Session) -> Resignation | None:
 
 def withdraw_resignation(user: User, db: Session) -> Resignation:
     from app.utils.email import send_resignation_withdrawn
+    from app.services.notification_service import push as push_notif
     res = db.query(Resignation).filter(
         Resignation.user_id == user.id, Resignation.status == "accepted",
     ).first()
@@ -70,6 +71,13 @@ def withdraw_resignation(user: User, db: Session) -> Resignation:
     res.status = "withdrawn"
     res.withdrawn_at = datetime.now(timezone.utc)
     user.account_status = "active"
+    push_notif(
+        db, user.id,
+        title="Resignation Withdrawn",
+        body="Your resignation has been withdrawn and your account is active again.",
+        notif_type="resignation",
+        related_id=res.id,
+    )
     db.commit()
     db.refresh(res)
     recipients = _get_hr_pm_emails(db, exclude_user_id=user.id)
