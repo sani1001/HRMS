@@ -1,4 +1,5 @@
 import smtplib
+import threading
 import logging
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -24,25 +25,32 @@ def send_email(to: list[str], subject: str, html_body: str) -> None:
     if not settings.SMTP_HOST or not settings.SMTP_USER:
         logger.warning("SMTP not configured — skipping email to %s", to)
         return
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        # Display "Artelus IT Support <support@artelus.com>" to the recipient
-        msg["From"] = f"Artelus IT Support <{settings.SMTP_FROM}>"
-        msg["To"] = ", ".join(to)
-        msg.attach(MIMEText(html_body, "html"))
 
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
-            server.ehlo()
-            if settings.SMTP_TLS:
-                server.starttls()
-            if settings.SMTP_USER and settings.SMTP_PASSWORD:
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            # Envelope sender must be the authenticated Gmail account
-            server.sendmail(settings.SMTP_USER, to, msg.as_string())
-        logger.info("Email sent to %s: %s", to, subject)
-    except Exception as exc:
-        logger.error("Failed to send email: %s", exc)
+    def _send() -> None:
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            # Display "Artelus IT Support <support@artelus.com>" to the recipient
+            msg["From"] = f"Artelus IT Support <{settings.SMTP_FROM}>"
+            msg["To"] = ", ".join(to)
+            msg.attach(MIMEText(html_body, "html"))
+
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT) as server:
+                server.ehlo()
+                if settings.SMTP_TLS:
+                    server.starttls()
+                if settings.SMTP_USER and settings.SMTP_PASSWORD:
+                    server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                # Envelope sender must be the authenticated Gmail account
+                server.sendmail(settings.SMTP_USER, to, msg.as_string())
+            logger.info("Email sent to %s: %s", to, subject)
+        except Exception as exc:
+            logger.error("Failed to send email: %s", exc)
+
+    # SMTP handshake to Gmail alone takes ~1.5s+; this is called synchronously
+    # from request handlers (leave/resignation/claim submissions etc.), so
+    # send on a background thread instead of blocking the HTTP response.
+    threading.Thread(target=_send, daemon=True).start()
 
 
 def send_missed_punchout_alert(

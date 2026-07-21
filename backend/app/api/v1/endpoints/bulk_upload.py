@@ -60,6 +60,7 @@ def send_bulk_otp(
         email,
         "Bulk Employee Upload OTP — Artelus HRM",
         otp_email_html(otp),
+        background=False,
     )
     if not sent:
         raise HTTPException(status_code=503, detail="Failed to send OTP email. Please check SMTP configuration.")

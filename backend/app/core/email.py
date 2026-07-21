@@ -1,4 +1,5 @@
 import smtplib
+import threading
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import logging
@@ -10,28 +11,44 @@ def _action_btn(url: str, label: str) -> str:
 logger = logging.getLogger(__name__)
 
 
-def send_email(to: str, subject: str, html_body: str) -> bool:
+def send_email(to: str, subject: str, html_body: str, background: bool = True) -> bool:
+    """
+    Send an email. The Gmail SMTP handshake alone (connect+STARTTLS+login)
+    takes ~1.5s+, and this is called synchronously from request handlers, so
+    by default the actual send happens on a background thread and the
+    request isn't held up waiting on it. Pass background=False for the rare
+    case where the caller needs a real synchronous success/failure signal
+    (e.g. reporting "OTP email failed to send" back to the user).
+    """
     if not settings.SMTP_HOST or not settings.SMTP_USER or not settings.SMTP_PASSWORD:
         logger.warning("SMTP not configured — skipping email to %s", to)
         return False
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        msg["From"] = f"Artelus HRM <{settings.SMTP_FROM}>"
-        msg["To"] = to
-        msg.attach(MIMEText(html_body, "html", "utf-8"))
 
-        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as smtp:
-            if settings.SMTP_TLS:
-                smtp.starttls()
-            smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-            # Use SMTP_USER as envelope sender (required by Gmail); SMTP_FROM shows in the display header
-            smtp.sendmail(settings.SMTP_USER, [to], msg.as_string())
-        logger.info("Email sent to %s: %s", to, subject)
-        return True
-    except Exception as exc:
-        logger.error("Failed to send email to %s: %s", to, exc)
-        return False
+    def _send() -> bool:
+        try:
+            msg = MIMEMultipart("alternative")
+            msg["Subject"] = subject
+            msg["From"] = f"Artelus HRM <{settings.SMTP_FROM}>"
+            msg["To"] = to
+            msg.attach(MIMEText(html_body, "html", "utf-8"))
+
+            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as smtp:
+                if settings.SMTP_TLS:
+                    smtp.starttls()
+                smtp.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+                # Use SMTP_USER as envelope sender (required by Gmail); SMTP_FROM shows in the display header
+                smtp.sendmail(settings.SMTP_USER, [to], msg.as_string())
+            logger.info("Email sent to %s: %s", to, subject)
+            return True
+        except Exception as exc:
+            logger.error("Failed to send email to %s: %s", to, exc)
+            return False
+
+    if not background:
+        return _send()
+
+    threading.Thread(target=_send, daemon=True).start()
+    return True
 
 
 def _base_html(title: str, body_rows: str) -> str:

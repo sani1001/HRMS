@@ -49,7 +49,7 @@ def send_registration_otp(request: Request, payload: SendOTPRequest, db: Session
     record = EmailOTP(email=email, otp=otp, expires_at=expires_at)
     db.add(record)
     db.commit()
-    sent = send_email(email, "Your Registration OTP — Artelus HRM", otp_email_html(otp))
+    sent = send_email(email, "Your Registration OTP — Artelus HRM", otp_email_html(otp), background=False)
     if not sent:
         raise HTTPException(status_code=503, detail="Failed to send OTP email. Please check SMTP configuration.")
     return {"message": "OTP sent to your email address"}
