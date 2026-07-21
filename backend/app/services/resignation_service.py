@@ -11,11 +11,13 @@ from app.models.user import User
 from app.models.resignation import Resignation
 
 
-def _get_hr_pm_emails(db: Session) -> list[str]:
-    recipients = db.query(User).filter(
+def _get_hr_pm_emails(db: Session, exclude_user_id: int | None = None) -> list[str]:
+    q = db.query(User).filter(
         User.role.in_(["hr", "project_manager"]), User.is_active == True,  # noqa: E712
-    ).all()
-    return [u.email for u in recipients]
+    )
+    if exclude_user_id is not None:
+        q = q.filter(User.id != exclude_user_id)
+    return [u.email for u in q.all()]
 
 
 def _get_owner_emails(db: Session) -> list[str]:
@@ -37,11 +39,12 @@ def submit_resignation(user: User, reason: str, notice_days: int, db: Session) -
     db.add(res)
     db.commit()
     db.refresh(res)
-    # HR resignations go to Product Owner only — not visible to other HR users
+    # HR always sees resignations, including one from an HR/IT-manager/PM
+    # colleague — the Owner is additionally notified for those privileged
+    # roles, but HR is never excluded.
+    recipients = _get_hr_pm_emails(db, exclude_user_id=user.id)
     if user.role in ("hr", "it_manager", "project_manager"):
-        recipients = _get_owner_emails(db)
-    else:
-        recipients = _get_hr_pm_emails(db)
+        recipients += _get_owner_emails(db)
     send_resignation_notification(
         f"{user.first_name} {user.last_name}", user.email, reason, recipients
     )
@@ -69,7 +72,7 @@ def withdraw_resignation(user: User, db: Session) -> Resignation:
     user.account_status = "active"
     db.commit()
     db.refresh(res)
-    recipients = _get_hr_pm_emails(db)
+    recipients = _get_hr_pm_emails(db, exclude_user_id=user.id)
     send_resignation_withdrawn(f"{user.first_name} {user.last_name}", user.email, recipients)
     return res
 

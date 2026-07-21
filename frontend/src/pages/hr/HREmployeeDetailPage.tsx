@@ -7,6 +7,7 @@ import { ArrowLeft, FileText, Download, User, Building2, Briefcase, Phone, Calen
 
 interface EmployeeDetail {
   id: number
+  employee_id: string | null
   email: string
   first_name: string
   last_name: string
@@ -116,7 +117,14 @@ export default function HREmployeeDetailPage() {
                 </span>
               </div>
               <p className="text-sm text-gray-400 mt-0.5">{emp.email}</p>
-              <p className="text-xs text-[#F47B35] mt-1 capitalize">{emp.role.replace('_', ' ')}</p>
+              <div className="flex items-center gap-2 mt-1">
+                <p className="text-xs text-[#F47B35] capitalize">{emp.role.replace('_', ' ')}</p>
+                {emp.employee_id && (
+                  <span className="text-[10px] font-mono text-gray-500 bg-white/[0.04] px-2 py-0.5 rounded-full border border-white/[0.07]">
+                    {emp.employee_id}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 

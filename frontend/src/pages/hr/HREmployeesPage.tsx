@@ -4,9 +4,11 @@ import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
 import { Search, Edit2, PauseCircle, PlayCircle, X, ChevronDown, FolderOpen } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
+import { useAuth } from '../../context/AuthContext'
 
 interface Employee {
   id: number
+  employee_id: string | null
   email: string
   first_name: string
   last_name: string
@@ -34,13 +36,15 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default function HREmployeesPage() {
   const navigate = useNavigate()
+  const { isAdmin, isProductOwner } = useAuth()
+  const canEditEmployeeId = isAdmin || isProductOwner
   const [employees, setEmployees] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [filterRole, setFilterRole] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [editEmp, setEditEmp] = useState<Employee | null>(null)
-  const [editForm, setEditForm] = useState({ first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '', gender: '' })
+  const [editForm, setEditForm] = useState({ employee_id: '', first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '', gender: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -61,6 +65,7 @@ export default function HREmployeesPage() {
   const openEdit = (e: Employee) => {
     setEditEmp(e)
     setEditForm({
+      employee_id: e.employee_id ?? '',
       first_name: e.first_name,
       last_name: e.last_name,
       role: e.role,
@@ -78,6 +83,7 @@ export default function HREmployeesPage() {
     setSaving(true)
     try {
       await api.patch(`/hr/employees/${editEmp.id}`, {
+        ...(canEditEmployeeId ? { employee_id: editForm.employee_id || null } : {}),
         first_name: editForm.first_name,
         last_name: editForm.last_name,
         role: editForm.role,
@@ -155,7 +161,7 @@ export default function HREmployeesPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.07]">
-                    {['Employee', 'Role', 'Department', 'Status', 'Joined', 'Actions'].map(h => (
+                    {['Employee ID', 'Employee', 'Role', 'Department', 'Status', 'Joined', 'Actions'].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-[10px] font-bold tracking-widest uppercase text-gray-500">{h}</th>
                     ))}
                   </tr>
@@ -163,6 +169,7 @@ export default function HREmployeesPage() {
                 <tbody>
                   {employees.map(emp => (
                     <tr key={emp.id} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition">
+                      <td className="px-4 py-3 text-gray-400 font-mono text-xs">{emp.employee_id ?? '—'}</td>
                       <td className="px-4 py-3">
                         <button
                           onClick={() => navigate(`/hr/employees/${emp.id}`)}
@@ -228,6 +235,22 @@ export default function HREmployeesPage() {
                 <button onClick={() => setEditEmp(null)} className="text-gray-500 hover:text-white transition"><X size={18} /></button>
               </div>
               <div className="p-6 space-y-3">
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Employee ID</label>
+                  {canEditEmployeeId ? (
+                    <input
+                      value={editForm.employee_id}
+                      onChange={e => setEditForm(p => ({ ...p, employee_id: e.target.value.toUpperCase() }))}
+                      placeholder="e.g. ART001"
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white font-mono outline-none focus:border-[#F47B35]/60"
+                    />
+                  ) : (
+                    <div className="w-full bg-white/[0.02] border border-white/[0.07] rounded-xl px-3 py-2 text-sm text-gray-500 flex items-center justify-between cursor-not-allowed">
+                      <span className="font-mono">{editEmp!.employee_id ?? '—'}</span>
+                      <span className="text-[10px] text-gray-600 bg-white/[0.04] px-2 py-0.5 rounded-full">Managed by Admin</span>
+                    </div>
+                  )}
+                </div>
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     { label: 'First Name', key: 'first_name' },

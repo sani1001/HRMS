@@ -136,6 +136,8 @@ def _migrate_db() -> None:
             created_at TIMESTAMPTZ DEFAULT NOW()
         )""",
         "CREATE INDEX IF NOT EXISTS ix_attendance_comments_attendance_id ON attendance_comments(attendance_id)",
+        "ALTER TABLE users ADD COLUMN IF NOT EXISTS employee_id VARCHAR",
+        "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_employee_id ON users(employee_id) WHERE employee_id IS NOT NULL",
     ]
     with engine.connect() as conn:
         for stmt in migrations:
@@ -192,6 +194,24 @@ def _seed_admin() -> None:
         db.close()
 
 
+def _backfill_employee_ids() -> None:
+    """Assign ART### codes to any pre-existing users that predate the column."""
+    from app.models.user import User
+    from app.services.hr_service import generate_employee_id
+
+    db = SessionLocal()
+    try:
+        missing = db.query(User).filter(User.employee_id.is_(None)).order_by(User.id).all()
+        for u in missing:
+            u.employee_id = generate_employee_id(db)
+            db.flush()
+        if missing:
+            db.commit()
+            logger.info("Backfilled employee_id for %d user(s)", len(missing))
+    finally:
+        db.close()
+
+
 def _seed_holidays() -> None:
     """Seed default holidays for the current year if none exist."""
     from app.models.holiday import Holiday
@@ -230,6 +250,7 @@ except Exception as _create_exc:
     logger.warning("create_all skipped (parallel-worker race — tables already exist): %s", _create_exc)
 _migrate_db()
 _seed_admin()
+_backfill_employee_ids()
 _seed_holidays()
 
 from app.core.scheduler import start_scheduler

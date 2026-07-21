@@ -46,6 +46,7 @@ def get_employee(user_id: int, current_user: User = Depends(_hr_required), db: S
 
 
 class EmployeeUpdateRequest(BaseModel):
+    employee_id: Optional[str] = None
     first_name: Optional[str] = None
     last_name: Optional[str] = None
     role: Optional[str] = None

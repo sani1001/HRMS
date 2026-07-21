@@ -158,7 +158,10 @@ def bulk_upload_employees(
                 username = f"{username_base}{suffix}"
                 suffix += 1
 
+            from app.services.hr_service import generate_employee_id
+
             new_user = User(
+                employee_id=generate_employee_id(db),
                 email=row_email.lower(),
                 username=username,
                 first_name=first_name,

@@ -102,11 +102,11 @@ export default function LoginPage() {
             {/* Username */}
             <div className="mb-5">
               <label className="block text-[11px] font-bold tracking-[0.18em] uppercase text-gray-400 mb-2">
-                Username or Email
+                Employee ID or Email
               </label>
               <input
                 type="text"
-                placeholder="Enter your username or email"
+                placeholder="e.g. ART001 or you@example.com"
                 value={username}
                 onChange={e => { setUsername(e.target.value); setErrors(p => ({ ...p, username: undefined })) }}
                 className={`w-full bg-[#1e293b] border rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none transition

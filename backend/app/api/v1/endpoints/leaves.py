@@ -110,6 +110,14 @@ def apply_leave_route(
     if lv.leave_type == "office_tour" and data.destination:
         reason_for_email = f"Destination: {data.destination.strip()} | {data.reason}"
 
+    from app.services.notification_service import push as push_notif
+
+    leave_type_label = lv.leave_type.replace('_', ' ').title()
+    notif_body = (
+        f"{employee_name} applied for {leave_type_label} leave "
+        f"({lv.start_date.isoformat()} to {lv.end_date.isoformat()})."
+    )
+
     subject_prefix = "Sales Field Work Approval Required" if lv.leave_type == "office_tour" else "Leave Approval Required"
     if pm:
         if immediate_manager and immediate_manager.email and immediate_manager.id != pm.id:
@@ -118,21 +126,29 @@ def apply_leave_route(
                 f"Leave Request — {employee_name} (FYI)",
                 leave_manager_notify_html(employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(), lv.working_days or 1, reason_for_email),
             )
+        pm_title = f"{subject_prefix} — {employee_name}"
         send_email(
             pm.email,
-            f"{subject_prefix} — {employee_name}",
+            pm_title,
             leave_pm_action_html(employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(), lv.working_days or 1, reason_for_email),
         )
-    else:
-        hr_users = db.query(User).filter(
-            User.role.in_(("hr", "product_owner")), User.is_active == True,  # noqa: E712
-        ).all()
-        html = new_leave_request_email_html(
-            employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(),
-            lv.working_days or 1, reason_for_email,
-        )
-        for hr in hr_users:
-            send_email(hr.email, f"New {lv.leave_type.replace('_', ' ').title()} Request — {employee_name}", html)
+        push_notif(db, pm.id, title=pm_title, body=notif_body, notif_type="leave", related_id=lv.id)
+
+    # HR is always notified alongside the PM (not only as a fallback when no
+    # PM is found) — leave visibility for HR shouldn't depend on hierarchy.
+    hr_users = db.query(User).filter(
+        User.role.in_(("hr", "product_owner")), User.is_active == True,  # noqa: E712
+    ).all()
+    hr_html = new_leave_request_email_html(
+        employee_name, lv.leave_type, lv.start_date.isoformat(), lv.end_date.isoformat(),
+        lv.working_days or 1, reason_for_email,
+    )
+    for hr in hr_users:
+        hr_title = f"New {leave_type_label} Request — {employee_name}"
+        send_email(hr.email, hr_title, hr_html)
+        push_notif(db, hr.id, title=hr_title, body=notif_body, notif_type="leave", related_id=lv.id)
+
+    db.commit()
 
     return {
         "id": lv.id, "leave_type": lv.leave_type,

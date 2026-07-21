@@ -2,6 +2,7 @@ export type UserRole = 'admin' | 'director' | 'hr' | 'employee' | 'intern' | 'pr
 
 export interface User {
   id: number
+  employee_id?: string | null
   email: string
   username: string
   first_name: string

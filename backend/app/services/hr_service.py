@@ -28,6 +28,15 @@ from app.services.leave_service import (
 )
 
 
+def generate_employee_id(db: Session) -> str:
+    """Next sequential ART### code, based on the highest existing number."""
+    max_num = 0
+    for (eid,) in db.query(User.employee_id).filter(User.employee_id.isnot(None)):
+        if eid and eid.startswith("ART") and eid[3:].isdigit():
+            max_num = max(max_num, int(eid[3:]))
+    return f"ART{max_num + 1:03d}"
+
+
 # ── HR DASHBOARD ──────────────────────────────────────────────────────────
 
 def get_hr_dashboard(db: Session) -> dict:
@@ -164,6 +173,7 @@ def list_employees(
             continue
         result.append({
             "id": u.id,
+            "employee_id": u.employee_id,
             "email": u.email,
             "first_name": u.first_name,
             "last_name": u.last_name,
@@ -188,6 +198,7 @@ def get_employee(user_id: int, db: Session) -> dict:
     p = u.profile
     return {
         "id": u.id,
+        "employee_id": u.employee_id,
         "email": u.email,
         "first_name": u.first_name,
         "last_name": u.last_name,
@@ -226,6 +237,21 @@ def update_employee(
             status_code=403,
             detail="HR account details are managed by an Admin or Product Owner.",
         )
+    if data.get("employee_id") is not None:
+        # Employee ID is more sensitive than a name/department edit (it's a
+        # login credential) — only Admin/Product Owner may change it.
+        if current_user.role not in SUPER_ADMIN_ROLES:
+            raise HTTPException(
+                status_code=403,
+                detail="Only an Admin or Product Owner can change the Employee ID.",
+            )
+        new_id = data["employee_id"].strip().upper()
+        if not new_id:
+            raise HTTPException(status_code=400, detail="Employee ID cannot be empty.")
+        clash = db.query(User).filter(User.employee_id == new_id, User.id != user_id).first()
+        if clash:
+            raise HTTPException(status_code=400, detail=f"Employee ID {new_id} is already in use.")
+        u.employee_id = new_id
     if data.get("first_name") is not None:
         u.first_name = data["first_name"]
     if data.get("last_name") is not None:

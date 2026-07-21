@@ -40,6 +40,7 @@ class TokenResponse(BaseModel):
 
 class UserResponse(BaseModel):
     id: int
+    employee_id: Optional[str] = None
     email: str
     username: str
     first_name: str
