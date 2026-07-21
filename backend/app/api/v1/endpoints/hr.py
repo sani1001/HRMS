@@ -250,6 +250,24 @@ def mark_attendance(
     return hr_service.mark_attendance(db, data.user_id, data.date, data.status, data.work_mode)
 
 
+@router.get("/attendance/export-monthly")
+def export_monthly_attendance(
+    year: int = Query(...),
+    month: int = Query(..., ge=1, le=12),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    import calendar
+    from fastapi.responses import StreamingResponse
+    buf = hr_service.export_monthly_attendance_report(year, month, db)
+    filename = f"Attendance_{calendar.month_name[month]}_{year}.xlsx"
+    return StreamingResponse(
+        buf,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 # ── SALARY MANAGEMENT ─────────────────────────────────────────────────────
 
 @router.get("/salary/slips")

@@ -743,6 +743,156 @@ def mark_attendance(db: Session, user_id: int, date_str: str, status: str, work_
     return {"user_id": user_id, "date": date_str, "status": status, "work_mode": work_mode}
 
 
+_LEAVE_TYPE_LABELS = {
+    "sick": "Sick Leave",
+    "office_tour": "Tour",
+    "maternity": "Maternity Leave",
+    "paternity": "Paternity Leave",
+    "lop": "LOP",
+    "work_from_home": "WFH",
+}
+
+_EXPORT_STATUS_FILL = {
+    "Present": "E2F0D9",
+    "WFH": "DDEBF7",
+    "Holiday": "FCE4D6",
+    "W/O": "F2F2F2",
+    "Absent": "FFC7CE",
+}
+
+
+def _ordinal(n: int) -> str:
+    if 11 <= n % 100 <= 13:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def export_monthly_attendance_report(year: int, month: int, db: Session):
+    """
+    Build a Sr.No / Employee ID / Name x day-of-month attendance grid as an
+    .xlsx workbook, matching the legacy manual tracker format. Returns a
+    BytesIO ready to stream.
+    """
+    import calendar
+    from io import BytesIO
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
+    from openpyxl.utils import get_column_letter
+    from app.models.leave import Leave
+    from app.models.holiday import Holiday
+    from app.schemas.attendance import AttendanceResponse
+
+    first_day = date(year, month, 1)
+    days_in_month = calendar.monthrange(year, month)[1]
+    last_day = date(year, month, days_in_month)
+
+    employees = (
+        db.query(User)
+        .filter(User.is_system == False, User.role != "admin")  # noqa: E712
+        .order_by(User.employee_id)
+        .all()
+    )
+    user_ids = [u.id for u in employees]
+
+    holiday_dates = {
+        h.date for h in db.query(Holiday).filter(Holiday.year == year).all()
+    }
+
+    att_map = {
+        (a.user_id, a.date.isoformat()): a
+        for a in db.query(Attendance).filter(
+            Attendance.user_id.in_(user_ids),
+            Attendance.date >= first_day, Attendance.date <= last_day,
+        )
+    }
+
+    leave_map: dict[tuple[int, str], str] = {}
+    for lv in db.query(Leave).filter(
+        Leave.user_id.in_(user_ids), Leave.status == "approved",
+        Leave.start_date <= last_day, Leave.end_date >= first_day,
+    ):
+        d = max(lv.start_date, first_day)
+        end = min(lv.end_date, last_day)
+        while d <= end:
+            if d.weekday() < 5:
+                leave_map[(lv.user_id, d.isoformat())] = lv.leave_type
+            d += timedelta(days=1)
+
+    def day_status(user_id: int, d: date) -> str:
+        iso = d.isoformat()
+        if iso in holiday_dates:
+            return "Holiday"
+        if d.weekday() >= 5:
+            return "W/O"
+        if (user_id, iso) in leave_map:
+            return _LEAVE_TYPE_LABELS.get(leave_map[(user_id, iso)], "Leave")
+        att = att_map.get((user_id, iso))
+        if att:
+            status = AttendanceResponse.model_validate(att).status
+            if status == "absent":
+                return "Absent"
+            if status in ("present", "partial", "in_progress"):
+                return "WFH" if att.work_mode == "wfh" else "Present"
+        return ""
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = f"{calendar.month_name[month]} {year}"[:31]
+
+    bold = Font(bold=True)
+    center = Alignment(horizontal="center", vertical="center")
+    thin = Side(style="thin", color="DDDDDD")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    header_fill = PatternFill("solid", fgColor="DDEBF7")
+
+    def style_header(cell):
+        cell.font = bold
+        cell.alignment = center
+        cell.fill = header_fill
+        cell.border = border
+
+    ws.merge_cells("A1:A2"); style_header(ws["A1"]); ws["A1"] = "Sr.No"
+    ws.merge_cells("B1:B2"); style_header(ws["B1"]); ws["B1"] = "Employee ID"
+    ws.merge_cells("C1:C2"); style_header(ws["C1"]); ws["C1"] = "Name"
+    ws.column_dimensions["A"].width = 6
+    ws.column_dimensions["B"].width = 12
+    ws.column_dimensions["C"].width = 22
+
+    for day_num in range(1, days_in_month + 1):
+        d = date(year, month, day_num)
+        col = 3 + day_num
+        c1 = ws.cell(row=1, column=col, value=f"{_ordinal(day_num)} {calendar.month_name[month]}")
+        c2 = ws.cell(row=2, column=col, value=d.strftime("%A"))
+        style_header(c1)
+        style_header(c2)
+        ws.column_dimensions[get_column_letter(col)].width = 11
+
+    row_idx = 3
+    for sr, u in enumerate(employees, start=1):
+        ws.cell(row=row_idx, column=1, value=sr).alignment = center
+        ws.cell(row=row_idx, column=2, value=u.employee_id or "").alignment = center
+        ws.cell(row=row_idx, column=3, value=f"{u.first_name} {u.last_name}")
+        for day_num in range(1, days_in_month + 1):
+            d = date(year, month, day_num)
+            status = day_status(u.id, d)
+            cell = ws.cell(row=row_idx, column=3 + day_num, value=status or None)
+            cell.alignment = center
+            cell.border = border
+            fill = _EXPORT_STATUS_FILL.get(status)
+            if fill:
+                cell.fill = PatternFill("solid", fgColor=fill)
+        row_idx += 1
+
+    ws.freeze_panes = "D3"
+
+    buf = BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    return buf
+
+
 def list_all_attendance(
     db: Session,
     from_date: Optional[str] = None,

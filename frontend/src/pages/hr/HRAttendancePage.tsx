@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { ChevronLeft, ChevronRight, Check, X, Search, MessageCircle, Send, XCircle, Wifi, Home } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Check, X, Search, MessageCircle, Send, XCircle, Wifi, Home, Download } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import type { AttendanceComment } from '../../types'
 
@@ -26,6 +26,11 @@ export default function HRAttendancePage() {
   const [loading, setLoading] = useState(true)
   const [marking, setMarking] = useState<number | null>(null)
   const [search, setSearch] = useState('')
+
+  // Monthly Excel export
+  const [exportMonth, setExportMonth] = useState(() => localDateStr().slice(0, 7))
+  const [exporting, setExporting] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   // WFH/WFO selection modal state
   const [wfModal, setWfModal] = useState<{ userId: number; employeeName: string } | null>(null)
@@ -71,6 +76,19 @@ export default function HRAttendancePage() {
     if (!wfModal) return
     setWfModal(null)
     await mark(wfModal.userId, 'present', selectedMode)
+  }
+
+  const handleExport = async () => {
+    setExporting(true)
+    setExportError('')
+    try {
+      const [y, m] = exportMonth.split('-').map(Number)
+      await api.downloadFile(`/hr/attendance/export-monthly?year=${y}&month=${m}`, `Attendance_${exportMonth}.xlsx`)
+    } catch (e: unknown) {
+      setExportError(e instanceof Error ? e.message : 'Export failed')
+    } finally {
+      setExporting(false)
+    }
   }
 
   const shiftDate = (days: number) => {
@@ -163,6 +181,29 @@ export default function HRAttendancePage() {
             <input type="text" value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee…"
               className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#111827] border border-white/[0.07] text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60" />
           </div>
+        </div>
+
+        {/* Monthly Excel export */}
+        <div className="flex items-center gap-3 mb-5 flex-wrap px-4 py-3 rounded-xl bg-white/[0.02] border border-white/[0.06]">
+          <span className="text-xs font-semibold text-gray-400">Export monthly attendance</span>
+          <input
+            type="month"
+            value={exportMonth}
+            max={localDateStr().slice(0, 7)}
+            onChange={e => setExportMonth(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-[#111827] border border-white/[0.07] text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+          />
+          <button
+            onClick={handleExport}
+            disabled={exporting || !exportMonth}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white text-xs font-bold hover:from-[#FF9A5C] hover:to-[#F47B35] transition disabled:opacity-50"
+          >
+            {exporting
+              ? <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              : <Download size={13} />}
+            {exporting ? 'Preparing…' : 'Download Excel'}
+          </button>
+          {exportError && <span className="text-xs text-red-400">{exportError}</span>}
         </div>
 
         {/* Summary chips */}
