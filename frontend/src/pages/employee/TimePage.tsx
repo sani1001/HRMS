@@ -226,7 +226,9 @@ export default function TimePage() {
 
           <div className="flex gap-2 items-start">
             {weekData.map((d, i) => {
-              const hours = d.record?.total_minutes != null ? d.record.total_minutes / 60 : null
+              const hours = d.record?.effective_hours != null
+                ? d.record.effective_hours
+                : d.record?.total_minutes != null ? d.record.total_minutes / 60 : null
               const pct = hours != null ? Math.min(100, (hours / 9) * 100) : 0
               const showBar = !d.isWeekend && d.status !== 'none'
               return (
