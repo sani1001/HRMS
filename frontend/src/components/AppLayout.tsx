@@ -427,7 +427,7 @@ function NotificationBell() {
   )
 }
 
-const SIDEBAR_BG = '#000000'
+const SIDEBAR_BG = '#0d1117'
 
 export default function AppLayout({ children, title }: { children: ReactNode; title?: string }) {
   const [collapsed, setCollapsed] = useState(false)
