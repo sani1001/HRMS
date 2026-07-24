@@ -53,6 +53,7 @@ def _migrate_db() -> None:
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS role VARCHAR NOT NULL DEFAULT 'employee'",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_system BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS account_status VARCHAR NOT NULL DEFAULT 'active'",
+        "ALTER TABLE registration_tokens ADD COLUMN IF NOT EXISTS email VARCHAR NOT NULL DEFAULT ''",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS ip_address VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS location VARCHAR",
         "ALTER TABLE attendance ADD COLUMN IF NOT EXISTS notes VARCHAR",

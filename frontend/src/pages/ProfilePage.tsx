@@ -17,15 +17,17 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 ]
 
 function Field({
-  label, name, value, onChange, type = 'text', placeholder = '', disabled = false, locked = false,
+  label, name, value, onChange, type = 'text', placeholder = '', disabled = false, locked = false, required = false,
 }: {
   label: string; name: string; value: string
-  onChange: (name: string, val: string) => void; type?: string; placeholder?: string; disabled?: boolean; locked?: boolean
+  onChange: (name: string, val: string) => void; type?: string; placeholder?: string; disabled?: boolean; locked?: boolean; required?: boolean
 }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500">{label}</label>
+        <label className="block text-[10px] font-bold tracking-[0.15em] uppercase text-gray-500">
+          {label}{required && <span className="text-red-500 ml-0.5">*</span>}
+        </label>
         {locked && (
           <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-amber-500/70">
             <Lock size={8} /> HR Managed
@@ -179,6 +181,11 @@ export default function ProfilePage() {
 
   async function handleSave() {
     if (!form) return
+    if (!form.emergency_contact_name?.trim() || !form.emergency_contact_phone?.trim()) {
+      setActiveTab('personal')
+      setError('Emergency contact name and phone number are required before the profile can be updated.')
+      return
+    }
     setSaving(true); setError('')
     try {
       const nullify = (v: string | null | undefined) => v || null
@@ -380,8 +387,8 @@ export default function ProfilePage() {
                 <div className="flex-1 h-px bg-white/[0.07]" />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field label="Contact Person Name" name="emergency_contact_name" value={form.emergency_contact_name ?? ''} onChange={handleChange} placeholder="e.g. John Doe" />
-                <Field label="Contact Person Phone (optional)" name="emergency_contact_phone" value={form.emergency_contact_phone ?? ''} onChange={handleChange} placeholder="" />
+                <Field label="Contact Person Name" name="emergency_contact_name" value={form.emergency_contact_name ?? ''} onChange={handleChange} placeholder="e.g. John Doe" required />
+                <Field label="Contact Person Phone" name="emergency_contact_phone" value={form.emergency_contact_phone ?? ''} onChange={handleChange} placeholder="+91 98765 43210" required />
               </div>
             </div>
           )}

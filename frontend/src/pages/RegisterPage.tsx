@@ -6,11 +6,12 @@ import {
 } from 'lucide-react'
 import ArtelusLogo from '../components/ArtelusLogo'
 
-type Designation = 'employee' | 'intern' | 'hr' | 'product_owner' | 'project_manager' | 'it_manager'
+type Designation = 'employee' | 'intern' | 'contractor' | 'hr' | 'product_owner' | 'project_manager' | 'it_manager'
 
 const DESIGNATIONS: { value: Designation; label: string; requiresToken: boolean }[] = [
-  { value: 'employee', label: 'Employee', requiresToken: false },
-  { value: 'intern', label: 'Intern', requiresToken: false },
+  { value: 'employee', label: 'Employee', requiresToken: true },
+  { value: 'intern', label: 'Intern', requiresToken: true },
+  { value: 'contractor', label: 'Contractor', requiresToken: true },
   { value: 'hr', label: 'HR', requiresToken: true },
   { value: 'product_owner', label: 'Admin', requiresToken: true },
   { value: 'project_manager', label: 'Project Manager', requiresToken: true },

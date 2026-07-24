@@ -21,8 +21,6 @@ from app.api.dependencies.auth import get_current_user
 
 router = APIRouter()
 
-ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager", "it_manager"}
-
 
 class SendOTPRequest(BaseModel):
     email: str
@@ -97,25 +95,26 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     if otp_record.expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
         raise HTTPException(status_code=400, detail="Email verification expired. Please verify your email again.")
 
-    if payload.role in ROLES_REQUIRING_TOKEN:
-        if not payload.access_token:
-            label = payload.role.replace("_", " ").title()
-            raise HTTPException(
-                status_code=400,
-                detail=f"An access token is required to register as {label}. Contact your administrator."
-            )
-        reg_token = (
-            db.query(RegistrationToken)
-            .filter(
-                RegistrationToken.token == payload.access_token,
-                RegistrationToken.role == payload.role,
-                RegistrationToken.is_used == False,  # noqa: E712
-            )
-            .first()
+    if not payload.access_token:
+        label = payload.role.replace("_", " ").title()
+        raise HTTPException(
+            status_code=400,
+            detail=f"An access token is required to register as {label}. Contact your administrator."
         )
-        if not reg_token:
-            raise HTTPException(status_code=400, detail="Invalid or already used access token")
-        reg_token.is_used = True
+    reg_token = (
+        db.query(RegistrationToken)
+        .filter(
+            RegistrationToken.token == payload.access_token,
+            RegistrationToken.role == payload.role,
+            RegistrationToken.is_used == False,  # noqa: E712
+        )
+        .first()
+    )
+    if not reg_token:
+        raise HTTPException(status_code=400, detail="Invalid or already used access token")
+    if reg_token.email.strip().lower() != payload.email.strip().lower():
+        raise HTTPException(status_code=400, detail="This access token was not issued for this email address")
+    reg_token.is_used = True
 
     username = payload.email.split("@")[0]
     base = username

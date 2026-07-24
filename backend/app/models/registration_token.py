@@ -9,6 +9,7 @@ class RegistrationToken(Base):
     id = Column(Integer, primary_key=True, index=True)
     token = Column(String, unique=True, index=True, nullable=False)
     role = Column(String, nullable=False)  # 'hr', 'admin', 'product_owner'
+    email = Column(String, nullable=False)  # only this email may redeem the token
     label = Column(String, nullable=True)
     is_used = Column(Boolean, default=False, nullable=False)
     created_by = Column(Integer, ForeignKey("users.id"), nullable=False)

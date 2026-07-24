@@ -31,6 +31,14 @@ def update_profile(user: User, data: dict, db: Session) -> EmployeeProfile:
         raise HTTPException(status_code=403, detail="Gender is locked once set. Contact an admin to update it.")
     if "date_of_joining" in data and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
         raise HTTPException(status_code=403, detail="Date of joining can only be set by an admin or product owner.")
+
+    final_emergency_name = data.get("emergency_contact_name", profile.emergency_contact_name)
+    final_emergency_phone = data.get("emergency_contact_phone", profile.emergency_contact_phone)
+    if not (final_emergency_name and final_emergency_name.strip()):
+        raise HTTPException(status_code=400, detail="Emergency contact person's name is required.")
+    if not (final_emergency_phone and final_emergency_phone.strip()):
+        raise HTTPException(status_code=400, detail="Emergency contact phone number is required.")
+
     for field, value in data.items():
         setattr(profile, field, value)
     db.commit()

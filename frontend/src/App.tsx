@@ -13,7 +13,7 @@ import TimePage from './pages/employee/TimePage'
 import ITTicketPage from './pages/employee/ITTicketPage'
 import WelfarePage from './pages/employee/WelfarePage'
 import HREmployeeDetailPage from './pages/hr/HREmployeeDetailPage'
-import DeveloperPage from './pages/DeveloperPage'
+import AdminPage from './pages/AdminPage'
 import HRDashboardPage from './pages/hr/HRDashboardPage'
 import HREmployeesPage from './pages/hr/HREmployeesPage'
 import HRLeavesPage from './pages/hr/HRLeavesPage'
@@ -151,7 +151,7 @@ function AppRoutes() {
       <Route path="/time" element={<RequireEmployee><TimePage /></RequireEmployee>} />
       <Route path="/it-support" element={<RequireEmployee><ITTicketPage /></RequireEmployee>} />
       <Route path="/welfare" element={<RequireEmployee><WelfarePage /></RequireEmployee>} />
-      <Route path="/developer" element={<RequireAdmin><DeveloperPage /></RequireAdmin>} />
+      <Route path="/developer" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
       <Route path="/bulk-upload" element={<RequireAdminNotSystem><BulkUploadPage /></RequireAdminNotSystem>} />
       <Route path="/punch-upload" element={<RequireAdminNotSystem><ComingSoon title="Punch Data Upload" /></RequireAdminNotSystem>} />
 

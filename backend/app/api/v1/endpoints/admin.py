@@ -2,7 +2,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from app.core.database import get_db
 from app.models.user import User
 from app.models.registration_token import RegistrationToken
@@ -10,7 +10,8 @@ from app.api.dependencies.auth import get_current_user
 
 router = APIRouter()
 
-ROLES_REQUIRING_TOKEN = {"hr", "product_owner", "project_manager", "it_manager"}
+# Every self-registerable role now requires a token bound to a specific email.
+ROLES_REQUIRING_TOKEN = {"employee", "intern", "contractor", "hr", "product_owner", "project_manager", "it_manager"}
 
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:
@@ -21,6 +22,7 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
 
 class CreateTokenRequest(BaseModel):
     role: str
+    email: EmailStr
     label: Optional[str] = None
 
 
@@ -28,6 +30,7 @@ class TokenOut(BaseModel):
     id: int
     token: str
     role: str
+    email: str
     label: Optional[str]
     is_used: bool
     created_at: Optional[str]
@@ -50,6 +53,7 @@ def create_registration_token(
     token = RegistrationToken(
         token=token_value,
         role=payload.role,
+        email=payload.email.strip().lower(),
         label=payload.label,
         created_by=admin.id,
     )
@@ -60,6 +64,7 @@ def create_registration_token(
         "id": token.id,
         "token": token.token,
         "role": token.role,
+        "email": token.email,
         "label": token.label,
         "is_used": token.is_used,
         "created_at": token.created_at.isoformat() if token.created_at else None,
@@ -77,6 +82,7 @@ def list_tokens(
             "id": t.id,
             "token": t.token,
             "role": t.role,
+            "email": t.email,
             "label": t.label,
             "is_used": t.is_used,
             "created_at": t.created_at.isoformat() if t.created_at else None,
