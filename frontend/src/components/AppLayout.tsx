@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, type ReactNode } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   Home, User, Calendar, DollarSign, Clock, HelpCircle, Heart,
-  Users, CreditCard, UserPlus, Code2, DoorOpen, FileText,
+  Users, CreditCard, UserPlus, Code2, DoorOpen,
   ChevronLeft, Menu, X, LogOut, LayoutDashboard, Receipt,
   ClipboardList, Ticket, Upload, Bell, Calendar as CalendarIcon,
   CheckCircle2, Info, Fingerprint,
@@ -21,7 +21,6 @@ interface NavItem {
 const EMPLOYEE_NAV: NavItem[] = [
   { path: '/dashboard', icon: Home, label: 'Dashboard' },
   { path: '/profile', icon: User, label: 'My Profile' },
-  { path: '/documents', icon: FileText, label: 'My Documents' },
   { path: '/leave', icon: Calendar, label: 'New Application' },
   { path: '/finance', icon: DollarSign, label: 'Finance' },
   { path: '/time', icon: Clock, label: 'My Attendance' },
@@ -31,11 +30,6 @@ const EMPLOYEE_NAV: NavItem[] = [
 const WELFARE_NAV: NavItem[] = [
   { path: '/welfare', icon: Heart, label: 'Employee Welfare' },
 ]
-
-const EXIT_NAV: NavItem[] = [
-  { path: '/exit', icon: DoorOpen, label: 'Resignation' },
-]
-
 
 const PM_NAV: NavItem[] = [
   { path: '/pm/hierarchy', icon: Users, label: 'Team Hierarchy' },
@@ -255,18 +249,6 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
               </div>
             )}
 
-            {/* Exit Formality */}
-            <div className="pt-3">
-              {!isCollapsed && (
-                <p className="text-[9px] font-bold tracking-[0.2em] text-gray-600 uppercase px-3 pb-1.5">
-                  Exit
-                </p>
-              )}
-              {isCollapsed && <div className="h-px bg-white/[0.07] mx-2 mb-2" />}
-              {EXIT_NAV.map(item => (
-                <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
-              ))}
-            </div>
           </>
         )}
 

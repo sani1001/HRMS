@@ -665,6 +665,8 @@ def get_daily_attendance(db: Session, date_str: str) -> list:
             "status": display_status,
             "attendance_id": att.id if att else None,
             "comments_count": comment_counts.get(att.id, 0) if att else 0,
+            "punch_in": att.punch_in.isoformat() if att and att.punch_in else None,
+            "punch_out": att.punch_out.isoformat() if att and att.punch_out else None,
         })
     return result
 
@@ -729,6 +731,74 @@ def mark_attendance(db: Session, user_id: int, date_str: str, status: str, work_
 
     db.commit()
     return {"user_id": user_id, "date": date_str, "status": status, "work_mode": work_mode}
+
+
+def _combine_ist_to_utc(target: date, hhmm: str) -> datetime:
+    """Parse an "HH:MM" string as IST wall-clock time on `target` and return it in UTC."""
+    try:
+        hh, mm = hhmm.split(':')
+        hh, mm = int(hh), int(mm)
+        assert 0 <= hh <= 23 and 0 <= mm <= 59
+    except (ValueError, AssertionError, AttributeError):
+        raise HTTPException(status_code=400, detail="Time must be in HH:MM format")
+    ist = timezone(timedelta(hours=5, minutes=30))
+    return datetime(target.year, target.month, target.day, hh, mm, tzinfo=ist).astimezone(timezone.utc)
+
+
+def set_attendance_times(
+    db: Session,
+    user_id: int,
+    date_str: str,
+    punch_in_hhmm: str | None,
+    punch_out_hhmm: str | None,
+    editor: User,
+) -> dict:
+    """HR override to correct/backfill an employee's actual clock-in and clock-out
+    time — e.g. when they forgot to punch out. Overrides any earlier
+    present/absent flag so the derived status reflects these real times."""
+    try:
+        target = date.fromisoformat(date_str)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD")
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
+    att = db.query(Attendance).filter(
+        Attendance.user_id == user_id,
+        Attendance.date == target,
+    ).first()
+    if not att:
+        att = Attendance(user_id=user_id, date=target, total_worked_seconds=0)
+        db.add(att)
+        db.flush()
+
+    new_punch_in = _combine_ist_to_utc(target, punch_in_hhmm) if punch_in_hhmm else None
+    new_punch_out = _combine_ist_to_utc(target, punch_out_hhmm) if punch_out_hhmm else None
+    if new_punch_in and new_punch_out and new_punch_out <= new_punch_in:
+        raise HTTPException(status_code=400, detail="Clock-out time must be after clock-in time")
+
+    att.punch_in = new_punch_in
+    att.punch_out = new_punch_out
+    att.hr_status = None  # let the real times drive status instead of a stale present/absent flag
+    att.total_worked_seconds = (
+        max(0, int((att.punch_out - att.punch_in).total_seconds()))
+        if att.punch_in and att.punch_out else 0
+    )
+
+    from app.models.attendance_comment import AttendanceComment
+    db.flush()
+    db.add(AttendanceComment(
+        attendance_id=att.id,
+        user_id=editor.id,
+        comment=(
+            f"Clock-in/out manually set to {punch_in_hhmm or '—'} / {punch_out_hhmm or '—'} "
+            f"by {editor.first_name} {editor.last_name} (HR)."
+        ),
+    ))
+    db.commit()
+    return {"user_id": user_id, "date": date_str, "punch_in": punch_in_hhmm, "punch_out": punch_out_hhmm}
 
 
 _LEAVE_TYPE_LABELS = {

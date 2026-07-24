@@ -14,6 +14,14 @@ interface EmployeeAttendance {
   attendance_id: number | null
   comments_count: number
   work_mode?: string | null
+  punch_in: string | null
+  punch_out: string | null
+}
+
+function isoToLocalHHMM(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
 function localDateStr(d = new Date()): string {
@@ -35,6 +43,11 @@ export default function HRAttendancePage() {
   // WFH/WFO selection modal state
   const [wfModal, setWfModal] = useState<{ userId: number; employeeName: string } | null>(null)
   const [selectedMode, setSelectedMode] = useState<'wfo' | 'wfh'>('wfo')
+
+  // Edit clock in/out modal state
+  const [editModal, setEditModal] = useState<{ userId: number; employeeName: string; punchIn: string; punchOut: string } | null>(null)
+  const [savingTimes, setSavingTimes] = useState(false)
+  const [editError, setEditError] = useState('')
 
   // Comment modal state
   const [commentModal, setCommentModal] = useState<{ attendanceId: number; employeeName: string } | null>(null)
@@ -70,6 +83,35 @@ export default function HRAttendancePage() {
   const openPresentModal = (userId: number, employeeName: string) => {
     setSelectedMode('wfo')
     setWfModal({ userId, employeeName })
+  }
+
+  const openEditModal = (e: EmployeeAttendance) => {
+    setEditError('')
+    setEditModal({
+      userId: e.user_id,
+      employeeName: e.employee_name,
+      punchIn: isoToLocalHHMM(e.punch_in),
+      punchOut: isoToLocalHHMM(e.punch_out),
+    })
+  }
+
+  const saveTimes = async () => {
+    if (!editModal) return
+    setSavingTimes(true)
+    setEditError('')
+    try {
+      await api.patch(`/hr/attendance/${editModal.userId}/edit-times`, {
+        date,
+        punch_in: editModal.punchIn || null,
+        punch_out: editModal.punchOut || null,
+      })
+      setEditModal(null)
+      load(date)
+    } catch (e: unknown) {
+      setEditError(e instanceof Error ? e.message : 'Failed to save')
+    } finally {
+      setSavingTimes(false)
+    }
   }
 
   const confirmPresent = async () => {
@@ -244,7 +286,11 @@ export default function HRAttendancePage() {
                 <tbody>
                   {filtered.map(e => (
                     <tr key={e.user_id} className="border-b border-white/[0.04] hover:bg-white/[0.02] transition">
-                      <td className="px-4 py-3 font-semibold text-white">{e.employee_name}</td>
+                      <td className="px-4 py-3 font-semibold text-white">
+                        <button onClick={() => openEditModal(e)} className="hover:text-[#F47B35] hover:underline transition text-left" title="Edit clock in / clock out time">
+                          {e.employee_name}
+                        </button>
+                      </td>
                       <td className="px-4 py-3 text-gray-400 text-xs">{e.department ?? '—'}</td>
                       <td className="px-4 py-3 text-gray-400 text-xs">{e.designation ?? '—'}</td>
                       <td className="px-4 py-3">
@@ -323,6 +369,54 @@ export default function HRAttendancePage() {
           )}
         </div>
       </div>
+
+      {/* ── Edit Clock In / Clock Out Modal ── */}
+      {editModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
+            <div className="px-6 py-4 border-b border-white/[0.07]">
+              <h3 className="font-bold text-white">Edit Clock In / Clock Out</h3>
+              <p className="text-xs text-gray-500 mt-0.5">{editModal.employeeName} · {new Date(date + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+            </div>
+            <div className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs text-gray-400 space-y-1.5 block">
+                  Clock In
+                  <input
+                    type="time"
+                    value={editModal.punchIn}
+                    onChange={ev => setEditModal({ ...editModal, punchIn: ev.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/[0.07] text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+                  />
+                </label>
+                <label className="text-xs text-gray-400 space-y-1.5 block">
+                  Clock Out
+                  <input
+                    type="time"
+                    value={editModal.punchOut}
+                    onChange={ev => setEditModal({ ...editModal, punchOut: ev.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white/[0.05] border border-white/[0.07] text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+                  />
+                </label>
+              </div>
+              {editError && <p className="text-xs text-red-400">{editError}</p>}
+              <div className="flex gap-2 pt-1">
+                <button
+                  onClick={saveTimes}
+                  disabled={savingTimes}
+                  className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-50 transition hover:from-[#FF9A5C] hover:to-[#F47B35] flex items-center justify-center gap-2"
+                >
+                  {savingTimes ? 'Saving…' : 'Save'}
+                </button>
+                <button onClick={() => setEditModal(null)} disabled={savingTimes}
+                  className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── WFH / WFO Modal ── */}
       {wfModal && (

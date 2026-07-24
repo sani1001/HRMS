@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Search, Edit2, PauseCircle, PlayCircle, X, ChevronDown, FolderOpen } from 'lucide-react'
+import { Search, Edit2, PauseCircle, PlayCircle, X, ChevronDown } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 import { useAuth } from '../../context/AuthContext'
 
@@ -200,10 +200,6 @@ export default function HREmployeesPage() {
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5">
-                          <button onClick={() => navigate(`/hr/employees/${emp.id}`)}
-                            className="p-1.5 rounded-lg hover:bg-[#F47B35]/10 text-gray-400 hover:text-[#F47B35] transition" title="View Documents">
-                            <FolderOpen size={13} />
-                          </button>
                           <button onClick={() => openEdit(emp)}
                             className="p-1.5 rounded-lg hover:bg-white/[0.07] text-gray-400 hover:text-white transition" title="Edit">
                             <Edit2 size={13} />

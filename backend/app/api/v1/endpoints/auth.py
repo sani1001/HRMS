@@ -151,13 +151,9 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit("100/minute")
 def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)):
-    user = (
-        db.query(User).filter(User.username == payload.username).first()
-        or db.query(User).filter(User.email == payload.username).first()
-        or db.query(User).filter(User.employee_id == payload.username.strip().upper()).first()
-    )
+    user = db.query(User).filter(User.email == payload.username).first()
     if not user or not verify_password(payload.password, user.hashed_password):
-        raise HTTPException(status_code=401, detail="Invalid username or password")
+        raise HTTPException(status_code=401, detail="Invalid email or password")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="Account is disabled")
 

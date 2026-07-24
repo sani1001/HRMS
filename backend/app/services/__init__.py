@@ -7,7 +7,6 @@ from app.services import (  # noqa: F401
     pm_service,
     profile_service,
     reimbursement_service,
-    resignation_service,
     salary_service,
     wall_service,
 )

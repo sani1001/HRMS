@@ -74,33 +74,6 @@ def toggle_hold(user_id: int, current_user: User = Depends(_hr_required), db: Se
     return hr_service.toggle_hold(user_id, db)
 
 
-@router.get("/employees/{user_id}/documents")
-def list_employee_documents(
-    user_id: int,
-    current_user: User = Depends(_hr_required),
-    db: Session = Depends(get_db),
-):
-    from app.models.employee_document import EmployeeDocument
-    docs = (
-        db.query(EmployeeDocument)
-        .filter(EmployeeDocument.user_id == user_id)
-        .order_by(EmployeeDocument.uploaded_at.desc())
-        .all()
-    )
-    return [
-        {
-            "id": d.id,
-            "user_id": d.user_id,
-            "doc_type": d.doc_type,
-            "doc_label": d.doc_label,
-            "original_filename": d.original_filename,
-            "file_url": d.file_url,
-            "uploaded_at": d.uploaded_at.isoformat() if d.uploaded_at else None,
-        }
-        for d in docs
-    ]
-
-
 # ── LEAVE MANAGEMENT ──────────────────────────────────────────────────────
 
 @router.get("/leaves")
@@ -248,6 +221,22 @@ def mark_attendance(
     db: Session = Depends(get_db),
 ):
     return hr_service.mark_attendance(db, data.user_id, data.date, data.status, data.work_mode)
+
+
+class EditAttendanceTimesRequest(BaseModel):
+    date: str
+    punch_in: Optional[str] = None   # "HH:MM" in IST, or None to clear
+    punch_out: Optional[str] = None  # "HH:MM" in IST, or None to clear
+
+
+@router.patch("/attendance/{user_id}/edit-times")
+def edit_attendance_times(
+    user_id: int,
+    data: EditAttendanceTimesRequest,
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    return hr_service.set_attendance_times(db, user_id, data.date, data.punch_in, data.punch_out, current_user)
 
 
 @router.get("/attendance/export-monthly")

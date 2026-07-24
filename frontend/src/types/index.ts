@@ -79,41 +79,6 @@ export interface AttendanceComment {
   author_name: string
 }
 
-export interface Resignation {
-  id: number
-  user_id: number
-  status: 'pending' | 'accepted' | 'withdrawn'
-  reason: string | null
-  notice_days: number
-  submitted_at: string | null
-  accepted_at: string | null
-  notice_end_date: string | null
-  withdrawn_at: string | null
-}
-
-export interface EmployeeDocument {
-  id: number
-  user_id: number
-  doc_type: string
-  doc_label: string | null
-  original_filename: string | null
-  file_url: string
-  uploaded_at: string
-}
-
-export const EMPLOYEE_DOC_TYPES: Record<string, string> = {
-  aadhaar_card: 'Aadhaar Card',
-  voter_id: 'Voter ID',
-  pan_card: 'PAN Card',
-  driving_license: 'Driving License',
-  passport: 'Passport',
-  offer_letter_signed: 'Signed Offer Letter',
-  bank_statement: 'Bank Statement',
-  educational_certificate: 'Educational Certificate',
-  experience_letter: 'Experience Letter',
-  other: 'Other',
-}
-
 export interface TeamMember {
   id: number
   first_name: string

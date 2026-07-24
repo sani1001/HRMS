@@ -17,7 +17,7 @@ export default function LoginPage() {
 
   function validate() {
     const errs: typeof errors = {}
-    if (!username.trim()) errs.username = 'Username is required'
+    if (!username.trim()) errs.username = 'Email is required'
     if (!password) errs.password = 'Password is required'
     return errs
   }
@@ -102,11 +102,11 @@ export default function LoginPage() {
             {/* Username */}
             <div className="mb-5">
               <label className="block text-[11px] font-bold tracking-[0.18em] uppercase text-gray-400 mb-2">
-                Employee ID or Email
+                Email
               </label>
               <input
-                type="text"
-                placeholder="e.g. ART001 or you@example.com"
+                type="email"
+                placeholder="you@example.com"
                 value={username}
                 onChange={e => { setUsername(e.target.value); setErrors(p => ({ ...p, username: undefined })) }}
                 className={`w-full bg-[#1e293b] border rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 outline-none transition

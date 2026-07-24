@@ -33,7 +33,6 @@ import app.models.leave_balance  # noqa: F401
 import app.models.email_otp  # noqa: F401
 import app.models.holiday  # noqa: F401
 import app.models.wall_reaction  # noqa: F401
-import app.models.employee_document  # noqa: F401
 import app.models.form16  # noqa: F401
 import app.models.notification  # noqa: F401
 import app.models.birthday_reminder  # noqa: F401
