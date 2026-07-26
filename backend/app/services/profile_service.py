@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.employee_profile import EmployeeProfile
-from app.core.permissions import SENSITIVE_FIELD_EDIT_ROLES
+from app.core.permissions import SENSITIVE_FIELD_EDIT_ROLES, HR_FIELD_EDIT_ROLES
 
 
 def get_or_create_profile(user: User, db: Session) -> EmployeeProfile:
@@ -29,8 +29,12 @@ def update_profile(user: User, data: dict, db: Session) -> EmployeeProfile:
     profile = get_or_create_profile(user, db)
     if "gender" in data and profile.gender and data["gender"] != profile.gender and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
         raise HTTPException(status_code=403, detail="Gender is locked once set. Contact an admin to update it.")
-    if "date_of_joining" in data and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
-        raise HTTPException(status_code=403, detail="Date of joining can only be set by an admin or product owner.")
+    if "designation" in data and data["designation"] != profile.designation and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Designation can only be set by an admin or product owner.")
+    if "department" in data and data["department"] != profile.department and user.role not in HR_FIELD_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Department can only be set by HR or a product owner.")
+    if "date_of_joining" in data and user.role not in HR_FIELD_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Date of joining can only be set by HR or a product owner.")
 
     final_emergency_name = data.get("emergency_contact_name", profile.emergency_contact_name)
     final_emergency_phone = data.get("emergency_contact_phone", profile.emergency_contact_phone)
