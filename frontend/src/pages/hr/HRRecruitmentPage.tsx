@@ -268,12 +268,12 @@ export default function HRRecruitmentPage() {
 
         {/* Pipeline */}
         {view === 'pipeline' && (
-          <div className="flex-1 overflow-x-auto overflow-y-hidden">
-            <div className="flex gap-4 h-full pb-2" style={{ minWidth: 'max-content' }}>
+          <div className="overflow-x-auto pb-2">
+            <div className="flex gap-4 items-start" style={{ minWidth: 'max-content' }}>
               {STAGES.map(st => {
                 const list = active.filter(c => c.status === st.id)
                 return (
-                  <div key={st.id} className="w-64 flex-shrink-0 bg-[#111827] border border-white/[0.07] rounded-2xl flex flex-col max-h-full">
+                  <div key={st.id} className="w-64 flex-shrink-0 bg-[#111827] border border-white/[0.07] rounded-2xl flex flex-col max-h-[70vh]">
                     <div className={`px-3.5 pt-3.5 pb-2.5 border-b-2 ${st.border} flex items-center justify-between flex-shrink-0`}>
                       <span className={`text-[13px] font-extrabold ${st.color}`}>{st.label}</span>
                       <span className="text-[11px] font-bold text-gray-400 bg-white/[0.04] px-2 py-0.5 rounded-full">{list.length}</span>
@@ -290,7 +290,7 @@ export default function HRRecruitmentPage() {
                           )}
                         </button>
                       ))}
-                      {list.length === 0 && <p className="text-center text-[11px] text-gray-600 py-6">No candidates</p>}
+                      {list.length === 0 && <p className="text-center text-[11px] text-gray-600 py-4">No candidates</p>}
                     </div>
                   </div>
                 )
