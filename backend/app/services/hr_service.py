@@ -187,6 +187,7 @@ def list_employees(
             "photo_url": profile.photo_url if profile else None,
             "date_of_birth": profile.date_of_birth.isoformat() if profile and profile.date_of_birth else None,
             "date_of_joining": getattr(profile, "date_of_joining", None) if profile else None,
+            "work_location": getattr(profile, "work_location", None) if profile else None,
         })
     return result
 
@@ -212,6 +213,7 @@ def get_employee(user_id: int, db: Session) -> dict:
         "photo_url": p.photo_url if p else None,
         "date_of_birth": p.date_of_birth.isoformat() if p and p.date_of_birth else None,
         "date_of_joining": getattr(p, "date_of_joining", None) if p else None,
+        "work_location": getattr(p, "work_location", None) if p else None,
         "personal_address_line1": p.personal_address_line1 if p else None,
         "personal_city": p.personal_city if p else None,
         "personal_state": p.personal_state if p else None,
@@ -281,6 +283,11 @@ def update_employee(
         p.date_of_joining = data["date_of_joining"] or None
     if data.get("manager_id") is not None:
         p.manager_id = data["manager_id"]
+    if data.get("work_location") is not None:
+        loc = data["work_location"] or None
+        if loc and loc not in WORK_LOCATIONS:
+            raise HTTPException(status_code=400, detail=f"Work location must be one of: {', '.join(WORK_LOCATIONS)}")
+        p.work_location = loc
     db.commit()
     return {"status": "updated"}
 
@@ -1346,24 +1353,36 @@ def upload_vendor_contract(vendor_id: int, file_data: bytes, db: Session) -> dic
 
 # ── HOLIDAYS ─────────────────────────────────────────────────────────────
 
+WORK_LOCATIONS = ("bangalore", "kolkata")
+
+
 def _holiday_dict(h: Holiday) -> dict:
-    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating)}
+    return {"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating), "location": h.location}
 
 
-def list_hr_holidays(year: int, db: Session) -> list:
-    holidays = db.query(Holiday).filter(Holiday.year == year).order_by(Holiday.date).all()
+def list_hr_holidays(year: int, location: Optional[str], db: Session) -> list:
+    q = db.query(Holiday).filter(Holiday.year == year)
+    if location:
+        # Legacy holidays (location IS NULL, predating per-office calendars)
+        # still show up under every tab so HR can see and re-file them.
+        q = q.filter((Holiday.location == location) | (Holiday.location.is_(None)))
+    holidays = q.order_by(Holiday.date).all()
     return [_holiday_dict(h) for h in holidays]
 
 
-def create_holiday(name: str, date_str: str, htype: str, year: int, db: Session) -> dict:
-    h = Holiday(name=name, date=date_str, type=htype, year=year)
+def create_holiday(name: str, date_str: str, htype: str, year: int, location: str, db: Session) -> dict:
+    if location not in WORK_LOCATIONS:
+        raise HTTPException(status_code=400, detail=f"Location must be one of: {', '.join(WORK_LOCATIONS)}")
+    h = Holiday(name=name, date=date_str, type=htype, year=year, location=location)
     db.add(h)
     db.commit()
     db.refresh(h)
     return _holiday_dict(h)
 
 
-def update_holiday(holiday_id: int, name: str, date_str: str, htype: str, year: int, db: Session) -> dict:
+def update_holiday(holiday_id: int, name: str, date_str: str, htype: str, year: int, location: str, db: Session) -> dict:
+    if location not in WORK_LOCATIONS:
+        raise HTTPException(status_code=400, detail=f"Location must be one of: {', '.join(WORK_LOCATIONS)}")
     h = db.query(Holiday).filter(Holiday.id == holiday_id).first()
     if not h:
         raise HTTPException(status_code=404, detail="Holiday not found")
@@ -1371,6 +1390,7 @@ def update_holiday(holiday_id: int, name: str, date_str: str, htype: str, year: 
     h.date = date_str
     h.type = htype
     h.year = year
+    h.location = location
     db.commit()
     return _holiday_dict(h)
 

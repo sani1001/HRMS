@@ -171,6 +171,9 @@ def _migrate_db() -> None:
         "ALTER TABLE resignations ADD COLUMN IF NOT EXISTS raised_by_id INTEGER REFERENCES users(id)",
         "ALTER TABLE resignations ADD COLUMN IF NOT EXISTS hr_approved_at TIMESTAMPTZ",
         "ALTER TABLE resignations ALTER COLUMN status SET DEFAULT 'pending_hr'",
+        # Per-office (Bangalore / Kolkata) holiday calendars.
+        "ALTER TABLE holidays ADD COLUMN IF NOT EXISTS location VARCHAR",
+        "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS work_location VARCHAR",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

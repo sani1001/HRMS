@@ -303,16 +303,20 @@ def apply_leave(
     if leave_type_lower == "maternity" and not document_url:
         raise HTTPException(status_code=400, detail="A medical document is required to apply for maternity leave.")
 
-    # Floating holiday: validate that HR has marked this date as a floating holiday
+    # Floating holiday: validate that HR has marked this date as a floating
+    # holiday on the employee's own office calendar.
     if leave_type_lower == "floating":
         if days != 1:
             raise HTTPException(status_code=400, detail="Floating holiday leave must be for a single day.")
         from app.models.holiday import Holiday
         holiday_date = (specific_dates[0] if specific_dates else start_date)
-        floating_holiday = db.query(Holiday).filter(
-            Holiday.date == holiday_date,
-            Holiday.is_floating == True,  # noqa: E712
-        ).first()
+        work_location = getattr(user.profile, "work_location", None) if user.profile else None
+        q = db.query(Holiday).filter(Holiday.date == holiday_date, Holiday.is_floating == True)  # noqa: E712
+        if work_location:
+            q = q.filter((Holiday.location == work_location) | (Holiday.location.is_(None)))
+        else:
+            q = q.filter(Holiday.location.is_(None))
+        floating_holiday = q.first()
         if not floating_holiday:
             raise HTTPException(
                 status_code=400,
@@ -390,10 +394,16 @@ def cancel_leave(leave_id: int, user_id: int, db: Session) -> dict:
     return {"status": "cancelled"}
 
 
-def get_holidays(year: int, db: Session) -> list:
+def get_holidays(year: int, db: Session, work_location: Optional[str] = None) -> list:
     from app.models.holiday import Holiday
-    holidays = db.query(Holiday).filter(Holiday.year == year).order_by(Holiday.date).all()
-    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating)} for h in holidays]
+    q = db.query(Holiday).filter(Holiday.year == year)
+    if work_location:
+        q = q.filter((Holiday.location == work_location) | (Holiday.location.is_(None)))
+    else:
+        # Not yet assigned to an office — only legacy/unscoped holidays apply.
+        q = q.filter(Holiday.location.is_(None))
+    holidays = q.order_by(Holiday.date).all()
+    return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating), "location": h.location} for h in holidays]
 
 
 # ── Comp Off ─────────────────────────────────────────────────────────────

@@ -42,7 +42,8 @@ def get_holidays_route(
 ):
     from datetime import datetime as _dt
     y = year or _dt.now().year
-    return get_holidays(y, db)
+    work_location = getattr(current_user.profile, "work_location", None) if current_user.profile else None
+    return get_holidays(y, db, work_location=work_location)
 
 
 @router.get("/balance")

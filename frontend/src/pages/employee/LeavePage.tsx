@@ -242,6 +242,7 @@ export default function LeavePage() {
   const [docUploading, setDocUploading] = useState(false)
   const [docFileName, setDocFileName] = useState<string | null>(null)
   const [gender, setGender] = useState<string | null>(null)
+  const [workLocation, setWorkLocation] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const loadLeaves = () => {
@@ -261,7 +262,9 @@ export default function LeavePage() {
         const today = new Date(); today.setHours(0, 0, 0, 0)
         setHolidays(data.filter(h => new Date(h.date) >= today))
       }).catch(() => {})
-    api.get<{ gender?: string }>('/profile/me').then(p => setGender(p?.gender ?? null)).catch(() => {})
+    api.get<{ gender?: string; work_location?: string }>('/profile/me')
+      .then(p => { setGender(p?.gender ?? null); setWorkLocation(p?.work_location ?? null) })
+      .catch(() => {})
   }, [])
 
   const handleDocUpload = async (file: File) => {
@@ -899,7 +902,9 @@ export default function LeavePage() {
               <Calendar size={16} className="text-[#F47B35]" /> Upcoming Holidays
             </h3>
             {holidays.length === 0 ? (
-              <p className="text-gray-600 text-sm text-center py-4">No upcoming holidays.</p>
+              <p className="text-gray-600 text-sm text-center py-4">
+                {workLocation ? 'No upcoming holidays.' : "Your work location hasn't been set yet — contact HR to see your office's holiday calendar."}
+              </p>
             ) : (
               <div className="space-y-2 max-h-72 overflow-y-auto pr-1 scrollbar-thin">
                 {holidays.map(h => {

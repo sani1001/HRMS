@@ -14,6 +14,7 @@ class ProfileUpdate(BaseModel):
     photo_url: Optional[str] = None
     manager_id: Optional[int] = None
     date_of_joining: Optional[str] = None
+    work_location: Optional[str] = None
     emergency_contact_name: Optional[str] = None
     emergency_contact_phone: Optional[str] = None
 

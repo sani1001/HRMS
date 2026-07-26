@@ -22,11 +22,16 @@ interface Employee {
   photo_url: string | null
   date_of_birth: string | null
   date_of_joining: string | null
+  work_location: string | null
 }
 
 const ROLES = ['employee', 'intern', 'hr', 'project_manager', 'it_manager', 'product_owner', 'director']
 const HR_ASSIGNABLE_ROLES = ['employee', 'intern']
 const DEPTS = ['Engineering', 'HR', 'Finance', 'Sales', 'Optometry', 'Marketing']
+const WORK_LOCATIONS = [
+  { value: 'bangalore', label: 'Bangalore' },
+  { value: 'kolkata', label: 'Kolkata' },
+]
 
 const STATUS_STYLES: Record<string, string> = {
   active: 'text-green-400 bg-green-500/10 border-green-500/20',
@@ -44,7 +49,7 @@ export default function HREmployeesPage() {
   const [filterRole, setFilterRole] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [editEmp, setEditEmp] = useState<Employee | null>(null)
-  const [editForm, setEditForm] = useState({ employee_id: '', first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '', gender: '' })
+  const [editForm, setEditForm] = useState({ employee_id: '', first_name: '', last_name: '', role: '', department: '', designation: '', phone: '', date_of_joining: '', gender: '', work_location: '' })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -74,6 +79,7 @@ export default function HREmployeesPage() {
       phone: e.phone ?? '',
       date_of_joining: e.date_of_joining ?? '',
       gender: (e as Employee & { gender?: string }).gender ?? '',
+      work_location: e.work_location ?? '',
     })
     setError('')
   }
@@ -92,6 +98,7 @@ export default function HREmployeesPage() {
         phone: editForm.phone || null,
         date_of_joining: editForm.date_of_joining || null,
         gender: editForm.gender || null,
+        work_location: editForm.work_location || null,
       })
       setEditEmp(null)
       load()
@@ -161,7 +168,7 @@ export default function HREmployeesPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/[0.07]">
-                    {['Employee ID', 'Employee', 'Role', 'Department', 'Status', 'Joined', 'Actions'].map(h => (
+                    {['Employee ID', 'Employee', 'Role', 'Department', 'Location', 'Status', 'Joined', 'Actions'].map(h => (
                       <th key={h} className="text-left px-4 py-3 text-[10px] font-bold tracking-widest uppercase text-gray-500">{h}</th>
                     ))}
                   </tr>
@@ -190,6 +197,7 @@ export default function HREmployeesPage() {
                       </td>
                       <td className="px-4 py-3 text-gray-400 capitalize">{emp.role.replace('_', ' ')}</td>
                       <td className="px-4 py-3 text-gray-400">{emp.department ?? '—'}</td>
+                      <td className="px-4 py-3 text-gray-400 capitalize">{emp.work_location ?? '—'}</td>
                       <td className="px-4 py-3">
                         <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border capitalize ${STATUS_STYLES[emp.account_status] ?? 'text-gray-400 bg-white/5 border-white/10'}`}>
                           {emp.account_status.replace('_', ' ')}
@@ -288,15 +296,27 @@ export default function HREmployeesPage() {
                     </select>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Gender</label>
-                  <select value={editForm.gender} onChange={e => setEditForm(p => ({ ...p, gender: e.target.value }))}
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
-                    <option value="">— Not set —</option>
-                    <option value="male">Male</option>
-                    <option value="female">Female</option>
-                    <option value="other">Other</option>
-                  </select>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Gender</label>
+                    <select value={editForm.gender} onChange={e => setEditForm(p => ({ ...p, gender: e.target.value }))}
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                      <option value="">— Not set —</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">
+                      Work Location <span className="text-gray-600 normal-case font-normal">(holiday calendar)</span>
+                    </label>
+                    <select value={editForm.work_location} onChange={e => setEditForm(p => ({ ...p, work_location: e.target.value }))}
+                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                      <option value="">— Not set —</option>
+                      {WORK_LOCATIONS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
+                    </select>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">

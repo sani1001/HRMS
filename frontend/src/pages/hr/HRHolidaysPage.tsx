@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { Plus, Edit2, Trash2, X, Calendar, Star } from 'lucide-react'
+import { Plus, Edit2, Trash2, X, Calendar, Star, MapPin } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface Holiday {
@@ -11,6 +11,7 @@ interface Holiday {
   type: string
   year: number
   is_floating: boolean
+  location: string | null
 }
 
 interface HolidayForm {
@@ -18,7 +19,15 @@ interface HolidayForm {
   date: string
   type: string
   year: number
+  location: string
 }
+
+type WorkLocation = 'bangalore' | 'kolkata'
+
+const LOCATIONS: { value: WorkLocation; label: string }[] = [
+  { value: 'bangalore', label: 'Bangalore' },
+  { value: 'kolkata', label: 'Kolkata' },
+]
 
 const TYPES = ['National Holiday', 'Festival', 'State Holiday', 'Regional Holiday', 'Optional Holiday']
 
@@ -40,16 +49,17 @@ function dayLabel(date: string) {
   return new Date(date).getDate()
 }
 
-const blankForm = (year: number): HolidayForm => ({ name: '', date: `${year}-01-01`, type: 'National Holiday', year })
+const blankForm = (year: number, location: WorkLocation): HolidayForm => ({ name: '', date: `${year}-01-01`, type: 'National Holiday', year, location })
 
 export default function HRHolidaysPage() {
   const currentYear = new Date().getFullYear()
   const [year, setYear] = useState(currentYear)
+  const [location, setLocation] = useState<WorkLocation>('bangalore')
   const [holidays, setHolidays] = useState<Holiday[]>([])
   const [loading, setLoading] = useState(true)
   const [showModal, setShowModal] = useState(false)
   const [editing, setEditing] = useState<Holiday | null>(null)
-  const [form, setForm] = useState<HolidayForm>(blankForm(currentYear))
+  const [form, setForm] = useState<HolidayForm>(blankForm(currentYear, 'bangalore'))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [deleting, setDeleting] = useState<number | null>(null)
@@ -57,26 +67,28 @@ export default function HRHolidaysPage() {
 
   const load = () => {
     setLoading(true)
-    api.get<Holiday[]>(`/hr/holidays?year=${year}`)
+    api.get<Holiday[]>(`/hr/holidays?year=${year}&location=${location}`)
       .then(data => setHolidays(data.sort((a, b) => a.date.localeCompare(b.date))))
       .catch(() => {})
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { load() }, [year])
+  useEffect(() => { load() }, [year, location])
 
   const showLoading = useDelayedLoading(loading)
 
   const openAdd = () => {
     setEditing(null)
-    setForm(blankForm(year))
+    setForm(blankForm(year, location))
     setError('')
     setShowModal(true)
   }
 
   const openEdit = (h: Holiday) => {
     setEditing(h)
-    setForm({ name: h.name, date: h.date, type: h.type, year: h.year })
+    // A legacy holiday (location not yet set) gets assigned to whichever
+    // tab HR is editing it from, the moment they save.
+    setForm({ name: h.name, date: h.date, type: h.type, year: h.year, location: (h.location as WorkLocation) ?? location })
     setError('')
     setShowModal(true)
   }
@@ -120,6 +132,23 @@ export default function HRHolidaysPage() {
     <AppLayout title="Holiday Calendar">
       <div className="max-w-4xl mx-auto px-4 md:px-8 py-6">
 
+        {/* Location tabs */}
+        <div className="flex gap-1 p-1 rounded-xl bg-[#111827] border border-white/[0.07] w-fit mb-5">
+          {LOCATIONS.map(loc => (
+            <button
+              key={loc.value}
+              onClick={() => setLocation(loc.value)}
+              className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold transition ${
+                location === loc.value
+                  ? 'bg-[#F47B35] text-white shadow-[0_2px_8px_rgba(244,123,53,0.3)]'
+                  : 'text-gray-400 hover:text-white'
+              }`}
+            >
+              <MapPin size={13} /> {loc.label}
+            </button>
+          ))}
+        </div>
+
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
@@ -162,7 +191,7 @@ export default function HRHolidaysPage() {
         ) : holidays.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-gray-600">
             <Calendar size={28} className="mb-3 opacity-40" />
-            <p className="text-sm">No holidays for {year}.</p>
+            <p className="text-sm">No holidays for {LOCATIONS.find(l => l.value === location)?.label} in {year}.</p>
             <button onClick={openAdd} className="mt-3 text-[#F47B35] text-sm font-semibold hover:underline">Add the first one →</button>
           </div>
         ) : (
@@ -180,6 +209,9 @@ export default function HRHolidaysPage() {
                     <p className="text-sm font-bold text-white">{h.name}</p>
                     {h.is_floating && (
                       <span className="text-[9px] font-black uppercase tracking-wider text-orange-400 bg-orange-500/10 border border-orange-500/30 px-1.5 py-0.5 rounded-full">Floater</span>
+                    )}
+                    {!h.location && (
+                      <span className="text-[9px] font-black uppercase tracking-wider text-gray-500 bg-white/5 border border-white/10 px-1.5 py-0.5 rounded-full" title="Applies to every office until edited">Shared</span>
                     )}
                   </div>
                   <span className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full border ${TYPE_COLOR[h.type] ?? 'text-gray-400 bg-white/5 border-white/10'}`}>
@@ -214,7 +246,10 @@ export default function HRHolidaysPage() {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
             <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
               <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
-                <h3 className="font-bold text-white">{editing ? 'Edit Holiday' : 'Add Holiday'}</h3>
+                <h3 className="font-bold text-white">
+                  {editing ? 'Edit Holiday' : 'Add Holiday'}
+                  <span className="ml-2 text-xs font-normal text-gray-500">— {LOCATIONS.find(l => l.value === form.location)?.label}</span>
+                </h3>
                 <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-white transition"><X size={18} /></button>
               </div>
               <div className="p-6 space-y-4">
@@ -237,6 +272,13 @@ export default function HRHolidaysPage() {
                       {TYPES.map(t => <option key={t} value={t}>{t}</option>)}
                     </select>
                   </div>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Office</label>
+                  <select value={form.location} onChange={e => setForm(p => ({ ...p, location: e.target.value }))}
+                    className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]">
+                    {LOCATIONS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}
+                  </select>
                 </div>
                 {error && <p className="text-red-400 text-xs">{error}</p>}
                 <div className="flex gap-2 pt-1">

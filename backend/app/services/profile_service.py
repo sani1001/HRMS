@@ -35,6 +35,8 @@ def update_profile(user: User, data: dict, db: Session) -> EmployeeProfile:
         raise HTTPException(status_code=403, detail="Department can only be set by HR or a product owner.")
     if "date_of_joining" in data and user.role not in HR_FIELD_EDIT_ROLES:
         raise HTTPException(status_code=403, detail="Date of joining can only be set by HR or a product owner.")
+    if "work_location" in data and data["work_location"] != profile.work_location and user.role not in HR_FIELD_EDIT_ROLES:
+        raise HTTPException(status_code=403, detail="Work location can only be set by HR or a product owner.")
 
     final_emergency_name = data.get("emergency_contact_name", profile.emergency_contact_name)
     final_emergency_phone = data.get("emergency_contact_phone", profile.emergency_contact_phone)

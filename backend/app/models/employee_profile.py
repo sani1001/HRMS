@@ -15,6 +15,9 @@ class EmployeeProfile(Base):
 
     # Org
     date_of_joining = Column(String, nullable=True)   # YYYY-MM-DD, set by HR only
+    # 'bangalore' | 'kolkata' | NULL (unassigned) — set by HR only. Determines
+    # which office's holiday calendar the employee sees.
+    work_location = Column(String, nullable=True)
 
     # Bank
     bank_name = Column(String, nullable=True)

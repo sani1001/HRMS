@@ -57,6 +57,7 @@ class EmployeeUpdateRequest(BaseModel):
     date_of_joining: Optional[str] = None
     manager_id: Optional[int] = None
     gender: Optional[str] = None
+    work_location: Optional[str] = None
 
 
 @router.patch("/employees/{user_id}")
@@ -497,26 +498,28 @@ class HolidayRequest(BaseModel):
     date: str
     type: str = "National Holiday"
     year: int
+    location: str
 
 
 @router.get("/holidays")
 def list_holidays(
     year: Optional[int] = Query(None),
+    location: Optional[str] = Query(None),
     current_user: User = Depends(_hr_required),
     db: Session = Depends(get_db),
 ):
     from datetime import datetime as _dt
-    return hr_service.list_hr_holidays(year or _dt.now().year, db)
+    return hr_service.list_hr_holidays(year or _dt.now().year, location, db)
 
 
 @router.post("/holidays")
 def create_holiday(payload: HolidayRequest, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.create_holiday(payload.name, payload.date, payload.type, payload.year, db)
+    return hr_service.create_holiday(payload.name, payload.date, payload.type, payload.year, payload.location, db)
 
 
 @router.put("/holidays/{holiday_id}")
 def update_holiday(holiday_id: int, payload: HolidayRequest, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.update_holiday(holiday_id, payload.name, payload.date, payload.type, payload.year, db)
+    return hr_service.update_holiday(holiday_id, payload.name, payload.date, payload.type, payload.year, payload.location, db)
 
 
 @router.patch("/holidays/{holiday_id}/toggle-floating")
