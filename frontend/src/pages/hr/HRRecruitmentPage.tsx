@@ -328,17 +328,27 @@ export default function HRRecruitmentPage() {
         {view === 'archived' && (
           <div className="flex-1 overflow-auto">
             <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
-              <div className="hidden sm:grid grid-cols-[1.4fr_1.2fr_1fr_0.7fr_1.8fr_60px] px-4 py-3 bg-white/[0.02] text-[10px] font-bold uppercase tracking-widest text-gray-500">
-                <div>Candidate</div><div>Role</div><div>Stage at Exit</div><div>Rating</div><div>Notes</div><div />
+              <div className="hidden sm:grid grid-cols-[1.3fr_1.1fr_1fr_0.6fr_1.6fr_70px_60px] px-4 py-3 bg-white/[0.02] text-[10px] font-bold uppercase tracking-widest text-gray-500">
+                <div>Candidate</div><div>Role</div><div>Stage at Exit</div><div>Rating</div><div>Notes</div><div>CV</div><div />
               </div>
               <div className="divide-y divide-white/[0.04]">
                 {archived.map(row => (
-                  <div key={row.id} className="grid grid-cols-1 sm:grid-cols-[1.4fr_1.2fr_1fr_0.7fr_1.8fr_60px] gap-1 sm:gap-0 px-4 py-3.5 items-center text-sm">
+                  <div key={row.id} className="grid grid-cols-1 sm:grid-cols-[1.3fr_1.1fr_1fr_0.6fr_1.6fr_70px_60px] gap-1 sm:gap-0 px-4 py-3.5 items-center text-sm">
                     <div className="font-bold text-white">{row.name}</div>
                     <div className="text-gray-400">{row.position || '—'}</div>
                     <div className="text-gray-400">{[...row.history].reverse().find(h => h.text.startsWith('Rejected'))?.text.match(/at (.+?) stage/)?.[1] ?? '—'}</div>
                     <div className="font-extrabold text-[#F47B35]">{row.rejection_rating ?? '—'}/10</div>
                     <div className="text-gray-500 truncate">{row.notes || '—'}</div>
+                    <div>
+                      {row.resume_url ? (
+                        <a href={row.resume_url} target="_blank" rel="noopener noreferrer" download
+                          className="flex items-center gap-1 text-[11px] font-bold text-[#F47B35] hover:text-[#FF9A5C] transition">
+                          <FileText size={12} /> View <ExternalLink size={10} />
+                        </a>
+                      ) : (
+                        <span className="text-[11px] text-gray-600">—</span>
+                      )}
+                    </div>
                     <button onClick={() => setDeleteId(row.id)} className="text-red-400 text-[11.5px] font-bold hover:text-red-300 justify-self-end">Delete</button>
                   </div>
                 ))}
@@ -368,10 +378,10 @@ export default function HRRecruitmentPage() {
             </div>
 
             {drawerCand.resume_url && (
-              <a href={drawerCand.resume_url} target="_blank" rel="noopener noreferrer"
+              <a href={drawerCand.resume_url} target="_blank" rel="noopener noreferrer" download
                 className="mt-4 flex items-center justify-between bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-3 hover:border-[#F47B35]/40 transition">
                 <span className="flex items-center gap-2 text-sm font-semibold text-white"><FileText size={14} /> Resume</span>
-                <span className="text-[11px] font-bold text-[#F47B35] flex items-center gap-1">View CV <ExternalLink size={11} /></span>
+                <span className="text-[11px] font-bold text-[#F47B35] flex items-center gap-1">View / Download <ExternalLink size={11} /></span>
               </a>
             )}
 
