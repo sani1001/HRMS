@@ -68,38 +68,58 @@ def is_on_probation(user: User, db: Session) -> bool:
     return date.today() < get_probation_end(joining_date)
 
 
-def _prorata(annual_quota: int, confirmation_date: date, year: int) -> int:
-    """Policy Rule D: round(annual_quota * remaining_months / 12)
-    remaining_months = full months from confirmation month through Dec 31."""
-    if confirmation_date.year > year:
+def _months_elapsed(start: date, as_of: date) -> int:
+    """Number of monthly accrual points reached since `start`, counting the
+    start date itself as the first (elapsed=1). 0 if `as_of` precedes `start`."""
+    if as_of < start:
         return 0
-    if confirmation_date.year < year:
-        return annual_quota
-    remaining_months = 12 - confirmation_date.month + 1
-    return round(annual_quota * remaining_months / 12)
+    months = (as_of.year - start.year) * 12 + (as_of.month - start.month)
+    if as_of.day < start.day:
+        months -= 1
+    return max(0, months) + 1
 
 
-def earned_leave_for_year(user: User, year: int, db: Session) -> int:
+def _accrued_casual_sick(joining_date: date, on_probation: bool) -> tuple[float, float]:
+    """Casual/sick accrue 0.5 day per elapsed month from the joining date
+    (the joining day itself grants the first 0.5) — capped at the probation
+    quota while on probation, then capped at the full annual quota once
+    confirmed. The cap changes at confirmation but accrual is continuous
+    from the original joining date, so it doesn't restart."""
+    elapsed = _months_elapsed(joining_date, date.today())
+    casual_cap = CASUAL_PROBATION if on_probation else CASUAL_LEAVE_TOTAL
+    sick_cap = SICK_PROBATION if on_probation else SICK_LEAVE_TOTAL
+    return min(casual_cap, 0.5 * elapsed), min(sick_cap, 0.5 * elapsed)
+
+
+def earned_leave_for_year(user: User, year: int, db: Session) -> float:
+    """Earned leave accrues 1 day per elapsed month once the employee is
+    confirmed (post-probation), capped at PAID_LEAVE_TOTAL for the year."""
     joining_date = get_joining_date(user, db)
     if not joining_date:
         return 0
     confirmation_date = get_probation_end(joining_date)
-    return _prorata(PAID_LEAVE_TOTAL, confirmation_date, year)
+    today = date.today()
+    if confirmation_date.year > year or year > today.year:
+        return 0
+    as_of = date(year, 12, 31) if year < today.year else today
+    start = confirmation_date if confirmation_date.year == year else date(year, 1, 1)
+    if as_of < start:
+        return 0
+    months = (as_of.year - start.year) * 12 + (as_of.month - start.month) + 1
+    return min(PAID_LEAVE_TOTAL, max(0, months))
 
 
 def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
     on_probation = is_on_probation(user, db)
+    joining_date = get_joining_date(user, db)
+    if joining_date:
+        casual_total, sick_total = _accrued_casual_sick(joining_date, on_probation)
+    else:
+        casual_total = CASUAL_PROBATION if on_probation else CASUAL_LEAVE_TOTAL
+        sick_total = SICK_PROBATION if on_probation else SICK_LEAVE_TOTAL
     if on_probation:
-        casual_total = CASUAL_PROBATION
-        sick_total = SICK_PROBATION
         earned_total = 0   # Earned leave is not granted until probation is completed
     else:
-        # Once probation is complete, casual/sick jump straight to the full
-        # annual entitlement — pro-rating these the same way earned leave is
-        # pro-rated could make the post-probation total smaller than the
-        # probation total, which makes no sense. Only earned leave is pro-rated.
-        casual_total = CASUAL_LEAVE_TOTAL
-        sick_total = SICK_LEAVE_TOTAL
         earned_total = earned_leave_for_year(user, year, db)
     balance = db.query(LeaveBalance).filter(
         LeaveBalance.user_id == user.id,
@@ -130,9 +150,10 @@ def get_or_create_balance(user: User, year: int, db: Session) -> LeaveBalance:
         db.refresh(balance)
     else:
         changed = False
-        # Keep casual/sick totals in sync with current probation status (e.g. when
-        # an employee transitions out of probation, or date_of_joining is corrected
-        # after the balance row was first created with stale totals).
+        # Re-sync casual/sick totals on every fetch — they accrue 0.5/month from
+        # the joining date, so this naturally advances the stored total each
+        # month without a scheduled job, and also catches probation-status
+        # changes or a corrected date_of_joining.
         if balance.casual_total != casual_total:
             balance.casual_total = casual_total
             changed = True

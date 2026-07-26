@@ -579,10 +579,10 @@ export default function LeavePage() {
 
             <div className="mt-3 px-4 py-3 rounded-xl bg-white/[0.03] border border-white/[0.06] space-y-1">
               <p className="text-[10px] text-gray-500">
-                <span className="text-orange-400 font-semibold">Probation (first 6 months):</span> 3 Casual + 2 Sick leaves. Earned leave not applicable.
+                <span className="text-orange-400 font-semibold">Probation (first 6 months):</span> Casual and Sick each accrue 0.5 day per month from your joining date (0.5 on day one), capped at 3 Casual + 2 Sick during probation. Earned leave not applicable yet.
               </p>
               <p className="text-[10px] text-gray-500">
-                <span className="text-green-400 font-semibold">After probation:</span> 5 Casual + 5 Sick + 12 Earned (pro-rata) per year. Unused earned leaves carry forward without limit.
+                <span className="text-green-400 font-semibold">After probation:</span> Casual and Sick keep accruing 0.5 day per month, up to 5 + 5. Earned leave then accrues 1 day per month, up to 12 per year. Unused earned leaves carry forward without limit.
               </p>
               <p className="text-[10px] text-gray-500">
                 <span className="text-purple-400 font-semibold">Special:</span> Maternity leave up to 180 days (medical doc required) · Paternity leave up to 3 days · LOP requires HR approval.
