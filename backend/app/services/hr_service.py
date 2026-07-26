@@ -211,6 +211,7 @@ def get_employee(user_id: int, db: Session) -> dict:
         "phone": p.phone if p else None,
         "photo_url": p.photo_url if p else None,
         "date_of_birth": p.date_of_birth.isoformat() if p and p.date_of_birth else None,
+        "date_of_joining": getattr(p, "date_of_joining", None) if p else None,
         "personal_address_line1": p.personal_address_line1 if p else None,
         "personal_city": p.personal_city if p else None,
         "personal_state": p.personal_state if p else None,
