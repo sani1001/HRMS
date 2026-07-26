@@ -10,6 +10,7 @@ from app.api.dependencies.auth import get_current_user
 from app.core.email import send_email, new_leave_request_email_html, leave_manager_notify_html, leave_pm_action_html
 from app.models.user import User
 from app.core.storage import upload_file
+from app.core.permissions import validate_document_upload
 from app.services.leave_service import (
     get_or_create_balance, balance_dict, _BALANCE_MAP,
     list_my_leaves, apply_leave, cancel_leave, find_manager_and_pm, get_holidays,
@@ -69,16 +70,16 @@ async def upload_leave_document(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
 ):
-    allowed = {"application/pdf", "image/jpeg", "image/png", "image/jpg"}
-    if file.content_type not in allowed:
-        raise HTTPException(status_code=400, detail="Only PDF, JPG, and PNG files are allowed.")
     max_size = 5 * 1024 * 1024  # 5 MB
     data = await file.read()
     if len(data) > max_size:
         raise HTTPException(status_code=400, detail="File too large. Maximum allowed size is 5 MB.")
-    ext = file.filename.rsplit(".", 1)[-1] if "." in file.filename else "bin"
+    # Validate by magic bytes, not the client-supplied Content-Type header —
+    # matches the pattern already used by every other upload endpoint.
+    ext = validate_document_upload(data, {"pdf", "jpeg", "png"})
+    content_type = "application/pdf" if ext == "pdf" else ("image/jpeg" if ext == "jpg" else "image/png")
     object_name = f"leave-docs/{current_user.id}/{uuid.uuid4()}.{ext}"
-    url = upload_file(object_name, data, file.content_type)
+    url = upload_file(object_name, data, content_type)
     return {"document_url": url}
 
 
