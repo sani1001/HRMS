@@ -180,6 +180,7 @@ def _migrate_db() -> None:
         "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS offer_ctc VARCHAR",
         "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS offer_manager VARCHAR",
         "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS rejection_rating INTEGER",
+        "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS interview_date VARCHAR",
         "ALTER TABLE candidates ALTER COLUMN status SET DEFAULT 'cv'",
         """CREATE TABLE IF NOT EXISTS candidate_history (
             id SERIAL PRIMARY KEY,

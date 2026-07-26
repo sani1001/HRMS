@@ -483,6 +483,7 @@ async def upload_candidate_cv(
 
 class InterviewerRequest(BaseModel):
     interviewer_id: Optional[int] = None
+    interview_date: Optional[str] = None
 
 
 @router.patch("/recruitment/candidates/{candidate_id}/interviewer")
@@ -490,7 +491,7 @@ def assign_interviewer(
     candidate_id: int, data: InterviewerRequest,
     current_user: User = Depends(_hr_required), db: Session = Depends(get_db),
 ):
-    return hr_service.assign_interviewer(candidate_id, data.interviewer_id, db)
+    return hr_service.assign_interviewer(candidate_id, data.interviewer_id, data.interview_date, db)
 
 
 class TransitionRequest(BaseModel):

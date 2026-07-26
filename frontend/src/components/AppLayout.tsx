@@ -21,7 +21,7 @@ interface NavItem {
 const EMPLOYEE_NAV: NavItem[] = [
   { path: '/dashboard', icon: Home, label: 'Dashboard' },
   { path: '/profile', icon: User, label: 'My Profile' },
-  { path: '/leave', icon: Calendar, label: 'New Application' },
+  { path: '/leave', icon: Calendar, label: 'Application' },
   { path: '/finance', icon: DollarSign, label: 'Finance' },
   { path: '/time', icon: Clock, label: 'My Attendance' },
   { path: '/it-support', icon: HelpCircle, label: 'IT Support' },

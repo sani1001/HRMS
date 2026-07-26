@@ -1282,6 +1282,7 @@ def _candidate_dict(c: Candidate) -> dict:
             "id": c.interviewer.id, "name": f"{c.interviewer.first_name} {c.interviewer.last_name}",
             "department": c.interviewer.profile.department if c.interviewer.profile else None,
         } if c.interviewer else None,
+        "interview_date": c.interview_date,
         "offer_letter_released": getattr(c, "offer_letter_released", False),
         "offer_letter_url": c.offer_letter_url,
         "offer_ctc": c.offer_ctc,
@@ -1359,7 +1360,7 @@ def upload_candidate_cv(candidate_id: int, file_data: bytes, db: Session) -> dic
     return {"resume_url": url}
 
 
-def assign_interviewer(candidate_id: int, interviewer_id: Optional[int], db: Session) -> dict:
+def assign_interviewer(candidate_id: int, interviewer_id: Optional[int], interview_date: Optional[str], db: Session) -> dict:
     from app.core.email import send_email, plain_email_html
     from app.services.notification_service import push as push_notif
 
@@ -1368,20 +1369,32 @@ def assign_interviewer(candidate_id: int, interviewer_id: Optional[int], db: Ses
         raise HTTPException(status_code=404, detail="Candidate not found")
     if interviewer_id is None:
         c.interviewer_id = None
+        c.interview_date = None
         _log_history(c.id, "Interviewer unassigned.", db)
         db.commit()
         return _candidate_dict(c)
 
+    if not interview_date:
+        raise HTTPException(status_code=400, detail="An interview date is required to assign an interviewer.")
     interviewer = db.query(User).filter(User.id == interviewer_id).first()
     if not interviewer:
         raise HTTPException(status_code=404, detail="Employee not found")
     c.interviewer_id = interviewer_id
+    c.interview_date = interview_date
     dept = interviewer.profile.department if interviewer.profile else None
-    _log_history(c.id, f"Assigned Technical Interviewer: {interviewer.first_name} {interviewer.last_name}" + (f" ({dept})" if dept else "") + ".", db)
+    _log_history(
+        c.id,
+        f"Assigned Technical Interviewer: {interviewer.first_name} {interviewer.last_name}"
+        + (f" ({dept})" if dept else "") + f" — Interview scheduled {interview_date}.",
+        db,
+    )
     db.commit()
 
-    title = f"Interview Assigned — {c.name}"
-    body = f"You've been assigned as the technical interviewer for {c.name} ({c.position or 'candidate'}). Please coordinate with HR for scheduling."
+    title = f"Interview Scheduled — {c.name}"
+    body = (
+        f"You've been assigned as the technical interviewer for {c.name} ({c.position or 'candidate'}). "
+        f"The interview is scheduled for {interview_date}. Please coordinate with HR for the time/venue."
+    )
     push_notif(db, interviewer.id, title=title, body=body, notif_type="recruitment", related_id=c.id)
     db.commit()
     if interviewer.email:

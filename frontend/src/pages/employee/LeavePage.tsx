@@ -389,7 +389,7 @@ export default function LeavePage() {
 
   if (isIntern) {
     return (
-      <AppLayout title="New Application">
+      <AppLayout title="Application">
         <div className="max-w-5xl mx-auto px-4 md:px-8 py-16 flex flex-col items-center justify-center text-center gap-6">
           <div className="w-20 h-20 rounded-full bg-orange-500/10 border border-orange-500/20 flex items-center justify-center">
             <Lock size={36} className="text-orange-400" />
@@ -409,7 +409,7 @@ export default function LeavePage() {
   }
 
   return (
-    <AppLayout title="New Application">
+    <AppLayout title="Application">
       <div className="max-w-5xl mx-auto px-4 md:px-8 py-6">
 
         {/* Summary Cards */}

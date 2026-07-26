@@ -15,6 +15,7 @@ interface Candidate {
   resume_url: string | null
   status: string
   interviewer: Interviewer | null
+  interview_date: string | null
   offer_letter_released: boolean
   offer_letter_url: string | null
   offer_ctc: string | null
@@ -55,6 +56,8 @@ export default function HRRecruitmentPage() {
 
   const [drawerId, setDrawerId] = useState<number | null>(null)
   const [interviewerBusy, setInterviewerBusy] = useState(false)
+  const [interviewerPickId, setInterviewerPickId] = useState('')
+  const [interviewerPickDate, setInterviewerPickDate] = useState('')
 
   const [addOpen, setAddOpen] = useState(false)
   const [addForm, setAddForm] = useState({ name: '', role: '', email: '', phone: '', cvFile: null as File | null, cvFileName: '' })
@@ -89,6 +92,12 @@ export default function HRRecruitmentPage() {
 
   const cand = (id: number | null) => candidates.find(c => c.id === id) ?? null
   const drawerCand = cand(drawerId)
+
+  useEffect(() => {
+    setInterviewerPickId(drawerCand?.interviewer?.id ? String(drawerCand.interviewer.id) : '')
+    setInterviewerPickDate(drawerCand?.interview_date ?? '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerId])
 
   const active = candidates.filter(c => c.status !== 'rejected')
   const archived = candidates.filter(c => c.status === 'rejected')
@@ -128,15 +137,30 @@ export default function HRRecruitmentPage() {
   }
 
   // ── Interviewer assignment ─────────────────────────────────────────────
-  const onPickInterviewer = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    if (!drawerCand) return
-    const val = e.target.value
-    setInterviewerBusy(true)
+  const submitInterviewer = async () => {
+    if (!drawerCand || !interviewerPickId || !interviewerPickDate) return
+    setInterviewerBusy(true); setError('')
     try {
-      await api.patch(`/hr/recruitment/candidates/${drawerCand.id}/interviewer`, { interviewer_id: val ? Number(val) : null })
+      await api.patch(`/hr/recruitment/candidates/${drawerCand.id}/interviewer`, {
+        interviewer_id: Number(interviewerPickId), interview_date: interviewerPickDate,
+      })
       load()
+      showToast('Interviewer assigned — they have been emailed the interview date.')
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to assign interviewer')
+    } finally {
+      setInterviewerBusy(false)
+    }
+  }
+
+  const clearInterviewer = async () => {
+    if (!drawerCand) return
+    setInterviewerBusy(true); setError('')
+    try {
+      await api.patch(`/hr/recruitment/candidates/${drawerCand.id}/interviewer`, { interviewer_id: null })
+      load()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to clear interviewer')
     } finally {
       setInterviewerBusy(false)
     }
@@ -286,6 +310,7 @@ export default function HRRecruitmentPage() {
                           {c.interviewer && (
                             <span className="inline-block mt-2 text-[11px] font-bold text-[#F47B35] bg-[#F47B35]/10 px-2 py-0.5 rounded-md">
                               {c.interviewer.name}{c.interviewer.department ? ` · ${c.interviewer.department}` : ''}
+                              {c.interview_date && ` · ${new Date(c.interview_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}`}
                             </span>
                           )}
                         </button>
@@ -375,15 +400,32 @@ export default function HRRecruitmentPage() {
             {drawerCand.status === 'telephonic' && (
               <div className="mt-5 bg-white/[0.03] border border-white/10 rounded-xl p-3.5">
                 <p className="text-[11.5px] font-bold text-white mb-2">Assign Technical Interviewer</p>
-                <select value={drawerCand.interviewer?.id ?? ''} onChange={onPickInterviewer} disabled={interviewerBusy}
-                  className="w-full bg-[#0d1420] border border-white/[0.12] rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                {drawerCand.interviewer && (
+                  <p className="text-[11px] text-gray-400 mb-2">
+                    Currently <span className="text-[#F47B35] font-bold">{drawerCand.interviewer.name}</span>
+                    {drawerCand.interview_date && <> — interview on <span className="text-white font-semibold">{new Date(drawerCand.interview_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span></>}
+                    . <button onClick={clearInterviewer} disabled={interviewerBusy} className="text-red-400 hover:text-red-300 underline">Clear</button>
+                  </p>
+                )}
+                <select value={interviewerPickId} onChange={e => setInterviewerPickId(e.target.value)} disabled={interviewerBusy}
+                  className="w-full bg-[#0d1420] border border-white/[0.12] rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark] mb-2">
                   <option value="">Select from respective team…</option>
                   {employees.map(e => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}{e.department ? ` — ${e.department}` : ''}</option>)}
                 </select>
+                <label className="block text-[10px] font-bold text-gray-500 mb-1">Interview Date</label>
+                <input type="date" value={interviewerPickDate} onChange={e => setInterviewerPickDate(e.target.value)} disabled={interviewerBusy}
+                  className="w-full bg-[#0d1420] border border-white/[0.12] rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark] mb-2.5" />
+                <button onClick={submitInterviewer} disabled={interviewerBusy || !interviewerPickId || !interviewerPickDate}
+                  className="w-full py-2 rounded-lg bg-[#F47B35] text-white text-xs font-bold disabled:opacity-40 hover:bg-[#FF9A5C] transition">
+                  {interviewerBusy ? 'Assigning…' : 'Assign & Email Interviewer'}
+                </button>
               </div>
             )}
             {drawerCand.interviewer && drawerCand.status !== 'telephonic' && (
-              <p className="mt-4 text-xs text-gray-400">Technical Interviewer: <span className="text-[#F47B35] font-bold">{drawerCand.interviewer.name}{drawerCand.interviewer.department ? ` (${drawerCand.interviewer.department})` : ''}</span></p>
+              <p className="mt-4 text-xs text-gray-400">
+                Technical Interviewer: <span className="text-[#F47B35] font-bold">{drawerCand.interviewer.name}{drawerCand.interviewer.department ? ` (${drawerCand.interviewer.department})` : ''}</span>
+                {drawerCand.interview_date && <> — {new Date(drawerCand.interview_date).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</>}
+              </p>
             )}
 
             {/* History */}

@@ -34,8 +34,9 @@ class Candidate(Base):
     # Pipeline stage: cv, telephonic, technical, hr, selected, rejected
     status = Column(String, default="cv")
     source = Column(String, nullable=True)  # LinkedIn, Naukri, Referral, Walk-in, etc.
-    # Technical-interview interviewer, assigned at the telephonic stage
+    # Technical-interview interviewer + scheduled date, assigned at the telephonic stage
     interviewer_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    interview_date = Column(String, nullable=True)  # YYYY-MM-DD
     offer_letter_released = Column(Boolean, nullable=False, default=False)
     offer_letter_url = Column(String, nullable=True)
     offer_ctc = Column(String, nullable=True)
