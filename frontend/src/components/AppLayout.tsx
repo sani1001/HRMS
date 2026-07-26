@@ -174,9 +174,10 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
                 <div className="h-px bg-white/[0.07] mx-2 mb-2" />
               )}
               <div className="space-y-0.5">
-                {/* Raising a resignation on behalf of a team member is a PM-specific
-                    action — Product Owner/Super Admin doesn't need it in their nav. */}
-                {PM_NAV.filter(item => item.path !== '/pm/resignations').map(item => (
+                {/* Raising a resignation or reviewing team leave requests are
+                    PM-specific actions — Product Owner/Super Admin doesn't
+                    need them in their nav. */}
+                {PM_NAV.filter(item => item.path !== '/pm/resignations' && item.path !== '/pm/leaves').map(item => (
                   <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
                 ))}
               </div>
