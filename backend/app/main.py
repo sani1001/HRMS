@@ -174,6 +174,20 @@ def _migrate_db() -> None:
         # Per-office (Bangalore / Kolkata) holiday calendars.
         "ALTER TABLE holidays ADD COLUMN IF NOT EXISTS location VARCHAR",
         "ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS work_location VARCHAR",
+        # Recruitment pipeline: interviewer assignment, offer letter, rejection rating, history.
+        "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS interviewer_id INTEGER REFERENCES users(id)",
+        "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS offer_letter_url VARCHAR",
+        "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS offer_ctc VARCHAR",
+        "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS offer_manager VARCHAR",
+        "ALTER TABLE candidates ADD COLUMN IF NOT EXISTS rejection_rating INTEGER",
+        "ALTER TABLE candidates ALTER COLUMN status SET DEFAULT 'cv'",
+        """CREATE TABLE IF NOT EXISTS candidate_history (
+            id SERIAL PRIMARY KEY,
+            candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+            text VARCHAR NOT NULL,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_candidate_history_candidate_id ON candidate_history(candidate_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

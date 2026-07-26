@@ -1,13 +1,11 @@
 import { useState, useEffect, useRef } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import {
-  Plus, Trash2, X, ChevronRight, Mail, Phone,
-  FileText, Upload, CheckCircle2, Calendar, ExternalLink,
-  ChevronDown, User,
-} from 'lucide-react'
+import { Plus, X, FileText, ExternalLink, Check, ChevronRight } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
+interface HistoryEntry { id: number; text: string; created_at: string | null }
+interface Interviewer { id: number; name: string; department: string | null }
 interface Candidate {
   id: number
   name: string
@@ -16,439 +14,571 @@ interface Candidate {
   position: string | null
   resume_url: string | null
   status: string
-  source: string | null
+  interviewer: Interviewer | null
   offer_letter_released: boolean
+  offer_letter_url: string | null
+  offer_ctc: string | null
+  offer_manager: string | null
   expected_joining_date: string | null
+  rejection_rating: number | null
   notes: string | null
   applied_at: string | null
+  history: HistoryEntry[]
 }
+interface EmployeeOption { id: number; first_name: string; last_name: string; department: string | null }
 
-const PIPELINE: { key: string; label: string; color: string; bg: string; border: string }[] = [
-  { key: 'applied',              label: 'Applied',            color: 'text-blue-400',    bg: 'bg-blue-500/10',    border: 'border-blue-500/20' },
-  { key: 'cv_screened',         label: 'CV Screened',        color: 'text-cyan-400',    bg: 'bg-cyan-500/10',    border: 'border-cyan-500/20' },
-  { key: 'phone_screen',        label: 'Phone Screen',       color: 'text-indigo-400',  bg: 'bg-indigo-500/10',  border: 'border-indigo-500/20' },
-  { key: 'technical_interview', label: 'Tech Interview',     color: 'text-purple-400',  bg: 'bg-purple-500/10',  border: 'border-purple-500/20' },
-  { key: 'hr_interview',        label: 'HR Interview',       color: 'text-violet-400',  bg: 'bg-violet-500/10',  border: 'border-violet-500/20' },
-  { key: 'offer_released',      label: 'Offer Released',     color: 'text-orange-400',  bg: 'bg-orange-500/10',  border: 'border-orange-500/20' },
-  { key: 'joining',             label: 'Joining',            color: 'text-green-400',   bg: 'bg-green-500/10',   border: 'border-green-500/20' },
+const STAGES: { id: string; label: string; short: string; color: string; bar: string; border: string }[] = [
+  { id: 'cv', label: 'CV Uploaded', short: 'CV', color: 'text-gray-300', bar: 'bg-gray-500', border: 'border-gray-500/30' },
+  { id: 'telephonic', label: 'Telephonic Interview', short: 'Phone', color: 'text-sky-400', bar: 'bg-sky-500', border: 'border-sky-500/30' },
+  { id: 'technical', label: 'Technical Interview', short: 'Tech', color: 'text-[#F47B35]', bar: 'bg-[#F47B35]', border: 'border-[#F47B35]/30' },
+  { id: 'hr', label: 'HR Interview', short: 'HR', color: 'text-purple-400', bar: 'bg-purple-500', border: 'border-purple-500/30' },
+  { id: 'selected', label: 'Selected', short: 'Selected', color: 'text-green-400', bar: 'bg-green-500', border: 'border-green-500/30' },
 ]
-const REJECTED = { key: 'rejected', label: 'Rejected', color: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/20' }
-const ALL_STAGES = [...PIPELINE, REJECTED]
-
-const SOURCES = ['LinkedIn', 'Naukri', 'Indeed', 'Referral', 'Walk-in', 'Direct', 'Campus', 'Other']
-
-interface CandForm {
-  name: string; email: string; phone: string; position: string
-  resume_url: string; status: string; source: string
-  offer_letter_released: boolean; expected_joining_date: string; notes: string
+const NEXT_STAGE: Record<string, string> = { cv: 'telephonic', telephonic: 'technical', technical: 'hr', hr: 'selected' }
+const ADVANCE_LABEL: Record<string, string> = {
+  cv: 'Move to Telephonic Interview',
+  telephonic: 'Mark Telephonic Complete — Move to Technical',
+  technical: 'Mark Technical Complete — Move to HR',
+  hr: 'Mark HR Complete — Select Candidate',
 }
 
-const BLANK: CandForm = {
-  name: '', email: '', phone: '', position: '', resume_url: '',
-  status: 'applied', source: '', offer_letter_released: false,
-  expected_joining_date: '', notes: '',
-}
-
-function stageInfo(key: string) {
-  return ALL_STAGES.find(s => s.key === key) ?? { key, label: key, color: 'text-gray-400', bg: 'bg-white/5', border: 'border-white/10' }
-}
-
-function nextStage(key: string): string | null {
-  const idx = PIPELINE.findIndex(s => s.key === key)
-  if (idx === -1 || idx === PIPELINE.length - 1) return null
-  return PIPELINE[idx + 1].key
-}
+type EmailKind = 'transition' | 'reject' | 'offer'
+interface EmailDraft { kind: EmailKind; to: string; subject: string; body: string; toStatus?: string }
+interface OfferForm { designation: string; joiningDate: string; ctc: string; manager: string; fileName: string; file: File | null }
 
 export default function HRRecruitmentPage() {
+  const [view, setView] = useState<'pipeline' | 'archived'>('pipeline')
   const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [employees, setEmployees] = useState<EmployeeOption[]>([])
   const [loading, setLoading] = useState(true)
-  const [activeStage, setActiveStage] = useState<string>('all')
-  const [showModal, setShowModal] = useState(false)
-  const [editCand, setEditCand] = useState<Candidate | null>(null)
-  const [form, setForm] = useState<CandForm>({ ...BLANK })
-  const [saving, setSaving] = useState(false)
-  const [moving, setMoving] = useState<number | null>(null)
-  const [uploadingCv, setUploadingCv] = useState<number | null>(null)
-  const cvInputRefs = useRef<Record<number, HTMLInputElement | null>>({})
+  const [error, setError] = useState('')
 
-  const load = () => api.get<Candidate[]>('/hr/recruitment/candidates').then(setCandidates).catch(() => {})
+  const [drawerId, setDrawerId] = useState<number | null>(null)
+  const [interviewerBusy, setInterviewerBusy] = useState(false)
+
+  const [addOpen, setAddOpen] = useState(false)
+  const [addForm, setAddForm] = useState({ name: '', role: '', email: '', phone: '', cvFile: null as File | null, cvFileName: '' })
+  const [addSubmitting, setAddSubmitting] = useState(false)
+  const cvInputRef = useRef<HTMLInputElement>(null)
+
+  const [rejectModal, setRejectModal] = useState<{ rating: number; comment: string } | null>(null)
+  const [offerModal, setOfferModal] = useState<OfferForm | null>(null)
+  const offerFileRef = useRef<HTMLInputElement>(null)
+  const [emailModal, setEmailModal] = useState<EmailDraft | null>(null)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [sending, setSending] = useState(false)
+
+  const [deleteId, setDeleteId] = useState<number | null>(null)
+  const [toast, setToast] = useState('')
+
+  const load = () => {
+    setLoading(true); setError('')
+    api.get<Candidate[]>('/hr/recruitment/candidates')
+      .then(setCandidates)
+      .catch(e => setError(e instanceof Error ? e.message : 'Failed to load candidates'))
+      .finally(() => setLoading(false))
+  }
 
   useEffect(() => {
-    setLoading(true)
-    load().finally(() => setLoading(false))
+    load()
+    api.get<EmployeeOption[]>('/hr/employees').then(data => setEmployees(data)).catch(() => {})
   }, [])
 
-  const openModal = (c?: Candidate) => {
-    setEditCand(c ?? null)
-    setForm(c ? {
-      name: c.name, email: c.email ?? '', phone: c.phone ?? '',
-      position: c.position ?? '', resume_url: c.resume_url ?? '',
-      status: c.status, source: c.source ?? '',
-      offer_letter_released: c.offer_letter_released,
-      expected_joining_date: c.expected_joining_date ?? '',
-      notes: c.notes ?? '',
-    } : { ...BLANK })
-    setShowModal(true)
-  }
+  const showLoading = useDelayedLoading(loading)
+  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(''), 2600) }
 
-  const save = async () => {
-    setSaving(true)
+  const cand = (id: number | null) => candidates.find(c => c.id === id) ?? null
+  const drawerCand = cand(drawerId)
+
+  const active = candidates.filter(c => c.status !== 'rejected')
+  const archived = candidates.filter(c => c.status === 'rejected')
+
+  // ── Add Candidate ──────────────────────────────────────────────────────
+  const openAdd = () => {
+    setAddForm({ name: '', role: '', email: '', phone: '', cvFile: null, cvFileName: '' })
+    setError('')
+    setAddOpen(true)
+  }
+  const pickCv = () => cvInputRef.current?.click()
+  const onCvPicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (f) setAddForm(p => ({ ...p, cvFile: f, cvFileName: f.name }))
+  }
+  const submitAdd = async () => {
+    if (!addForm.name.trim() || !addForm.role.trim() || !addForm.email.trim()) return
+    setAddSubmitting(true); setError('')
     try {
-      const body = {
-        ...form,
-        email: form.email || null,
-        phone: form.phone || null,
-        position: form.position || null,
-        resume_url: form.resume_url || null,
-        source: form.source || null,
-        expected_joining_date: form.expected_joining_date || null,
-        notes: form.notes || null,
-      }
-      if (editCand) await api.patch(`/hr/recruitment/candidates/${editCand.id}`, body)
-      else await api.post('/hr/recruitment/candidates', body)
-      setShowModal(false)
-      load()
-    } catch {}
-    setSaving(false)
-  }
-
-  const remove = async (id: number) => {
-    if (!confirm('Delete this candidate?')) return
-    await api.delete(`/hr/recruitment/candidates/${id}`)
-    setCandidates(prev => prev.filter(c => c.id !== id))
-  }
-
-  const moveToStage = async (id: number, status: string) => {
-    setMoving(id)
-    try {
-      await api.patch(`/hr/recruitment/candidates/${id}`, { name: candidates.find(c => c.id === id)!.name, status })
-      setCandidates(prev => prev.map(c => c.id === id ? { ...c, status } : c))
-    } catch {}
-    setMoving(null)
-  }
-
-  const handleCvUpload = async (candidateId: number, file: File) => {
-    setUploadingCv(candidateId)
-    try {
-      const fd = new FormData()
-      fd.append('file', file)
-      const token = sessionStorage.getItem('access_token')
-      const res = await fetch(`/api/v1/hr/recruitment/candidates/${candidateId}/upload-cv`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-        body: fd,
+      const created = await api.post<{ id: number }>('/hr/recruitment/candidates', {
+        name: addForm.name.trim(), position: addForm.role.trim(),
+        email: addForm.email.trim(), phone: addForm.phone.trim() || null,
       })
-      if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
-      const { resume_url } = await res.json()
-      setCandidates(prev => prev.map(c => c.id === candidateId ? { ...c, resume_url } : c))
+      if (addForm.cvFile) {
+        const fd = new FormData()
+        fd.append('file', addForm.cvFile)
+        await api.postForm(`/hr/recruitment/candidates/${created.id}/upload-cv`, fd)
+      }
+      setAddOpen(false)
+      load()
+      showToast('Candidate added.')
     } catch (e: unknown) {
-      alert(e instanceof Error ? e.message : 'Upload failed')
+      setError(e instanceof Error ? e.message : 'Failed to add candidate')
     } finally {
-      setUploadingCv(null)
+      setAddSubmitting(false)
     }
   }
 
-  const counts = ALL_STAGES.reduce((acc, s) => {
-    acc[s.key] = candidates.filter(c => c.status === s.key).length
-    return acc
-  }, {} as Record<string, number>)
+  // ── Interviewer assignment ─────────────────────────────────────────────
+  const onPickInterviewer = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    if (!drawerCand) return
+    const val = e.target.value
+    setInterviewerBusy(true)
+    try {
+      await api.patch(`/hr/recruitment/candidates/${drawerCand.id}/interviewer`, { interviewer_id: val ? Number(val) : null })
+      load()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to assign interviewer')
+    } finally {
+      setInterviewerBusy(false)
+    }
+  }
 
-  const displayed = activeStage === 'all'
-    ? candidates.filter(c => c.status !== 'rejected')
-    : candidates.filter(c => c.status === activeStage)
+  // ── Email drafting (mirrors the stage-specific templates HR reviews before sending) ──
+  function buildEmail(c: Candidate, kind: EmailKind, toStatus?: string, offer?: OfferForm, reject?: { rating: number; comment: string }): EmailDraft {
+    void reject
+    const role = c.position || 'the role'
+    if (kind === 'transition') {
+      if (toStatus === 'telephonic') return { kind, toStatus, to: c.email ?? '', subject: `Telephonic Interview — ${role} at Artelus`, body: `Hi ${c.name},\n\nThank you for applying for the ${role} position at Artelus. Our HR team will call you shortly to schedule a brief telephonic interview.\n\nBest regards,\nArtelus HR Team` }
+      if (toStatus === 'technical') { const iv = c.interviewer; return { kind, toStatus, to: c.email ?? '', subject: `Technical Interview Scheduled — ${role}`, body: `Hi ${c.name},\n\nCongratulations on clearing the telephonic round. Your technical interview has been scheduled with ${iv ? `${iv.name}${iv.department ? ` (${iv.department} team)` : ''}` : 'our team'}. You will be contacted with the time slot shortly.\n\nBest regards,\nArtelus HR Team` } }
+      if (toStatus === 'hr') return { kind, toStatus, to: c.email ?? '', subject: `HR Interview — Final Round for ${role}`, body: `Hi ${c.name},\n\nGreat news — you've cleared the technical round. The final HR interview will be scheduled shortly. Our team will reach out with the details.\n\nBest regards,\nArtelus HR Team` }
+      return { kind, toStatus: 'selected', to: c.email ?? '', subject: `Congratulations — Offer for ${role}`, body: `Hi ${c.name},\n\nWe're delighted to let you know you've been selected for the ${role} role at Artelus. Our HR team will follow up shortly with your offer letter and onboarding details.\n\nWarm regards,\nArtelus HR Team` }
+    }
+    if (kind === 'offer' && offer) {
+      return { kind, to: c.email ?? '', subject: `Your Offer Letter — ${offer.designation || role} at Artelus`, body: `Hi ${c.name},\n\nPlease find attached your official offer letter for the ${offer.designation || role} role.\n\nJoining Date: ${offer.joiningDate || 'TBD'}\nCTC: ${offer.ctc || 'As discussed'}\nReporting Manager: ${offer.manager || 'TBD'}\nAttachment: ${offer.fileName || 'Offer_Letter.pdf'}\n\nWelcome to Artelus!\n\nWarm regards,\nArtelus HR Team` }
+    }
+    return { kind: 'reject', to: c.email ?? '', subject: `Update on your application — ${role}`, body: `Hi ${c.name},\n\nThank you for the time you invested in interviewing with Artelus for the ${role} role. After careful consideration, we will not be moving forward at this time. We wish you the very best in your search.\n\nBest regards,\nArtelus HR Team` }
+  }
 
-  const showLoading = useDelayedLoading(loading)
+  const dAdvanceClick = () => {
+    if (!drawerCand) return
+    const to = NEXT_STAGE[drawerCand.status]
+    if (!to) return
+    setEmailModal(buildEmail(drawerCand, 'transition', to))
+  }
+  const dOfferClick = () => {
+    if (!drawerCand) return
+    setOfferModal({ designation: drawerCand.position || '', joiningDate: '', ctc: '', manager: drawerCand.interviewer?.name || '', fileName: '', file: null })
+  }
+  const dRejectClick = () => setRejectModal({ rating: 5, comment: '' })
+
+  const pickOfferFile = () => offerFileRef.current?.click()
+  const onOfferFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    if (f) setOfferModal(p => p ? { ...p, file: f, fileName: f.name } : p)
+  }
+  const continueOffer = () => {
+    if (!drawerCand || !offerModal || !offerModal.joiningDate || !offerModal.fileName) return
+    setEmailModal(buildEmail(drawerCand, 'offer', undefined, offerModal))
+  }
+
+  const continueReject = () => {
+    if (!drawerCand || !rejectModal || !rejectModal.comment.trim()) return
+    setEmailModal(buildEmail(drawerCand, 'reject', undefined, undefined, rejectModal))
+  }
+
+  const doSend = async () => {
+    if (!drawerCand || !emailModal) return
+    setSending(true); setError('')
+    try {
+      if (emailModal.kind === 'transition') {
+        await api.post(`/hr/recruitment/candidates/${drawerCand.id}/transition`, {
+          to_status: emailModal.toStatus, email_to: emailModal.to, email_subject: emailModal.subject, email_body: emailModal.body,
+        })
+        showToast(`Email sent. Candidate moved to ${STAGES.find(s => s.id === emailModal.toStatus)?.label}.`)
+      } else if (emailModal.kind === 'reject' && rejectModal) {
+        await api.post(`/hr/recruitment/candidates/${drawerCand.id}/reject`, {
+          rating: rejectModal.rating, comment: rejectModal.comment,
+          email_to: emailModal.to, email_subject: emailModal.subject, email_body: emailModal.body,
+        })
+        showToast(`Rejection email sent to ${drawerCand.email}. Candidate archived.`)
+        setDrawerId(null)
+      } else if (emailModal.kind === 'offer' && offerModal) {
+        const fd = new FormData()
+        fd.append('designation', offerModal.designation)
+        fd.append('joining_date', offerModal.joiningDate)
+        fd.append('ctc', offerModal.ctc)
+        fd.append('manager', offerModal.manager)
+        fd.append('email_to', emailModal.to)
+        fd.append('email_subject', emailModal.subject)
+        fd.append('email_body', emailModal.body)
+        if (offerModal.file) fd.append('file', offerModal.file)
+        await api.postForm(`/hr/recruitment/candidates/${drawerCand.id}/offer`, fd)
+        showToast(`Offer email sent to ${drawerCand.email}.`)
+      }
+      setEmailModal(null); setConfirmOpen(false); setRejectModal(null); setOfferModal(null)
+      load()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to send')
+      setConfirmOpen(false)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteId) return
+    try {
+      await api.delete(`/hr/recruitment/candidates/${deleteId}`)
+      showToast('Candidate deleted from archive.')
+    } catch {} finally {
+      setDeleteId(null)
+      load()
+    }
+  }
+
+  if (showLoading) {
+    return (
+      <AppLayout title="Recruitment">
+        <div className="flex items-center justify-center h-64">
+          <div className="w-8 h-8 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+        </div>
+      </AppLayout>
+    )
+  }
 
   return (
     <AppLayout title="Recruitment">
-      <div className="max-w-6xl mx-auto px-4 md:px-8 py-6">
+      <div className="px-4 md:px-8 py-6 h-full flex flex-col">
 
-        {/* Pipeline stage overview */}
-        <div className="rounded-2xl bg-[#111827] border border-white/[0.07] p-4 mb-5">
-          <div className="flex items-center gap-2 mb-3">
-            <p className="text-[10px] font-bold tracking-widest uppercase text-gray-500">Hiring Pipeline</p>
-            <span className="ml-auto text-xs text-gray-500">{candidates.filter(c => c.status !== 'rejected').length} active</span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setActiveStage('all')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                activeStage === 'all'
-                  ? 'bg-[#F47B35]/20 border-[#F47B35]/40 text-[#F47B35]'
-                  : 'bg-white/[0.04] border-white/10 text-gray-400 hover:text-white'
-              }`}>
-              All Active
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeStage === 'all' ? 'bg-[#F47B35]/30' : 'bg-white/10'}`}>
-                {candidates.filter(c => c.status !== 'rejected').length}
-              </span>
-            </button>
-            {PIPELINE.map((stage, i) => (
-              <div key={stage.key} className="flex items-center gap-1">
-                {i > 0 && <ChevronRight size={10} className="text-gray-600 flex-shrink-0" />}
-                <button
-                  onClick={() => setActiveStage(stage.key)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                    activeStage === stage.key
-                      ? `${stage.bg} ${stage.border} ${stage.color}`
-                      : 'bg-white/[0.04] border-white/10 text-gray-400 hover:text-white'
-                  }`}>
-                  {stage.label}
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${
-                    activeStage === stage.key ? stage.bg : 'bg-white/10'
-                  }`}>
-                    {counts[stage.key] ?? 0}
-                  </span>
-                </button>
-              </div>
+        <div className="flex items-center justify-between mb-5 flex-shrink-0">
+          <div className="flex gap-1 p-1 rounded-xl bg-[#111827] border border-white/[0.07] w-fit">
+            {([['pipeline', 'Pipeline'], ['archived', `Archived (${archived.length})`]] as const).map(([key, label]) => (
+              <button key={key} onClick={() => setView(key)}
+                className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${view === key ? 'bg-[#F47B35] text-white shadow-[0_2px_8px_rgba(244,123,53,0.3)]' : 'text-gray-400 hover:text-white'}`}>
+                {label}
+              </button>
             ))}
-            <button
-              onClick={() => setActiveStage('rejected')}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition ml-1 ${
-                activeStage === 'rejected'
-                  ? 'bg-red-500/10 border-red-500/20 text-red-400'
-                  : 'bg-white/[0.04] border-white/10 text-gray-400 hover:text-white'
-              }`}>
-              Rejected
-              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${activeStage === 'rejected' ? 'bg-red-500/20' : 'bg-white/10'}`}>
-                {counts['rejected'] ?? 0}
-              </span>
-            </button>
           </div>
-        </div>
-
-        {/* Candidates list */}
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-sm text-gray-400">
-            {displayed.length} candidate{displayed.length !== 1 ? 's' : ''}
-            {activeStage !== 'all' && ` — ${stageInfo(activeStage).label}`}
-          </p>
-          <button onClick={() => openModal()}
+          <button onClick={openAdd}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm hover:from-[#FF9A5C] hover:to-[#F47B35] transition">
             <Plus size={15} /> Add Candidate
           </button>
         </div>
 
-        {showLoading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
-          </div>
-        ) : displayed.length === 0 ? (
-          <div className="rounded-2xl bg-[#111827] border border-white/[0.07] py-16 text-center text-gray-600 text-sm">
-            No candidates in this stage yet
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {displayed.map(c => {
-              const stage = stageInfo(c.status)
-              const next = nextStage(c.status)
-              return (
-                <div key={c.id} className="rounded-2xl bg-[#111827] border border-white/[0.07] p-4 hover:border-white/[0.12] transition">
-                  <div className="flex flex-col sm:flex-row sm:items-start gap-3">
+        {error && <div className="mb-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm flex-shrink-0">{error}</div>}
 
-                    {/* Avatar + name */}
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
-                      <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F47B35]/20 to-[#F47B35]/5 border border-[#F47B35]/20 flex items-center justify-center flex-shrink-0">
-                        <User size={15} className="text-[#F47B35]" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-bold text-white text-sm">{c.name}</p>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${stage.color} ${stage.bg} ${stage.border}`}>
-                            {stage.label}
-                          </span>
-                          {c.offer_letter_released && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full border text-orange-400 bg-orange-500/10 border-orange-500/20 flex items-center gap-1">
-                              <CheckCircle2 size={9} /> Offer Sent
+        {/* Pipeline */}
+        {view === 'pipeline' && (
+          <div className="flex-1 overflow-x-auto overflow-y-hidden">
+            <div className="flex gap-4 h-full pb-2" style={{ minWidth: 'max-content' }}>
+              {STAGES.map(st => {
+                const list = active.filter(c => c.status === st.id)
+                return (
+                  <div key={st.id} className="w-64 flex-shrink-0 bg-[#111827] border border-white/[0.07] rounded-2xl flex flex-col max-h-full">
+                    <div className={`px-3.5 pt-3.5 pb-2.5 border-b-2 ${st.border} flex items-center justify-between flex-shrink-0`}>
+                      <span className={`text-[13px] font-extrabold ${st.color}`}>{st.label}</span>
+                      <span className="text-[11px] font-bold text-gray-400 bg-white/[0.04] px-2 py-0.5 rounded-full">{list.length}</span>
+                    </div>
+                    <div className="p-2.5 flex flex-col gap-2.5 overflow-y-auto">
+                      {list.map(c => (
+                        <button key={c.id} onClick={() => setDrawerId(c.id)} className="text-left bg-white/[0.04] hover:bg-white/[0.07] border border-white/[0.08] rounded-xl p-3 transition min-h-[86px]">
+                          <p className="text-[13.5px] font-bold text-white">{c.name}</p>
+                          <p className="text-xs text-gray-500 mt-0.5">{c.position || '—'}</p>
+                          {c.interviewer && (
+                            <span className="inline-block mt-2 text-[11px] font-bold text-[#F47B35] bg-[#F47B35]/10 px-2 py-0.5 rounded-md">
+                              {c.interviewer.name}{c.interviewer.department ? ` · ${c.interviewer.department}` : ''}
                             </span>
                           )}
-                        </div>
-                        {c.position && <p className="text-xs text-[#F47B35]/80 mt-0.5">{c.position}</p>}
-                        <div className="flex flex-wrap gap-3 mt-1.5 text-[10px] text-gray-500">
-                          {c.email && <span className="flex items-center gap-1"><Mail size={9} />{c.email}</span>}
-                          {c.phone && <span className="flex items-center gap-1"><Phone size={9} />{c.phone}</span>}
-                          {c.source && <span className="flex items-center gap-1">via {c.source}</span>}
-                          {c.applied_at && <span className="flex items-center gap-1"><Calendar size={9} />{new Date(c.applied_at).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</span>}
-                          {c.expected_joining_date && (
-                            <span className="flex items-center gap-1 text-green-400/70"><Calendar size={9} />Joining: {c.expected_joining_date}</span>
-                          )}
-                        </div>
-                        {c.notes && <p className="text-[10px] text-gray-600 mt-1 italic">"{c.notes}"</p>}
-                      </div>
-                    </div>
-
-                    {/* Actions */}
-                    <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-                      {/* CV */}
-                      <input
-                        type="file"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        className="hidden"
-                        ref={el => { cvInputRefs.current[c.id] = el }}
-                        onChange={e => {
-                          const f = e.target.files?.[0]
-                          if (f) handleCvUpload(c.id, f)
-                          e.target.value = ''
-                        }}
-                      />
-                      {uploadingCv === c.id ? (
-                        <span className="flex items-center gap-1 text-[10px] text-[#F47B35] px-2">
-                          <div className="w-3 h-3 border border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
-                          Uploading…
-                        </span>
-                      ) : c.resume_url ? (
-                        <div className="flex items-center gap-1">
-                          <a href={c.resume_url} target="_blank" rel="noopener noreferrer"
-                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-green-500/20 bg-green-500/10 text-green-400 text-[10px] font-bold hover:bg-green-500/20 transition">
-                            <FileText size={10} /> CV <ExternalLink size={9} />
-                          </a>
-                          <button onClick={() => cvInputRefs.current[c.id]?.click()}
-                            className="p-1.5 rounded-lg hover:bg-white/[0.07] text-gray-500 hover:text-white transition" title="Replace CV">
-                            <Upload size={11} />
-                          </button>
-                        </div>
-                      ) : (
-                        <button onClick={() => cvInputRefs.current[c.id]?.click()}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.04] text-gray-400 hover:text-white text-[10px] font-bold transition">
-                          <Upload size={10} /> Upload CV
                         </button>
-                      )}
-
-                      {/* Move to next stage */}
-                      {next && c.status !== 'rejected' && (
-                        <button
-                          disabled={moving === c.id}
-                          onClick={() => moveToStage(c.id, next)}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#F47B35]/20 bg-[#F47B35]/10 text-[#F47B35] text-[10px] font-bold hover:bg-[#F47B35]/20 transition disabled:opacity-50">
-                          <ChevronRight size={10} /> {stageInfo(next).label}
-                        </button>
-                      )}
-
-                      {/* Reject */}
-                      {c.status !== 'rejected' && c.status !== 'joining' && (
-                        <button
-                          onClick={() => moveToStage(c.id, 'rejected')}
-                          disabled={moving === c.id}
-                          className="px-2.5 py-1 rounded-lg border border-red-500/20 bg-red-500/10 text-red-400 text-[10px] font-bold hover:bg-red-500/20 transition disabled:opacity-50">
-                          Reject
-                        </button>
-                      )}
-
-                      {/* Edit */}
-                      <button onClick={() => openModal(c)}
-                        className="px-2.5 py-1 rounded-lg border border-white/10 bg-white/[0.04] text-gray-400 hover:text-white text-[10px] font-bold transition">
-                        Edit
-                      </button>
-
-                      {/* Delete */}
-                      <button onClick={() => remove(c.id)}
-                        className="p-1.5 rounded-lg hover:bg-red-500/10 text-gray-500 hover:text-red-400 transition">
-                        <Trash2 size={12} />
-                      </button>
+                      ))}
+                      {list.length === 0 && <p className="text-center text-[11px] text-gray-600 py-6">No candidates</p>}
                     </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
           </div>
         )}
 
-        {/* Add/Edit Modal */}
-        {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-            <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
-                <h3 className="font-bold text-white">{editCand ? 'Edit Candidate' : 'Add Candidate'}</h3>
-                <button onClick={() => setShowModal(false)} className="text-gray-500 hover:text-white transition"><X size={18} /></button>
+        {/* Archived */}
+        {view === 'archived' && (
+          <div className="flex-1 overflow-auto">
+            <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
+              <div className="hidden sm:grid grid-cols-[1.4fr_1.2fr_1fr_0.7fr_1.8fr_60px] px-4 py-3 bg-white/[0.02] text-[10px] font-bold uppercase tracking-widest text-gray-500">
+                <div>Candidate</div><div>Role</div><div>Stage at Exit</div><div>Rating</div><div>Notes</div><div />
               </div>
-              <div className="p-6 space-y-3">
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold tracking-widest uppercase text-gray-500 mb-1.5">Full Name *</label>
-                    <input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60" />
+              <div className="divide-y divide-white/[0.04]">
+                {archived.map(row => (
+                  <div key={row.id} className="grid grid-cols-1 sm:grid-cols-[1.4fr_1.2fr_1fr_0.7fr_1.8fr_60px] gap-1 sm:gap-0 px-4 py-3.5 items-center text-sm">
+                    <div className="font-bold text-white">{row.name}</div>
+                    <div className="text-gray-400">{row.position || '—'}</div>
+                    <div className="text-gray-400">{[...row.history].reverse().find(h => h.text.startsWith('Rejected'))?.text.match(/at (.+?) stage/)?.[1] ?? '—'}</div>
+                    <div className="font-extrabold text-[#F47B35]">{row.rejection_rating ?? '—'}/10</div>
+                    <div className="text-gray-500 truncate">{row.notes || '—'}</div>
+                    <button onClick={() => setDeleteId(row.id)} className="text-red-400 text-[11.5px] font-bold hover:text-red-300 justify-self-end">Delete</button>
                   </div>
-                  <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Position Applied For</label>
-                    <input value={form.position} onChange={e => setForm(p => ({ ...p, position: e.target.value }))}
-                      placeholder="e.g. Software Engineer"
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Email</label>
-                    <input type="email" value={form.email} onChange={e => setForm(p => ({ ...p, email: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60" />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Phone</label>
-                    <input value={form.phone} onChange={e => setForm(p => ({ ...p, phone: e.target.value }))}
-                      className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60" />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Stage</label>
-                    <div className="relative">
-                      <select value={form.status} onChange={e => setForm(p => ({ ...p, status: e.target.value }))}
-                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark] appearance-none">
-                        {ALL_STAGES.map(s => <option key={s.key} value={s.key}>{s.label}</option>)}
-                      </select>
-                      <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Source</label>
-                    <div className="relative">
-                      <select value={form.source} onChange={e => setForm(p => ({ ...p, source: e.target.value }))}
-                        className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark] appearance-none">
-                        <option value="">— Select —</option>
-                        {SOURCES.map(s => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                      <ChevronDown size={13} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Expected Joining Date</label>
-                  <input type="date" value={form.expected_joining_date}
-                    onChange={e => setForm(p => ({ ...p, expected_joining_date: e.target.value }))}
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]" />
-                </div>
-
-                <label className="flex items-center gap-3 p-3 rounded-xl border border-white/[0.07] bg-white/[0.02] cursor-pointer hover:bg-white/[0.04] transition">
-                  <input type="checkbox" checked={form.offer_letter_released}
-                    onChange={e => setForm(p => ({ ...p, offer_letter_released: e.target.checked }))}
-                    className="w-4 h-4 rounded accent-[#F47B35]" />
-                  <div>
-                    <p className="text-sm font-semibold text-white">Offer Letter Released</p>
-                    <p className="text-[10px] text-gray-500 mt-0.5">Check if the offer letter has been sent to the candidate</p>
-                  </div>
-                </label>
-
-                <div>
-                  <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500 mb-1.5">Notes</label>
-                  <textarea rows={2} value={form.notes} onChange={e => setForm(p => ({ ...p, notes: e.target.value }))}
-                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 resize-none" />
-                </div>
-
-                <div className="flex gap-2 pt-1">
-                  <button onClick={save} disabled={saving || !form.name}
-                    className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-50 transition hover:from-[#FF9A5C] hover:to-[#F47B35]">
-                    {saving ? 'Saving…' : (editCand ? 'Save Changes' : 'Add Candidate')}
-                  </button>
-                  <button onClick={() => setShowModal(false)}
-                    className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition">Cancel</button>
-                </div>
+                ))}
+                {archived.length === 0 && <div className="py-10 text-center text-gray-600 text-sm">No archived candidates yet.</div>}
               </div>
             </div>
           </div>
         )}
       </div>
+
+      {/* Drawer */}
+      {drawerCand && (
+        <>
+          <div onClick={() => setDrawerId(null)} className="fixed inset-0 bg-black/60 z-40" />
+          <div className="fixed top-0 right-0 bottom-0 w-full max-w-md bg-[#0d1420] border-l border-white/10 z-50 overflow-y-auto p-6">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-lg font-extrabold text-white">{drawerCand.name}</p>
+                <p className="text-sm text-gray-500 mt-0.5">{drawerCand.position}</p>
+              </div>
+              <button onClick={() => setDrawerId(null)} className="text-gray-500 hover:text-white transition p-1"><X size={18} /></button>
+            </div>
+
+            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3.5 text-xs text-gray-400">
+              {drawerCand.email && <span>{drawerCand.email}</span>}
+              {drawerCand.phone && <span>{drawerCand.phone}</span>}
+            </div>
+
+            {drawerCand.resume_url && (
+              <a href={drawerCand.resume_url} target="_blank" rel="noopener noreferrer"
+                className="mt-4 flex items-center justify-between bg-white/[0.04] border border-white/10 rounded-xl px-3.5 py-3 hover:border-[#F47B35]/40 transition">
+                <span className="flex items-center gap-2 text-sm font-semibold text-white"><FileText size={14} /> Resume</span>
+                <span className="text-[11px] font-bold text-[#F47B35] flex items-center gap-1">View CV <ExternalLink size={11} /></span>
+              </a>
+            )}
+
+            {/* Stepper */}
+            <div className="mt-6 flex items-center">
+              {STAGES.map((st, i) => {
+                const idx = STAGES.findIndex(s => s.id === drawerCand.status)
+                const done = i < idx, cur = i === idx
+                return (
+                  <div key={st.id} className="flex items-center flex-1 last:flex-none">
+                    <div className={`w-6 h-6 rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-extrabold ${
+                      done ? 'bg-green-500 text-[#0a0f1c]' : cur ? `${st.bar} text-[#0a0f1c]` : 'bg-white/[0.07] text-gray-600 border border-white/10'
+                    }`}>
+                      {done ? <Check size={12} /> : i + 1}
+                    </div>
+                    {i < STAGES.length - 1 && <div className={`flex-1 h-0.5 mx-0.5 ${i < idx ? 'bg-green-500' : 'bg-white/10'}`} />}
+                  </div>
+                )
+              })}
+            </div>
+            <div className="flex justify-between mt-1.5">
+              {STAGES.map(st => <span key={st.id} className="text-[9px] font-bold text-gray-600 w-12 text-center">{st.short}</span>)}
+            </div>
+
+            {/* Interviewer */}
+            {drawerCand.status === 'telephonic' && (
+              <div className="mt-5 bg-white/[0.03] border border-white/10 rounded-xl p-3.5">
+                <p className="text-[11.5px] font-bold text-white mb-2">Assign Technical Interviewer</p>
+                <select value={drawerCand.interviewer?.id ?? ''} onChange={onPickInterviewer} disabled={interviewerBusy}
+                  className="w-full bg-[#0d1420] border border-white/[0.12] rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]">
+                  <option value="">Select from respective team…</option>
+                  {employees.map(e => <option key={e.id} value={e.id}>{e.first_name} {e.last_name}{e.department ? ` — ${e.department}` : ''}</option>)}
+                </select>
+              </div>
+            )}
+            {drawerCand.interviewer && drawerCand.status !== 'telephonic' && (
+              <p className="mt-4 text-xs text-gray-400">Technical Interviewer: <span className="text-[#F47B35] font-bold">{drawerCand.interviewer.name}{drawerCand.interviewer.department ? ` (${drawerCand.interviewer.department})` : ''}</span></p>
+            )}
+
+            {/* History */}
+            <div className="mt-6">
+              <p className="text-[11.5px] font-bold text-white mb-2">History</p>
+              <div className="space-y-0">
+                {[...drawerCand.history].reverse().map(h => (
+                  <div key={h.id} className="py-2.5 border-t border-white/[0.06] flex justify-between gap-3">
+                    <span className="text-[12.5px] text-gray-300">{h.text}</span>
+                    <span className="text-[10.5px] text-gray-600 whitespace-nowrap">{h.created_at ? new Date(h.created_at).toLocaleDateString('en-IN') : ''}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="mt-6 flex flex-col gap-2.5">
+              {NEXT_STAGE[drawerCand.status] && !(drawerCand.status === 'telephonic' && !drawerCand.interviewer) && (
+                <button onClick={dAdvanceClick} className="text-center bg-[#F47B35] text-white font-extrabold text-[13.5px] py-3 rounded-xl hover:bg-[#FF9A5C] transition flex items-center justify-center gap-1.5">
+                  {ADVANCE_LABEL[drawerCand.status]} <ChevronRight size={14} />
+                </button>
+              )}
+              {drawerCand.status === 'selected' && (
+                <button onClick={dOfferClick} className="text-center bg-green-500/15 border border-green-500 text-green-400 font-extrabold text-[13.5px] py-3 rounded-xl hover:bg-green-500/25 transition">
+                  {drawerCand.offer_letter_released ? 'Resend Offer Letter' : 'Send Offer Letter'}
+                </button>
+              )}
+              {drawerCand.status !== 'selected' && (
+                <button onClick={dRejectClick} className="text-center border border-red-800 text-red-300 font-bold text-[13px] py-3 rounded-xl hover:bg-red-500/10 transition">
+                  Reject Candidate
+                </button>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Add Candidate modal */}
+      {addOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-white/[0.07]">
+              <h3 className="font-bold text-white">Add Candidate</h3>
+              <button onClick={() => setAddOpen(false)} className="text-gray-500 hover:text-white transition"><X size={18} /></button>
+            </div>
+            <div className="p-6 space-y-3">
+              <input placeholder="Full name" value={addForm.name} onChange={e => setAddForm(p => ({ ...p, name: e.target.value }))}
+                className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60" />
+              <input placeholder="Position applied for" value={addForm.role} onChange={e => setAddForm(p => ({ ...p, role: e.target.value }))}
+                className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60" />
+              <input placeholder="Email" value={addForm.email} onChange={e => setAddForm(p => ({ ...p, email: e.target.value }))}
+                className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60" />
+              <input placeholder="Phone" value={addForm.phone} onChange={e => setAddForm(p => ({ ...p, phone: e.target.value }))}
+                className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60" />
+              <button onClick={pickCv} className="w-full border border-dashed border-white/20 rounded-xl p-4 text-center hover:border-[#F47B35]/40 transition">
+                <p className="text-[13px] font-bold text-gray-300">{addForm.cvFileName || 'Click to attach CV'}</p>
+                <p className="text-[11px] text-gray-600 mt-0.5">PDF, JPG, or PNG</p>
+              </button>
+              <input ref={cvInputRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={onCvPicked} />
+            </div>
+            <div className="flex gap-2 px-6 pb-6">
+              <button onClick={() => setAddOpen(false)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm font-bold hover:text-white transition">Cancel</button>
+              <button onClick={submitAdd} disabled={addSubmitting || !addForm.name.trim() || !addForm.role.trim() || !addForm.email.trim()}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-40 transition">
+                {addSubmitting ? 'Adding…' : 'Add Candidate'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject modal */}
+      {rejectModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl p-6">
+            <h3 className="font-bold text-white mb-1">Reject Candidate</h3>
+            <p className="text-xs text-gray-500 mb-4">Rate the candidate and leave a note for future reference. This will archive them.</p>
+            <p className="text-[12.5px] font-bold text-white mb-2">Rating: {rejectModal.rating} / 10</p>
+            <input type="range" min={1} max={10} value={rejectModal.rating} onChange={e => setRejectModal(p => p ? { ...p, rating: Number(e.target.value) } : p)} className="w-full mb-4" />
+            <textarea rows={3} placeholder="Reason / interview notes (required)" value={rejectModal.comment}
+              onChange={e => setRejectModal(p => p ? { ...p, comment: e.target.value } : p)}
+              className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60 resize-none" />
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setRejectModal(null)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm font-bold hover:text-white transition">Cancel</button>
+              <button onClick={continueReject} disabled={!rejectModal.comment.trim()} className="flex-1 py-2.5 rounded-xl bg-red-900 text-red-100 font-bold text-sm disabled:opacity-40 transition">Continue</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Offer modal */}
+      {offerModal && drawerCand && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl max-h-[88vh] overflow-y-auto">
+            <div className="p-6">
+              <h3 className="font-bold text-white">Offer Details — {drawerCand.name}</h3>
+              <p className="text-xs text-gray-500 mt-1 mb-4">Fill in the offer letter and joining details before sending.</p>
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[10.5px] font-bold text-gray-500 mb-1">DESIGNATION</label>
+                  <input value={offerModal.designation} onChange={e => setOfferModal(p => p ? { ...p, designation: e.target.value } : p)}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-gray-500 mb-1">JOINING DATE</label>
+                  <input type="date" value={offerModal.joiningDate} onChange={e => setOfferModal(p => p ? { ...p, joiningDate: e.target.value } : p)}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-gray-500 mb-1">CTC / PACKAGE</label>
+                  <input placeholder="e.g. ₹12,00,000 per annum" value={offerModal.ctc} onChange={e => setOfferModal(p => p ? { ...p, ctc: e.target.value } : p)}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-gray-600 outline-none focus:border-[#F47B35]/60" />
+                </div>
+                <div>
+                  <label className="block text-[10.5px] font-bold text-gray-500 mb-1">REPORTING MANAGER</label>
+                  <input value={offerModal.manager} onChange={e => setOfferModal(p => p ? { ...p, manager: e.target.value } : p)}
+                    className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60" />
+                </div>
+                <button onClick={pickOfferFile} className="w-full border border-dashed border-white/20 rounded-xl p-4 text-center hover:border-[#F47B35]/40 transition">
+                  <p className="text-[13px] font-bold text-gray-300">{offerModal.fileName || 'Click to attach signed offer letter'}</p>
+                  <p className="text-[11px] text-gray-600 mt-0.5">PDF, JPG, or PNG</p>
+                </button>
+                <input ref={offerFileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden" onChange={onOfferFilePicked} />
+              </div>
+              <div className="flex gap-2 mt-5">
+                <button onClick={() => setOfferModal(null)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm font-bold hover:text-white transition">Cancel</button>
+                <button onClick={continueOffer} disabled={!offerModal.joiningDate || !offerModal.fileName}
+                  className="flex-1 py-2.5 rounded-xl bg-green-600 text-white font-bold text-sm disabled:opacity-40 transition">Continue to Send</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Email preview modal */}
+      {emailModal && !confirmOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-[#111827] border border-[#F47B35]/30 shadow-2xl p-6">
+            <h3 className="font-bold text-white">Notification Email</h3>
+            <p className="text-xs text-gray-500 mt-1 mb-4">Review before sending. This is the only send action for this step.</p>
+            <label className="block text-[10.5px] font-bold text-gray-500 mb-1">TO</label>
+            <input value={emailModal.to} onChange={e => setEmailModal(p => p ? { ...p, to: e.target.value } : p)}
+              className="w-full mb-3 bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60" />
+            <label className="block text-[10.5px] font-bold text-gray-500 mb-1">SUBJECT</label>
+            <input value={emailModal.subject} onChange={e => setEmailModal(p => p ? { ...p, subject: e.target.value } : p)}
+              className="w-full mb-3 bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60" />
+            <label className="block text-[10.5px] font-bold text-gray-500 mb-1">MESSAGE</label>
+            <textarea rows={7} value={emailModal.body} onChange={e => setEmailModal(p => p ? { ...p, body: e.target.value } : p)}
+              className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3.5 py-2.5 text-[12.5px] text-white outline-none focus:border-[#F47B35]/60 resize-y whitespace-pre-wrap" />
+            <div className="flex gap-2 mt-4">
+              <button onClick={() => setEmailModal(null)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm font-bold hover:text-white transition">Cancel</button>
+              <button onClick={() => setConfirmOpen(true)} disabled={!emailModal.to.trim()}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-40 transition">Send</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm send modal */}
+      {confirmOpen && emailModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-xs rounded-2xl bg-[#111827] border border-white/10 shadow-2xl p-6 text-center">
+            <div className="w-11 h-11 rounded-full bg-[#F47B35]/15 flex items-center justify-center mx-auto mb-3 text-[#F47B35] text-lg">!</div>
+            <p className="font-bold text-white mb-1.5">Send this email now?</p>
+            <p className="text-[12.5px] text-gray-500 mb-5">To: {emailModal.to}</p>
+            <div className="flex gap-2">
+              <button onClick={() => setConfirmOpen(false)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm font-bold hover:text-white transition">Back</button>
+              <button onClick={doSend} disabled={sending}
+                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-[#F47B35] to-[#E8561E] text-white font-bold text-sm disabled:opacity-40 transition">
+                {sending ? 'Sending…' : 'Confirm & Send'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirm modal */}
+      {deleteId !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-xs rounded-2xl bg-[#111827] border border-white/10 shadow-2xl p-6 text-center">
+            <p className="font-bold text-white mb-1.5">Delete this candidate?</p>
+            <p className="text-[12.5px] text-gray-500 mb-5">{cand(deleteId)?.name} will be permanently removed from the archive.</p>
+            <div className="flex gap-2">
+              <button onClick={() => setDeleteId(null)} className="flex-1 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm font-bold hover:text-white transition">Cancel</button>
+              <button onClick={confirmDelete} className="flex-1 py-2.5 rounded-xl bg-red-900 text-red-100 font-bold text-sm transition">Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#141b2c] border border-green-700 text-green-200 px-5 py-3 rounded-xl text-sm font-bold z-50 shadow-2xl">
+          {toast}
+        </div>
+      )}
     </AppLayout>
   )
 }

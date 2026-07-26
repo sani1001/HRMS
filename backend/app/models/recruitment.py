@@ -31,11 +31,31 @@ class Candidate(Base):
     phone = Column(String, nullable=True)
     position = Column(String, nullable=True)  # role applied for (free text)
     resume_url = Column(String, nullable=True)  # CV file URL
-    status = Column(String, default="applied")  # applied, cv_screened, phone_screen, technical_interview, hr_interview, offer_released, joining, rejected
+    # Pipeline stage: cv, telephonic, technical, hr, selected, rejected
+    status = Column(String, default="cv")
     source = Column(String, nullable=True)  # LinkedIn, Naukri, Referral, Walk-in, etc.
+    # Technical-interview interviewer, assigned at the telephonic stage
+    interviewer_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     offer_letter_released = Column(Boolean, nullable=False, default=False)
+    offer_letter_url = Column(String, nullable=True)
+    offer_ctc = Column(String, nullable=True)
+    offer_manager = Column(String, nullable=True)
     expected_joining_date = Column(String, nullable=True)
+    rejection_rating = Column(Integer, nullable=True)  # 1-10, set on rejection
     notes = Column(Text, nullable=True)
     applied_at = Column(DateTime(timezone=True), server_default=func.now())
 
     job_opening = relationship("JobOpening", back_populates="candidates")
+    interviewer = relationship("User", foreign_keys=[interviewer_id])
+    history = relationship("CandidateHistory", back_populates="candidate", cascade="all, delete-orphan", order_by="CandidateHistory.created_at")
+
+
+class CandidateHistory(Base):
+    __tablename__ = "candidate_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    candidate_id = Column(Integer, ForeignKey("candidates.id", ondelete="CASCADE"), nullable=False, index=True)
+    text = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    candidate = relationship("Candidate", back_populates="history")

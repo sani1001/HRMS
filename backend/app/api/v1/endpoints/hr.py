@@ -436,11 +436,16 @@ class CandidateRequest(BaseModel):
     phone: Optional[str] = None
     position: Optional[str] = None
     resume_url: Optional[str] = None
-    status: str = "applied"
+    status: str = "cv"
     source: Optional[str] = None
     offer_letter_released: bool = False
     expected_joining_date: Optional[str] = None
     notes: Optional[str] = None
+
+
+@router.get("/recruitment/candidates/{candidate_id}")
+def get_candidate(candidate_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    return hr_service.get_candidate(candidate_id, db)
 
 
 @router.post("/recruitment/candidates")
@@ -467,6 +472,67 @@ async def upload_candidate_cv(
 ):
     data = await file.read()
     return hr_service.upload_candidate_cv(candidate_id, data, db)
+
+
+class InterviewerRequest(BaseModel):
+    interviewer_id: Optional[int] = None
+
+
+@router.patch("/recruitment/candidates/{candidate_id}/interviewer")
+def assign_interviewer(
+    candidate_id: int, data: InterviewerRequest,
+    current_user: User = Depends(_hr_required), db: Session = Depends(get_db),
+):
+    return hr_service.assign_interviewer(candidate_id, data.interviewer_id, db)
+
+
+class TransitionRequest(BaseModel):
+    to_status: str
+    email_to: str = ""
+    email_subject: str = ""
+    email_body: str = ""
+
+
+@router.post("/recruitment/candidates/{candidate_id}/transition")
+def transition_candidate(
+    candidate_id: int, data: TransitionRequest,
+    current_user: User = Depends(_hr_required), db: Session = Depends(get_db),
+):
+    return hr_service.transition_candidate(candidate_id, data.to_status, data.email_to, data.email_subject, data.email_body, db)
+
+
+class RejectRequest(BaseModel):
+    rating: int
+    comment: str
+    email_to: str = ""
+    email_subject: str = ""
+    email_body: str = ""
+
+
+@router.post("/recruitment/candidates/{candidate_id}/reject")
+def reject_candidate(
+    candidate_id: int, data: RejectRequest,
+    current_user: User = Depends(_hr_required), db: Session = Depends(get_db),
+):
+    return hr_service.reject_candidate(candidate_id, data.rating, data.comment, data.email_to, data.email_subject, data.email_body, db)
+
+
+@router.post("/recruitment/candidates/{candidate_id}/offer")
+async def send_offer(
+    candidate_id: int,
+    designation: str = Form(""),
+    joining_date: str = Form(...),
+    ctc: str = Form(""),
+    manager: str = Form(""),
+    email_to: str = Form(""),
+    email_subject: str = Form(""),
+    email_body: str = Form(""),
+    file: Optional[UploadFile] = File(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    file_data = await file.read() if file else None
+    return hr_service.send_offer(candidate_id, designation, joining_date, ctc, manager, file_data, email_to, email_subject, email_body, db)
 
 
 # ── VENDORS ───────────────────────────────────────────────────────────────

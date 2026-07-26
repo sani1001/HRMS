@@ -321,3 +321,13 @@ def otp_email_html(otp: str, expiry_minutes: int = 10) -> str:
 <p class="note">If you did not request this, please ignore this email.</p>"""
     return _base_html("Email Verification OTP", rows)
 
+
+def plain_email_html(subject: str, body_text: str) -> str:
+    """Wrap a freeform, HR-editable plain-text email body (e.g. recruitment
+    pipeline correspondence, composed and edited by HR before sending) in the
+    standard template — no rigid per-event layout, just the text as written."""
+    import html as _html
+    escaped = _html.escape(body_text)
+    rows = f'<p style="white-space:pre-wrap;">{escaped}</p>'
+    return _base_html(subject, rows)
+

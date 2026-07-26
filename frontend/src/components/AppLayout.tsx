@@ -334,6 +334,7 @@ const NOTIF_ICONS: Record<string, React.ElementType> = {
   resignation: DoorOpen,
   mention: Bell,
   it_ticket: Ticket,
+  recruitment: UserPlus,
   general: Info,
 }
 

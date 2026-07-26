@@ -20,6 +20,7 @@ import HRLeavesPage from './pages/hr/HRLeavesPage'
 import HRAttendancePage from './pages/hr/HRAttendancePage'
 import HRExitPage from './pages/hr/HRExitPage'
 import HRHolidaysPage from './pages/hr/HRHolidaysPage'
+import HRRecruitmentPage from './pages/hr/HRRecruitmentPage'
 import ComingSoon from './components/ComingSoon'
 import BulkUploadPage from './pages/BulkUploadPage'
 import PMHierarchyPage from './pages/pm/PMHierarchyPage'
@@ -175,7 +176,7 @@ function AppRoutes() {
       <Route path="/hr/claims" element={<RequireHR><ComingSoon title="Claims" /></RequireHR>} />
       <Route path="/hr/attendance" element={<RequireHR><HRAttendancePage /></RequireHR>} />
       <Route path="/hr/exit" element={<RequireHR><HRExitPage /></RequireHR>} />
-      <Route path="/hr/recruitment" element={<RequireHR><ComingSoon title="Recruitment" /></RequireHR>} />
+      <Route path="/hr/recruitment" element={<RequireHR><HRRecruitmentPage /></RequireHR>} />
       <Route path="/hr/holidays" element={<RequireHR><HRHolidaysPage /></RequireHR>} />
 
       {/* PM Panel */}

@@ -20,7 +20,7 @@ from app.models.resignation import Resignation
 from app.models.reimbursement import Reimbursement
 from app.models.salary_slip import SalarySlip
 from app.models.support_ticket import SupportTicket
-from app.models.recruitment import JobOpening, Candidate
+from app.models.recruitment import JobOpening, Candidate, CandidateHistory
 from app.models.vendor import Vendor
 from app.models.holiday import Holiday
 from app.services.leave_service import (
@@ -1223,23 +1223,57 @@ def delete_job(job_id: int, db: Session) -> dict:
     return {"status": "deleted"}
 
 
+CANDIDATE_STAGES = ("cv", "telephonic", "technical", "hr", "selected")
+_STAGE_LABELS = {
+    "cv": "CV Uploaded", "telephonic": "Telephonic Interview",
+    "technical": "Technical Interview", "hr": "HR Interview", "selected": "Selected",
+}
+
+
+def _log_history(candidate_id: int, text: str, db: Session) -> None:
+    db.add(CandidateHistory(candidate_id=candidate_id, text=text))
+
+
+def _candidate_dict(c: Candidate) -> dict:
+    return {
+        "id": c.id, "job_opening_id": c.job_opening_id,
+        "job_title": c.job_opening.title if c.job_opening else None,
+        "name": c.name, "email": c.email, "phone": c.phone,
+        "position": getattr(c, "position", None),
+        "resume_url": c.resume_url, "status": c.status, "source": c.source,
+        "interviewer": {
+            "id": c.interviewer.id, "name": f"{c.interviewer.first_name} {c.interviewer.last_name}",
+            "department": c.interviewer.profile.department if c.interviewer.profile else None,
+        } if c.interviewer else None,
+        "offer_letter_released": getattr(c, "offer_letter_released", False),
+        "offer_letter_url": c.offer_letter_url,
+        "offer_ctc": c.offer_ctc,
+        "offer_manager": c.offer_manager,
+        "expected_joining_date": getattr(c, "expected_joining_date", None),
+        "rejection_rating": c.rejection_rating,
+        "notes": c.notes,
+        "applied_at": c.applied_at.isoformat() if c.applied_at else None,
+        "history": [
+            {"id": h.id, "text": h.text, "created_at": h.created_at.isoformat() if h.created_at else None}
+            for h in c.history
+        ],
+    }
+
+
 def list_candidates(job_id: Optional[int], status: Optional[str], db: Session) -> list:
     q = db.query(Candidate)
     if job_id:
         q = q.filter(Candidate.job_opening_id == job_id)
     if status:
         q = q.filter(Candidate.status == status)
-    return [{
-        "id": c.id, "job_opening_id": c.job_opening_id,
-        "job_title": c.job_opening.title if c.job_opening else None,
-        "name": c.name, "email": c.email, "phone": c.phone,
-        "position": getattr(c, "position", None),
-        "resume_url": c.resume_url, "status": c.status, "source": c.source,
-        "offer_letter_released": getattr(c, "offer_letter_released", False),
-        "expected_joining_date": getattr(c, "expected_joining_date", None),
-        "notes": c.notes,
-        "applied_at": c.applied_at.isoformat() if c.applied_at else None,
-    } for c in q.order_by(Candidate.applied_at.desc()).all()]
+    return [_candidate_dict(c) for c in q.order_by(Candidate.applied_at.desc()).all()]
+
+
+def get_candidate(candidate_id: int, db: Session) -> dict:
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    return _candidate_dict(c)
 
 
 def create_candidate(data: dict, db: Session) -> dict:
@@ -1247,6 +1281,8 @@ def create_candidate(data: dict, db: Session) -> dict:
     db.add(c)
     db.commit()
     db.refresh(c)
+    _log_history(c.id, "CV uploaded by HR.", db)
+    db.commit()
     return {"id": c.id, "name": c.name, "status": c.status}
 
 
@@ -1284,6 +1320,117 @@ def upload_candidate_cv(candidate_id: int, file_data: bytes, db: Session) -> dic
     c.resume_url = url
     db.commit()
     return {"resume_url": url}
+
+
+def assign_interviewer(candidate_id: int, interviewer_id: Optional[int], db: Session) -> dict:
+    from app.core.email import send_email, plain_email_html
+    from app.services.notification_service import push as push_notif
+
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    if interviewer_id is None:
+        c.interviewer_id = None
+        _log_history(c.id, "Interviewer unassigned.", db)
+        db.commit()
+        return _candidate_dict(c)
+
+    interviewer = db.query(User).filter(User.id == interviewer_id).first()
+    if not interviewer:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    c.interviewer_id = interviewer_id
+    dept = interviewer.profile.department if interviewer.profile else None
+    _log_history(c.id, f"Assigned Technical Interviewer: {interviewer.first_name} {interviewer.last_name}" + (f" ({dept})" if dept else "") + ".", db)
+    db.commit()
+
+    title = f"Interview Assigned — {c.name}"
+    body = f"You've been assigned as the technical interviewer for {c.name} ({c.position or 'candidate'}). Please coordinate with HR for scheduling."
+    push_notif(db, interviewer.id, title=title, body=body, notif_type="recruitment", related_id=c.id)
+    db.commit()
+    if interviewer.email:
+        send_email(interviewer.email, title, plain_email_html(title, body))
+    return _candidate_dict(c)
+
+
+def transition_candidate(candidate_id: int, to_status: str, email_to: str, email_subject: str, email_body: str, db: Session) -> dict:
+    from app.core.email import send_email, plain_email_html
+
+    if to_status not in CANDIDATE_STAGES:
+        raise HTTPException(status_code=400, detail=f"Stage must be one of: {', '.join(CANDIDATE_STAGES)}")
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    if c.status == "telephonic" and to_status == "technical" and not c.interviewer_id:
+        raise HTTPException(status_code=400, detail="Assign a technical interviewer before moving this candidate forward.")
+
+    c.status = to_status
+    interviewer_note = ""
+    if to_status == "technical" and c.interviewer:
+        dept = c.interviewer.profile.department if c.interviewer.profile else None
+        interviewer_note = f" — Interviewer: {c.interviewer.first_name} {c.interviewer.last_name}" + (f" ({dept})" if dept else "")
+    _log_history(c.id, f"Moved to {_STAGE_LABELS[to_status]}{interviewer_note}.", db)
+    db.commit()
+
+    if email_to:
+        send_email(email_to, email_subject, plain_email_html(email_subject, email_body))
+    return _candidate_dict(c)
+
+
+def reject_candidate(candidate_id: int, rating: int, comment: str, email_to: str, email_subject: str, email_body: str, db: Session) -> dict:
+    from app.core.email import send_email, plain_email_html
+
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    if not comment or not comment.strip():
+        raise HTTPException(status_code=400, detail="A reason / interview note is required to reject a candidate.")
+    exit_stage = _STAGE_LABELS.get(c.status, c.status)
+    c.status = "rejected"
+    c.rejection_rating = rating
+    c.notes = comment
+    _log_history(c.id, f"Rejected at {exit_stage} stage. Rating: {rating}/10.", db)
+    db.commit()
+
+    if email_to:
+        send_email(email_to, email_subject, plain_email_html(email_subject, email_body))
+    return _candidate_dict(c)
+
+
+def send_offer(
+    candidate_id: int, designation: str, joining_date: str, ctc: str, manager: str,
+    file_data: Optional[bytes], email_to: str, email_subject: str, email_body: str, db: Session,
+) -> dict:
+    from app.core.storage import upload_file
+    from app.core.permissions import validate_document_upload
+    from app.core.email import send_email, plain_email_html
+
+    c = db.query(Candidate).filter(Candidate.id == candidate_id).first()
+    if not c:
+        raise HTTPException(status_code=404, detail="Candidate not found")
+    if not joining_date:
+        raise HTTPException(status_code=400, detail="Joining date is required.")
+
+    if file_data:
+        if len(file_data) > 10 * 1024 * 1024:
+            raise HTTPException(status_code=400, detail="File too large (max 10 MB)")
+        ext = validate_document_upload(file_data, {"pdf", "jpeg", "png"})
+        ct = "application/pdf" if ext == "pdf" else ("image/jpeg" if ext == "jpg" else "image/png")
+        object_name = f"offer-letters/{candidate_id}-{_uuid.uuid4().hex[:8]}.{ext}"
+        c.offer_letter_url = upload_file(object_name, file_data, ct)
+
+    if designation:
+        c.position = designation
+    c.expected_joining_date = joining_date
+    c.offer_ctc = ctc or None
+    c.offer_manager = manager or None
+    was_resend = bool(c.offer_letter_released)
+    c.offer_letter_released = True
+    _log_history(c.id, f"{'Resent' if was_resend else 'Sent'} offer letter — Joining {joining_date}.", db)
+    db.commit()
+
+    if email_to:
+        send_email(email_to, email_subject, plain_email_html(email_subject, email_body))
+    return _candidate_dict(c)
 
 
 # ── VENDORS ───────────────────────────────────────────────────────────────
