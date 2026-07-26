@@ -25,6 +25,7 @@ import ComingSoon from './components/ComingSoon'
 import BulkUploadPage from './pages/BulkUploadPage'
 import PMHierarchyPage from './pages/pm/PMHierarchyPage'
 import PMResignationsPage from './pages/pm/PMResignationsPage'
+import PMLeaveRequestsPage from './pages/pm/PMLeaveRequestsPage'
 import AdminResignationsPage from './pages/AdminResignationsPage'
 import HierarchyPage from './pages/HierarchyPage'
 import ITManagerPage from './pages/it/ITManagerPage'
@@ -182,10 +183,12 @@ function AppRoutes() {
       {/* PM Panel */}
       <Route path="/pm/hierarchy" element={<RequirePM><PMHierarchyPage /></RequirePM>} />
       <Route path="/pm/resignations" element={<RequirePM><PMResignationsPage /></RequirePM>} />
+      <Route path="/pm/leaves" element={<RequirePM><PMLeaveRequestsPage /></RequirePM>} />
       <Route path="/hierarchy" element={<RequireEmployee><HierarchyPage /></RequireEmployee>} />
 
       {/* Admin — resignation final approval */}
       <Route path="/admin/resignations" element={<RequireStrictAdmin><AdminResignationsPage /></RequireStrictAdmin>} />
+      <Route path="/admin/leaves" element={<RequireStrictAdmin><HRLeavesPage requestsOnly /></RequireStrictAdmin>} />
 
       {/* IT Panel */}
       <Route path="/it-manager" element={<RequireIT><ITManagerPage /></RequireIT>} />

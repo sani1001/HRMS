@@ -336,7 +336,42 @@ def list_hr_leaves(status: Optional[str], db: Session) -> list:
     return result
 
 
-def approve_leave(leave_id: int, db: Session) -> dict:
+def _notify_pm_of_final_decision(lv: Leave, status: str, decided_by: User, db: Session) -> None:
+    """Tell the employee's PM (if one exists in their reporting chain) once
+    HR/Admin gives the final call — whether or not the PM was the one who
+    forwarded it, they should know how it landed."""
+    from app.core.email import send_email, leave_final_decision_to_pm_html
+    from app.services.notification_service import push as push_notif
+    from app.services.leave_service import find_manager_and_pm
+
+    employee = lv.user
+    if not employee:
+        return
+    _, pm = find_manager_and_pm(employee.id, db)
+    if not pm or pm.id == decided_by.id:
+        return
+    employee_name = f"{employee.first_name} {employee.last_name}"
+    days = lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1
+    decided_by_role = "Admin" if decided_by.role == "admin" else "HR"
+    push_notif(
+        db, pm.id,
+        title=f"Leave {status.title()} — {employee_name}",
+        body=f"{employee_name}'s {lv.leave_type} leave has been {status} by {decided_by_role}.",
+        notif_type="leave", related_id=lv.id,
+    )
+    db.commit()
+    if pm.email:
+        send_email(
+            pm.email,
+            f"Leave {status.title()} — {employee_name}",
+            leave_final_decision_to_pm_html(
+                pm.first_name, employee_name, lv.leave_type,
+                lv.start_date.isoformat(), lv.end_date.isoformat(), days, status, decided_by_role,
+            ),
+        )
+
+
+def approve_leave(leave_id: int, current_user: User, db: Session) -> dict:
     from app.core.email import send_email, leave_status_email_html
     from app.services.notification_service import push as push_notif
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
@@ -367,10 +402,11 @@ def approve_leave(leave_id: int, db: Session) -> dict:
         )
     else:
         db.commit()
+    _notify_pm_of_final_decision(lv, "approved", current_user, db)
     return {"status": "approved"}
 
 
-def reject_leave(leave_id: int, db: Session) -> dict:
+def reject_leave(leave_id: int, current_user: User, db: Session) -> dict:
     from app.core.email import send_email, leave_status_email_html
     from app.services.notification_service import push as push_notif
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
@@ -401,6 +437,7 @@ def reject_leave(leave_id: int, db: Session) -> dict:
                 days, "rejected",
             ),
         )
+    _notify_pm_of_final_decision(lv, "rejected", current_user, db)
     return {"status": "rejected"}
 
 

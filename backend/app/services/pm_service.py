@@ -410,7 +410,8 @@ def pm_team_leaves(pm_user_id: int, status: Optional[str], db: Session) -> list:
 
 def pm_approve_leave(leave_id: int, current_user: User, db: Session) -> dict:
     from app.models.leave import Leave
-    from app.core.email import send_email, leave_pm_decision_to_hr_html
+    from app.core.email import send_email, leave_pm_decision_to_hr_html, leave_pm_approved_to_employee_html
+    from app.services.notification_service import push as push_notif
     lv = db.query(Leave).filter(Leave.id == leave_id).first()
     if not lv:
         raise HTTPException(status_code=404, detail="Leave not found")
@@ -425,15 +426,34 @@ def pm_approve_leave(leave_id: int, current_user: User, db: Session) -> dict:
     pm_name = f"{current_user.first_name} {current_user.last_name}"
     employee_name = f"{employee.first_name} {employee.last_name}" if employee else "Employee"
     days = (lv.end_date - lv.start_date).days + 1
+
     hr_users = db.query(User).filter(
         User.role.in_(("hr", "product_owner")), User.is_active == True,  # noqa: E712
     ).all()
-    html = leave_pm_decision_to_hr_html(
+    hr_html = leave_pm_decision_to_hr_html(
         employee_name, pm_name, lv.leave_type,
         lv.start_date.isoformat(), lv.end_date.isoformat(), days,
     )
     for hr in hr_users:
-        send_email(hr.email, f"PM Approved — HR Action Needed ({employee_name})", html)
+        send_email(hr.email, f"PM Approved — HR Action Needed ({employee_name})", hr_html)
+
+    if employee:
+        push_notif(
+            db, employee.id,
+            title="Leave Approved by Your Project Manager",
+            body=f"Your {lv.leave_type} leave ({days} day{'s' if days != 1 else ''}) has been approved by {pm_name} and is now with HR for final approval.",
+            notif_type="leave", related_id=lv.id,
+        )
+        db.commit()
+        if employee.email:
+            send_email(
+                employee.email,
+                "Leave Approved by Your Project Manager",
+                leave_pm_approved_to_employee_html(
+                    employee.first_name, lv.leave_type,
+                    lv.start_date.isoformat(), lv.end_date.isoformat(), days,
+                ),
+            )
     return {"status": "pm_approved"}
 
 

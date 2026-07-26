@@ -63,7 +63,14 @@ const STATUS_STYLES: Record<string, string> = {
   rejected: 'text-red-400 bg-red-500/10 border-red-500/20',
 }
 
-export default function HRLeavesPage() {
+interface HRLeavesPageProps {
+  // Admin's final-approval view reuses this page but only has access to the
+  // /hr/leaves* routes (not leave-balances/comp-off-requests, which stay
+  // HR-only) — hide the tabs it can't actually use.
+  requestsOnly?: boolean
+}
+
+export default function HRLeavesPage({ requestsOnly = false }: HRLeavesPageProps = {}) {
   const [tab, setTab] = useState<'requests' | 'balances' | 'comp_off'>('requests')
 
   // Leave requests state
@@ -163,7 +170,10 @@ export default function HRLeavesPage() {
 
         {/* Tab switcher */}
         <div className="flex gap-1 p-1 rounded-xl bg-[#111827] border border-white/[0.07] w-fit mb-5">
-          {([['requests', 'Leave Requests'], ['balances', 'Leave Balances'], ['comp_off', 'Comp Off Requests']] as const).map(([key, label]) => (
+          {(requestsOnly
+            ? ([['requests', 'Leave Requests']] as const)
+            : ([['requests', 'Leave Requests'], ['balances', 'Leave Balances'], ['comp_off', 'Comp Off Requests']] as const)
+          ).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}

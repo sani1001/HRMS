@@ -76,24 +76,31 @@ def toggle_hold(user_id: int, current_user: User = Depends(_hr_required), db: Se
 
 
 # ── LEAVE MANAGEMENT ──────────────────────────────────────────────────────
+# Final approval — either HR or Admin can give it; whichever acts first wins.
+
+def _hr_or_admin_required(current_user: User = Depends(get_current_user)) -> User:
+    if current_user.role not in HR_ROLES and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="HR or Admin access required")
+    return current_user
+
 
 @router.get("/leaves")
 def list_leaves(
     status: Optional[str] = Query(None),
-    current_user: User = Depends(_hr_required),
+    current_user: User = Depends(_hr_or_admin_required),
     db: Session = Depends(get_db),
 ):
     return hr_service.list_hr_leaves(status, db)
 
 
 @router.post("/leaves/{leave_id}/approve")
-def approve_leave(leave_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.approve_leave(leave_id, db)
+def approve_leave(leave_id: int, current_user: User = Depends(_hr_or_admin_required), db: Session = Depends(get_db)):
+    return hr_service.approve_leave(leave_id, current_user, db)
 
 
 @router.post("/leaves/{leave_id}/reject")
-def reject_leave(leave_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
-    return hr_service.reject_leave(leave_id, db)
+def reject_leave(leave_id: int, current_user: User = Depends(_hr_or_admin_required), db: Session = Depends(get_db)):
+    return hr_service.reject_leave(leave_id, current_user, db)
 
 
 # ── COMP OFF ──────────────────────────────────────────────────────────────

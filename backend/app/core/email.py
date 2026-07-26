@@ -262,6 +262,41 @@ def leave_pm_rejected_html(first_name: str, leave_type: str, start_date: str, en
     return _base_html("Leave Request Rejected by Project Manager", rows)
 
 
+def leave_pm_approved_to_employee_html(first_name: str, leave_type: str, start_date: str, end_date: str, days: int) -> str:
+    lt = leave_type.replace("_", " ").title()
+    rows = f"""
+<p>Hi <strong>{first_name}</strong>,</p>
+<p>Your leave request has been <strong>approved by your Project Manager</strong> and is now with HR for final approval.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Application Type</td><td style="padding:8px 0;font-weight:bold;color:#333;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+</table>
+<p class="note">You'll be notified again once HR gives final approval.</p>
+{_action_btn(f"{settings.FRONTEND_URL}/leave", "View My Leaves")}"""
+    return _base_html("Leave Approved by Your Project Manager", rows)
+
+
+def leave_final_decision_to_pm_html(pm_first_name: str, employee_name: str, leave_type: str, start_date: str, end_date: str, days: int, status: str, decided_by_role: str) -> str:
+    lt = leave_type.replace("_", " ").title()
+    color = "#16a34a" if status == "approved" else "#dc2626"
+    badge = f'<span style="background:{color}15;color:{color};border:1px solid {color}40;border-radius:20px;padding:3px 12px;font-size:12px;font-weight:bold;text-transform:uppercase;">{status}</span>'
+    rows = f"""
+<p>Hi <strong>{pm_first_name}</strong>,</p>
+<p>The leave request you approved for <strong>{employee_name}</strong> has been given final <strong>{status}</strong> by {decided_by_role}.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Application Type</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{lt}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">From</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{start_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">To</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{end_date}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Days</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{days}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Status</td><td style="padding:8px 0;border-top:1px solid #f0f0f0;">{badge}</td></tr>
+</table>
+{_action_btn(f"{settings.FRONTEND_URL}/pm/leaves", "View Team Leave Requests")}"""
+    return _base_html(f"Leave {status.title()} — {employee_name}", rows)
+
+
 def salary_slip_pdf_email_html(first_name: str, month: str, year: int, month_num: int = 0) -> str:
     slip_url = f"{settings.FRONTEND_URL}/finance?section=salary&month={month_num}&year={year}" if month_num else f"{settings.FRONTEND_URL}/finance?section=salary"
     rows = f"""

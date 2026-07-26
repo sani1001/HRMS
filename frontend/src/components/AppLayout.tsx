@@ -33,6 +33,7 @@ const WELFARE_NAV: NavItem[] = [
 
 const PM_NAV: NavItem[] = [
   { path: '/pm/hierarchy', icon: Users, label: 'Team Hierarchy' },
+  { path: '/pm/leaves', icon: Calendar, label: 'Leave Requests' },
   { path: '/pm/resignations', icon: DoorOpen, label: 'Resignations' },
 ]
 
@@ -47,6 +48,7 @@ const ADMIN_PANEL_NAV: NavItem[] = [
 // resignation workflow's stricter "final approval" gate.
 const ADMIN_ONLY_NAV: NavItem[] = [
   { path: '/admin/resignations', icon: DoorOpen, label: 'Resignation Approvals' },
+  { path: '/admin/leaves', icon: Calendar, label: 'Leave Approvals' },
 ]
 
 const IT_NAV: NavItem[] = [
