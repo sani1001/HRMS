@@ -139,6 +139,46 @@ def comp_off_request_email_html(employee_name: str, worked_date: str) -> str:
     return _base_html(f"Comp Off Request — {employee_name}", rows)
 
 
+_RESIGNATION_EVENT_META: dict[str, tuple[str, str, str]] = {
+    # event -> (headline, color, portal path)
+    "submitted":      ("A resignation request has been raised.", "#F47B35", "/hr/exit"),
+    "hr_approved":    ("HR approved the resignation — final Admin approval is now needed.", "#2563EB", "/hr/exit"),
+    "hr_rejected":    ("The resignation request was rejected by HR.", "#dc2626", "/hr/exit"),
+    "admin_approved": ("The resignation has been approved. Notice period has started.", "#16a34a", "/hr/exit"),
+    "admin_rejected": ("The resignation request was rejected by Admin.", "#dc2626", "/hr/exit"),
+}
+
+
+def resignation_event_email_html(
+    employee_name: str,
+    raised_by_name: str,
+    event: str,
+    notice_end_date: str | None = None,
+    reason: str | None = None,
+) -> str:
+    headline, color, path = _RESIGNATION_EVENT_META.get(event, ("Resignation status update.", "#F47B35", "/hr/exit"))
+    notice_row = (
+        f'<tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Notice Ends</td>'
+        f'<td style="padding:8px 0;font-weight:bold;color:#16a34a;border-top:1px solid #f0f0f0;">{notice_end_date}</td></tr>'
+        if notice_end_date else ""
+    )
+    reason_row = (
+        f'<tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Reason</td>'
+        f'<td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{reason}</td></tr>'
+        if reason else ""
+    )
+    rows = f"""
+<p style="color:{color};font-weight:bold;">{headline}</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Raised By</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{raised_by_name}</td></tr>
+  {notice_row}
+  {reason_row}
+</table>
+{_action_btn(f"{settings.FRONTEND_URL}{path}", "View Exit Requests")}"""
+    return _base_html(f"Resignation Update — {employee_name}", rows)
+
+
 def salary_published_email_html(first_name: str, month: str, year: int, gross: float, net: float, month_num: int = 0) -> str:
     slip_url = f"{settings.FRONTEND_URL}/finance?section=salary&month={month_num}&year={year}" if month_num else f"{settings.FRONTEND_URL}/finance?section=salary"
     rows = f"""

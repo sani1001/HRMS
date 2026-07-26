@@ -58,7 +58,7 @@ def get_hr_dashboard(db: Session) -> dict:
     absent_today = max(0, total_employees - present_today - on_leave_today)
     pending_leaves = db.query(Leave).filter(Leave.status == "pending").count()
     pending_claims = db.query(Reimbursement).filter(Reimbursement.status == "submitted").count()
-    pending_resignations = db.query(Resignation).filter(Resignation.status == "pending").count()
+    pending_resignations = db.query(Resignation).filter(Resignation.status.in_(("pending_hr", "pending_admin"))).count()
     new_hires = db.query(User).filter(
         User.created_at >= datetime.combine(month_start, datetime.min.time()).replace(tzinfo=timezone.utc),
         User.role != "admin", User.is_system == False,  # noqa: E712
@@ -529,78 +529,7 @@ def update_claim_status(claim_id: int, status: str, db: Session) -> dict:
 
 
 # ── EXIT / RESIGNATION ────────────────────────────────────────────────────
-
-def list_hr_resignations(db: Session) -> list:
-    # HR sees every resignation, including from HR/IT-manager/PM/director
-    # colleagues — visibility isn't restricted to Product Owner.
-    rows = db.query(Resignation).order_by(Resignation.submitted_at.desc()).all()
-    result = []
-    for r in rows:
-        u = r.user
-        result.append({
-            "id": r.id,
-            "user_id": r.user_id,
-            "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
-            "employee_email": u.email if u else None,
-            "status": r.status,
-            "reason": r.reason,
-            "notice_days": r.notice_days,
-            "submitted_at": r.submitted_at.isoformat() if r.submitted_at else None,
-            "accepted_at": r.accepted_at.isoformat() if r.accepted_at else None,
-            "notice_end_date": r.notice_end_date.isoformat() if r.notice_end_date else None,
-            "account_status": u.account_status if u else None,
-        })
-    return result
-
-
-def accept_resignation(resignation_id: int, db: Session) -> dict:
-    from app.utils.email import send_resignation_accepted
-    r = db.query(Resignation).filter(Resignation.id == resignation_id).first()
-    if not r:
-        raise HTTPException(status_code=404, detail="Resignation not found")
-    if r.status != "pending":
-        raise HTTPException(status_code=400, detail=f"Cannot accept a {r.status} resignation")
-    employee = db.query(User).filter(User.id == r.user_id).first()
-    now = datetime.now(timezone.utc)
-    r.status = "accepted"
-    r.accepted_at = now
-    r.notice_end_date = now + timedelta(days=r.notice_days)
-    if employee:
-        employee.account_status = "notice_period"
-    db.commit()
-    try:
-        if employee:
-            send_resignation_accepted(
-                f"{employee.first_name} {employee.last_name}",
-                employee.email,
-                r.notice_end_date.strftime("%d %B %Y"),
-            )
-    except Exception:
-        pass
-    return {"status": "accepted"}
-
-
-def reject_resignation(resignation_id: int, db: Session) -> dict:
-    from app.utils.email import send_resignation_rejected
-    r = db.query(Resignation).filter(Resignation.id == resignation_id).first()
-    if not r:
-        raise HTTPException(status_code=404, detail="Resignation not found")
-    if r.status not in ("pending", "accepted"):
-        raise HTTPException(status_code=400, detail=f"Cannot reject a {r.status} resignation")
-    employee = db.query(User).filter(User.id == r.user_id).first()
-    r.status = "rejected"
-    if employee:
-        employee.account_status = "active"
-    db.commit()
-    try:
-        if employee and employee.email:
-            send_resignation_rejected(
-                f"{employee.first_name} {employee.last_name}",
-                employee.email,
-            )
-    except Exception:
-        pass
-    return {"status": "rejected"}
+# See app/services/resignation_service.py for the full PM/HR/Admin workflow.
 
 
 # ── ATTENDANCE (HR VIEW) ──────────────────────────────────────────────────

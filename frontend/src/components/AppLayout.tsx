@@ -33,6 +33,7 @@ const WELFARE_NAV: NavItem[] = [
 
 const PM_NAV: NavItem[] = [
   { path: '/pm/hierarchy', icon: Users, label: 'Team Hierarchy' },
+  { path: '/pm/resignations', icon: DoorOpen, label: 'Resignations' },
 ]
 
 const ADMIN_PANEL_NAV: NavItem[] = [
@@ -40,6 +41,12 @@ const ADMIN_PANEL_NAV: NavItem[] = [
   { path: '/register', icon: UserPlus, label: 'Add Employee' },
   { path: '/bulk-upload', icon: Upload, label: 'Bulk Upload' },
   { path: '/punch-upload', icon: Fingerprint, label: 'Punch Data Upload' },
+]
+
+// Strictly role === 'admin' — never shown to product_owner, matching the
+// resignation workflow's stricter "final approval" gate.
+const ADMIN_ONLY_NAV: NavItem[] = [
+  { path: '/admin/resignations', icon: DoorOpen, label: 'Resignation Approvals' },
 ]
 
 const IT_NAV: NavItem[] = [
@@ -89,7 +96,7 @@ function NavLinkItem({
 function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate: (p: string) => void }) {
   const location = useLocation()
   const navigate = useNavigate()
-  const { user, canAccessHR, isProductOwner, canAccessPM, canAccessIT, userRole, logout } = useAuth()
+  const { user, canAccessHR, isProductOwner, canAccessPM, canAccessIT, isAdmin, userRole, logout } = useAuth()
   const [photoUrl, setPhotoUrl] = useState<string | null>(null)
 
   useEffect(() => {
@@ -243,6 +250,23 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
                 )}
                 <div className="space-y-0.5">
                   {IT_NAV.map(item => (
+                    <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {isAdmin && (
+              <div className="pt-3">
+                {!isCollapsed ? (
+                  <p className="text-[9px] font-bold tracking-[0.2em] text-[#F47B35]/60 uppercase px-3 pb-1.5">
+                    Admin Panel
+                  </p>
+                ) : (
+                  <div className="h-px bg-white/[0.07] mx-2 mb-2" />
+                )}
+                <div className="space-y-0.5">
+                  {ADMIN_ONLY_NAV.map(item => (
                     <NavLinkItem key={item.path} item={item} isCollapsed={isCollapsed} currentPath={location.pathname} onNavigate={onNavigate} />
                   ))}
                 </div>

@@ -166,6 +166,11 @@ def _migrate_db() -> None:
             CONSTRAINT uq_comp_off_request_user_date UNIQUE (user_id, worked_date)
         )""",
         "CREATE INDEX IF NOT EXISTS ix_comp_off_requests_user_id ON comp_off_requests(user_id)",
+        # Resignation workflow rework — PM/HR raise on an employee's behalf,
+        # routed through HR then Admin (or straight to Admin for a PM target).
+        "ALTER TABLE resignations ADD COLUMN IF NOT EXISTS raised_by_id INTEGER REFERENCES users(id)",
+        "ALTER TABLE resignations ADD COLUMN IF NOT EXISTS hr_approved_at TIMESTAMPTZ",
+        "ALTER TABLE resignations ALTER COLUMN status SET DEFAULT 'pending_hr'",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

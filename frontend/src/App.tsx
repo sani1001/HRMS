@@ -23,6 +23,8 @@ import HRHolidaysPage from './pages/hr/HRHolidaysPage'
 import ComingSoon from './components/ComingSoon'
 import BulkUploadPage from './pages/BulkUploadPage'
 import PMHierarchyPage from './pages/pm/PMHierarchyPage'
+import PMResignationsPage from './pages/pm/PMResignationsPage'
+import AdminResignationsPage from './pages/AdminResignationsPage'
 import HierarchyPage from './pages/HierarchyPage'
 import ITManagerPage from './pages/it/ITManagerPage'
 import { DoorOpen } from 'lucide-react'
@@ -101,6 +103,15 @@ function RequireIT({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+function RequireStrictAdmin({ children }: { children: React.ReactNode }) {
+  const { user, loading, isAdmin } = useAuth()
+  const location = useLocation()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  if (!isAdmin) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
 function RequireAdminNotSystem({ children }: { children: React.ReactNode }) {
   const { user, loading, isProductOwner } = useAuth()
   const location = useLocation()
@@ -169,7 +180,11 @@ function AppRoutes() {
 
       {/* PM Panel */}
       <Route path="/pm/hierarchy" element={<RequirePM><PMHierarchyPage /></RequirePM>} />
+      <Route path="/pm/resignations" element={<RequirePM><PMResignationsPage /></RequirePM>} />
       <Route path="/hierarchy" element={<RequireEmployee><HierarchyPage /></RequireEmployee>} />
+
+      {/* Admin — resignation final approval */}
+      <Route path="/admin/resignations" element={<RequireStrictAdmin><AdminResignationsPage /></RequireStrictAdmin>} />
 
       {/* IT Panel */}
       <Route path="/it-manager" element={<RequireIT><ITManagerPage /></RequireIT>} />
