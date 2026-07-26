@@ -127,6 +127,18 @@ def new_leave_request_email_html(employee_name: str, leave_type: str, start_date
     return _base_html("New Leave Request", rows)
 
 
+def comp_off_request_email_html(employee_name: str, worked_date: str) -> str:
+    rows = f"""
+<p><strong>Action Required.</strong> <strong>{employee_name}</strong> punched in on <strong>{worked_date}</strong> (a weekend) and a Comp Off request has been raised for approval.</p>
+<table style="width:100%;border-collapse:collapse;margin:16px 0;font-size:13px;">
+  <tr><td style="padding:8px 0;color:#777;width:140px;">Employee</td><td style="padding:8px 0;font-weight:bold;color:#333;">{employee_name}</td></tr>
+  <tr><td style="padding:8px 0;color:#777;border-top:1px solid #f0f0f0;">Date Worked</td><td style="padding:8px 0;color:#333;border-top:1px solid #f0f0f0;">{worked_date}</td></tr>
+</table>
+<p class="note">Approving this request credits one Comp Off day to the employee's leave balance.</p>
+{_action_btn(f"{settings.FRONTEND_URL}/hr/leaves", "Review Comp Off Request")}"""
+    return _base_html(f"Comp Off Request — {employee_name}", rows)
+
+
 def salary_published_email_html(first_name: str, month: str, year: int, gross: float, net: float, month_num: int = 0) -> str:
     slip_url = f"{settings.FRONTEND_URL}/finance?section=salary&month={month_num}&year={year}" if month_num else f"{settings.FRONTEND_URL}/finance?section=salary"
     rows = f"""

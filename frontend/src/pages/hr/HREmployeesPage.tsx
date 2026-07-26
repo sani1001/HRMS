@@ -196,7 +196,7 @@ export default function HREmployeesPage() {
                         </span>
                       </td>
                       <td className="px-4 py-3 text-gray-500 text-xs">
-                        {emp.created_at ? new Date(emp.created_at).toLocaleDateString('en-IN') : '—'}
+                        {emp.date_of_joining ? new Date(emp.date_of_joining).toLocaleDateString('en-IN') : '—'}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-1.5">

@@ -95,6 +95,30 @@ def reject_leave(leave_id: int, current_user: User = Depends(_hr_required), db: 
     return hr_service.reject_leave(leave_id, db)
 
 
+# ── COMP OFF ──────────────────────────────────────────────────────────────
+
+@router.get("/comp-off-requests")
+def list_comp_off_requests(
+    status: Optional[str] = Query(None),
+    current_user: User = Depends(_hr_required),
+    db: Session = Depends(get_db),
+):
+    from app.services.leave_service import list_comp_off_requests as _list
+    return _list(status, db)
+
+
+@router.post("/comp-off-requests/{request_id}/approve")
+def approve_comp_off_request(request_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    from app.services.leave_service import approve_comp_off_request as _approve
+    return _approve(request_id, current_user, db)
+
+
+@router.post("/comp-off-requests/{request_id}/reject")
+def reject_comp_off_request(request_id: int, current_user: User = Depends(_hr_required), db: Session = Depends(get_db)):
+    from app.services.leave_service import reject_comp_off_request as _reject
+    return _reject(request_id, current_user, db)
+
+
 # ── LEAVE BALANCES ────────────────────────────────────────────────────────
 
 @router.get("/leave-balances")

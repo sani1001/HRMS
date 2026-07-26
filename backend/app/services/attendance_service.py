@@ -71,7 +71,38 @@ def punch_in(
 
     db.commit()
     db.refresh(record)
+
+    if today.weekday() >= 5:   # Saturday=5, Sunday=6
+        _raise_weekend_comp_off_request(user, today, db)
+
     return record
+
+
+def _raise_weekend_comp_off_request(user: User, worked_date: date, db: Session) -> None:
+    from app.services.leave_service import request_comp_off
+    from app.core.email import send_email, comp_off_request_email_html
+
+    _, created = request_comp_off(user, worked_date, db)
+    if not created:
+        return   # request already exists for this date — don't re-notify
+
+    employee_name = f"{user.first_name} {user.last_name}"
+    hr_users = db.query(User).filter(
+        User.role.in_(("hr", "product_owner")), User.is_active == True,  # noqa: E712
+    ).all()
+    html = comp_off_request_email_html(employee_name, worked_date.isoformat())
+    for hr in hr_users:
+        send_email(hr.email, f"Comp Off Request — {employee_name}", html)
+
+    from app.services.notification_service import push as push_notif
+    for hr in hr_users:
+        push_notif(
+            db, hr.id,
+            title="Comp Off Request",
+            body=f"{employee_name} punched in on {worked_date.isoformat()} (weekend) — a Comp Off request needs approval.",
+            notif_type="comp_off",
+        )
+    db.commit()
 
 
 def punch_out(user: User, db: Session) -> Attendance:

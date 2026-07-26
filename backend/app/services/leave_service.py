@@ -28,7 +28,10 @@ _BALANCE_MAP: dict[str, tuple[str, str]] = {
     "earned":   ("paid_total",     "paid_used"),
     "paid":     ("paid_total",     "paid_used"),
     "floating": ("floating_total", "floating_used"),
+    "comp_off": ("comp_off_total", "comp_off_used"),
 }
+
+HALF_DAY_SESSIONS = frozenset({"first_half", "second_half"})
 
 FLOATING_HOLIDAY_TOTAL = 2
 
@@ -155,6 +158,9 @@ def balance_dict(balance: LeaveBalance, user: "User | None" = None, db: "Session
     floating_total = getattr(balance, "floating_total", FLOATING_HOLIDAY_TOTAL)
     floating_used = getattr(balance, "floating_used", 0)
     floating_remaining = floating_total - floating_used
+    comp_off_total = getattr(balance, "comp_off_total", 0) or 0
+    comp_off_used = getattr(balance, "comp_off_used", 0) or 0
+    comp_off_remaining = comp_off_total - comp_off_used
 
     # Maternity / paternity: compute used days from actual leave records this year
     maternity_used = 0
@@ -186,6 +192,9 @@ def balance_dict(balance: LeaveBalance, user: "User | None" = None, db: "Session
         "floating_total": floating_total,
         "floating_used": floating_used,
         "floating_remaining": floating_remaining,
+        "comp_off_total": comp_off_total,
+        "comp_off_used": comp_off_used,
+        "comp_off_remaining": comp_off_remaining,
         "maternity_total": MATERNITY_MAX_DAYS,
         "maternity_used": maternity_used,
         "maternity_remaining": max(0, MATERNITY_MAX_DAYS - maternity_used),
@@ -196,6 +205,7 @@ def balance_dict(balance: LeaveBalance, user: "User | None" = None, db: "Session
         "sick":     {"total": balance.sick_total,   "used": balance.sick_used,   "remaining": sick_remaining},
         "paid":     {"total": balance.paid_total,   "used": balance.paid_used,   "remaining": paid_remaining},
         "floating": {"total": floating_total,       "used": floating_used,       "remaining": floating_remaining},
+        "comp_off": {"total": comp_off_total,       "used": comp_off_used,       "remaining": comp_off_remaining},
     }
 
 
@@ -236,6 +246,8 @@ def list_my_leaves(user_id: int, db: Session) -> list:
             "destination": getattr(lv, "destination", None),
             "status": lv.status,
             "days": lv.working_days if lv.working_days else (lv.end_date - lv.start_date).days + 1,
+            "is_half_day": bool(lv.is_half_day),
+            "half_day_session": lv.half_day_session,
         }
         for lv in leaves
     ]
@@ -251,6 +263,8 @@ def apply_leave(
     db: Session,
     destination: Optional[str] = None,
     document_url: Optional[str] = None,
+    is_half_day: bool = False,
+    half_day_session: Optional[str] = None,
 ) -> Leave:
     try:
         start = date.fromisoformat(start_date)
@@ -260,7 +274,15 @@ def apply_leave(
     if end < start:
         raise HTTPException(status_code=400, detail="End date must be on or after start date")
 
-    if specific_dates:
+    if is_half_day:
+        if start != end or (specific_dates and len(specific_dates) > 1):
+            raise HTTPException(status_code=400, detail="Half day leave must be for a single date.")
+        if half_day_session not in HALF_DAY_SESSIONS:
+            raise HTTPException(status_code=400, detail="Select whether this half day is the First Half or Second Half.")
+        if start.weekday() >= 5:
+            raise HTTPException(status_code=400, detail=f"{start.isoformat()} is a weekend and cannot be taken as leave")
+        days = 0.5
+    elif specific_dates:
         for ds in specific_dates:
             d_obj = date.fromisoformat(ds)
             if d_obj.weekday() >= 5:
@@ -332,6 +354,8 @@ def apply_leave(
         destination=destination,
         document_url=document_url,
         status="pending",
+        is_half_day=is_half_day,
+        half_day_session=half_day_session if is_half_day else None,
     )
     db.add(lv)
     db.commit()
@@ -370,3 +394,78 @@ def get_holidays(year: int, db: Session) -> list:
     from app.models.holiday import Holiday
     holidays = db.query(Holiday).filter(Holiday.year == year).order_by(Holiday.date).all()
     return [{"id": h.id, "name": h.name, "date": h.date, "type": h.type, "year": h.year, "is_floating": bool(h.is_floating)} for h in holidays]
+
+
+# ── Comp Off ─────────────────────────────────────────────────────────────
+# A Comp Off request is auto-created when an employee punches in on a
+# Saturday/Sunday (see attendance_service.punch_in). HR must approve it
+# before the day is credited to the employee's comp_off_total.
+
+def request_comp_off(user: User, worked_date, db: Session):
+    from app.models.comp_off_request import CompOffRequest
+    existing = db.query(CompOffRequest).filter(
+        CompOffRequest.user_id == user.id,
+        CompOffRequest.worked_date == worked_date,
+    ).first()
+    if existing:
+        return existing, False
+    req = CompOffRequest(user_id=user.id, worked_date=worked_date, status="pending")
+    db.add(req)
+    db.commit()
+    db.refresh(req)
+    return req, True
+
+
+def _comp_off_dict(req) -> dict:
+    u = req.user
+    return {
+        "id": req.id,
+        "user_id": req.user_id,
+        "employee_name": f"{u.first_name} {u.last_name}" if u else "Unknown",
+        "employee_email": u.email if u else None,
+        "worked_date": req.worked_date.isoformat(),
+        "status": req.status,
+        "created_at": req.created_at.isoformat() if req.created_at else None,
+    }
+
+
+def list_comp_off_requests(status: Optional[str], db: Session) -> list:
+    from app.models.comp_off_request import CompOffRequest
+    q = db.query(CompOffRequest)
+    if status:
+        q = q.filter(CompOffRequest.status == status)
+    reqs = q.order_by(CompOffRequest.id.desc()).all()
+    return [_comp_off_dict(r) for r in reqs]
+
+
+def approve_comp_off_request(request_id: int, reviewer: User, db: Session) -> dict:
+    from app.models.comp_off_request import CompOffRequest
+    req = db.query(CompOffRequest).filter(CompOffRequest.id == request_id).first()
+    if not req:
+        raise HTTPException(status_code=404, detail="Comp Off request not found")
+    if req.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Request is already {req.status}")
+    employee = req.user
+    if not employee:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    balance = get_or_create_balance(employee, date.today().year, db)
+    balance.comp_off_total = (balance.comp_off_total or 0) + 1
+    req.status = "approved"
+    req.reviewed_at = datetime.now(timezone.utc)
+    req.reviewed_by = reviewer.id
+    db.commit()
+    return _comp_off_dict(req)
+
+
+def reject_comp_off_request(request_id: int, reviewer: User, db: Session) -> dict:
+    from app.models.comp_off_request import CompOffRequest
+    req = db.query(CompOffRequest).filter(CompOffRequest.id == request_id).first()
+    if not req:
+        raise HTTPException(status_code=404, detail="Comp Off request not found")
+    if req.status != "pending":
+        raise HTTPException(status_code=400, detail=f"Request is already {req.status}")
+    req.status = "rejected"
+    req.reviewed_at = datetime.now(timezone.utc)
+    req.reviewed_by = reviewer.id
+    db.commit()
+    return _comp_off_dict(req)

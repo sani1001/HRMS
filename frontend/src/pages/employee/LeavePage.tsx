@@ -12,6 +12,8 @@ interface LeaveRecord {
   reason: string | null
   status: string
   days: number
+  is_half_day?: boolean
+  half_day_session?: string | null
 }
 
 interface LeaveBalance {
@@ -29,6 +31,9 @@ interface LeaveBalance {
   floating_total: number
   floating_used: number
   floating_remaining: number
+  comp_off_total: number
+  comp_off_used: number
+  comp_off_remaining: number
   maternity_total: number
   maternity_used: number
   maternity_remaining: number
@@ -37,7 +42,8 @@ interface LeaveBalance {
   paternity_remaining: number
 }
 
-const LEAVE_TYPES = ['casual', 'sick', 'earned', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
+const LEAVE_TYPES = ['casual', 'sick', 'earned', 'comp_off', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
+const HALF_DAY_ELIGIBLE_TYPES = new Set(['casual', 'sick', 'earned', 'comp_off', 'lop', 'other'])
 const EARNED_LEAVE_ANNUAL_QUOTA = 12   // matches PAID_LEAVE_TOTAL in backend leave_service.py
 
 function formatLeaveType(type: string): string {
@@ -47,7 +53,7 @@ function formatLeaveType(type: string): string {
   return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
-const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid', 'floating']
+const BALANCE_LEAVE_TYPES = ['casual', 'sick', 'earned', 'paid', 'floating', 'comp_off']
 
 interface HolidayEntry { id: number; name: string; date: string; type: string; is_floating: boolean }
 
@@ -210,6 +216,7 @@ function getBalanceForType(balance: LeaveBalance | null, type: string): { remain
   if (type === 'sick') return { remaining: balance.sick_remaining, total: balance.sick_total }
   if (type === 'earned' || type === 'paid') return { remaining: balance.paid_remaining, total: balance.paid_total }
   if (type === 'floating') return { remaining: balance.floating_remaining ?? 2, total: balance.floating_total ?? 2 }
+  if (type === 'comp_off') return { remaining: balance.comp_off_remaining ?? 0, total: balance.comp_off_total ?? 0 }
   // lop/wfh/maternity/paternity/other have no balance limit
   return null
 }
@@ -223,6 +230,8 @@ export default function LeavePage() {
   const [selectedDates, setSelectedDates] = useState<Set<string>>(new Set())
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
+  const [isHalfDay, setIsHalfDay] = useState(false)
+  const [halfDaySession, setHalfDaySession] = useState<'first_half' | 'second_half'>('first_half')
   const [floatingPreset, setFloatingPreset] = useState<HolidayEntry | null>(null)
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [balance, setBalance] = useState<LeaveBalance | null>(null)
@@ -283,13 +292,14 @@ export default function LeavePage() {
   const handleSubmit = async () => {
     setFormError('')
     if (selectedDates.size === 0) { setFormError('Please select at least one date.'); return }
+    if (isHalfDay && selectedDates.size > 1) { setFormError('Half day leave must be for a single date.'); return }
     if (!applyForm.reason.trim()) { setFormError('Reason is required.'); return }
     if (applyForm.type === 'office_tour' && !applyForm.destination.trim()) {
       setFormError('Destination is required for Sales Field Work applications.')
       return
     }
     const sortedDates = Array.from(selectedDates).sort()
-    const requestedDays = sortedDates.length
+    const requestedDays = isHalfDay ? 0.5 : sortedDates.length
     if (applyForm.type === 'maternity' && !documentUrl) {
       setFormError('A medical document is required for maternity leave. Please upload it above.')
       return
@@ -317,11 +327,14 @@ export default function LeavePage() {
         reason: applyForm.reason.trim(),
         destination: applyForm.destination.trim() || null,
         document_url: documentUrl,
+        is_half_day: isHalfDay,
+        half_day_session: isHalfDay ? halfDaySession : null,
       })
       setShowApply(false)
       setApplyForm({ type: 'casual', reason: '', destination: '' })
       setSelectedDates(new Set())
       setRangeFrom(''); setRangeTo('')
+      setIsHalfDay(false); setHalfDaySession('first_half')
       setDocumentUrl(null); setDocFileName(null)
       loadLeaves()
       loadBalance()
@@ -336,6 +349,7 @@ export default function LeavePage() {
     setFloatingPreset(h)
     setApplyForm({ type: 'floating', reason: '', destination: '' })
     setSelectedDates(new Set([h.date]))
+    setIsHalfDay(false); setHalfDaySession('first_half')
     setFormError('')
     setShowApply(true)
   }
@@ -363,7 +377,7 @@ export default function LeavePage() {
   const approved = leaves.filter(l => l.status === 'approved').length
 
   const selectedBalance = getBalanceForType(balance, applyForm.type)
-  const requestedDays = selectedDates.size
+  const requestedDays = isHalfDay ? 0.5 : selectedDates.size
   const hasInsufficientBalance = Boolean(
     selectedBalance
     && requestedDays > 0
@@ -472,6 +486,21 @@ export default function LeavePage() {
                   </div>
                 </div>
               )}
+              <div className={`rounded-2xl bg-gradient-to-br border p-4 ${
+                (balance.comp_off_total ?? 0) > 0 ? 'from-teal-500/20 to-teal-600/10 border-teal-500/20' : 'from-gray-500/10 to-gray-600/5 border-white/[0.07]'
+              }`}>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Comp Off</p>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-bold text-white">{balance.comp_off_remaining ?? 0}</span>
+                  <span className="text-xs text-gray-500">/ {balance.comp_off_total ?? 0}</span>
+                </div>
+                <p className="text-[10px] text-gray-500 mb-2">
+                  {(balance.comp_off_total ?? 0) > 0 ? 'days banked' : 'earned by working a weekend'}
+                </p>
+                <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full bg-teal-500" style={{ width: `${(balance.comp_off_total ?? 0) > 0 ? Math.max(0, (balance.comp_off_remaining ?? 0) / (balance.comp_off_total ?? 1)) * 100 : 0}%` }} />
+                </div>
+              </div>
               {[
                 {
                   label: 'Casual Leave',
@@ -578,7 +607,7 @@ export default function LeavePage() {
                 <h3 className="font-bold text-white">
                   {floatingPreset ? `Floating Holiday — ${floatingPreset.name}` : 'New Application'}
                 </h3>
-                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setRangeFrom(''); setRangeTo(''); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }} className="text-gray-500 hover:text-white transition">
+                <button onClick={() => { setShowApply(false); setSelectedDates(new Set()); setRangeFrom(''); setRangeTo(''); setIsHalfDay(false); setHalfDaySession('first_half'); setFormError(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }} className="text-gray-500 hover:text-white transition">
                   <X size={18} />
                 </button>
               </div>
@@ -614,7 +643,11 @@ export default function LeavePage() {
                     ) : (
                       <select
                         value={applyForm.type}
-                        onChange={e => setApplyForm(f => ({ ...f, type: e.target.value, destination: '' }))}
+                        onChange={e => {
+                          const nextType = e.target.value
+                          setApplyForm(f => ({ ...f, type: nextType, destination: '' }))
+                          if (!HALF_DAY_ELIGIBLE_TYPES.has(nextType)) { setIsHalfDay(false); setHalfDaySession('first_half') }
+                        }}
                         className="w-full bg-[#111827] border border-white/[0.12] rounded-xl px-4 py-2.5 text-sm text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
                       >
                         {LEAVE_TYPES.map(t => (
@@ -642,10 +675,41 @@ export default function LeavePage() {
                     </div>
                   )}
 
+                  {!floatingPreset && HALF_DAY_ELIGIBLE_TYPES.has(applyForm.type) && (
+                    <div className="flex items-center gap-4 px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/10">
+                      <label className="flex items-center gap-2 text-xs font-semibold text-gray-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isHalfDay}
+                          onChange={e => {
+                            const checked = e.target.checked
+                            setIsHalfDay(checked)
+                            if (checked && selectedDates.size > 1) {
+                              const first = Array.from(selectedDates).sort()[0]
+                              setSelectedDates(new Set(first ? [first] : []))
+                            }
+                          }}
+                          className="w-4 h-4 rounded accent-[#F47B35]"
+                        />
+                        Half Day
+                      </label>
+                      {isHalfDay && (
+                        <select
+                          value={halfDaySession}
+                          onChange={e => setHalfDaySession(e.target.value as 'first_half' | 'second_half')}
+                          className="bg-[#111827] border border-white/[0.12] rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#F47B35]/60 [color-scheme:dark]"
+                        >
+                          <option value="first_half">First Half</option>
+                          <option value="second_half">Second Half</option>
+                        </select>
+                      )}
+                    </div>
+                  )}
+
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">
-                        {floatingPreset ? 'Holiday Date' : 'Select Dates'} <span className="text-red-400">*</span>
+                        {floatingPreset ? 'Holiday Date' : isHalfDay ? 'Select Date' : 'Select Dates'} <span className="text-red-400">*</span>
                       </label>
                       {!floatingPreset && (
                         <span className="text-[10px] text-gray-600">Click working days · <span className="text-amber-500">Amber = already applied</span></span>
@@ -663,44 +727,48 @@ export default function LeavePage() {
                       </div>
                     ) : (
                       <>
-                        <div className="flex items-end gap-2 mb-3">
-                          <div className="flex-1">
-                            <label className="block text-[9px] text-gray-600 mb-1">From</label>
-                            <input
-                              type="date"
-                              value={rangeFrom}
-                              min={todayStr()}
-                              onChange={e => setRangeFrom(e.target.value)}
-                              className="w-full bg-white/[0.04] border border-white/[0.12] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
-                            />
+                        {!isHalfDay && (
+                          <div className="flex items-end gap-2 mb-3">
+                            <div className="flex-1">
+                              <label className="block text-[9px] text-gray-600 mb-1">From</label>
+                              <input
+                                type="date"
+                                value={rangeFrom}
+                                min={todayStr()}
+                                onChange={e => setRangeFrom(e.target.value)}
+                                className="w-full bg-white/[0.04] border border-white/[0.12] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                              />
+                            </div>
+                            <div className="flex-1">
+                              <label className="block text-[9px] text-gray-600 mb-1">To</label>
+                              <input
+                                type="date"
+                                value={rangeTo}
+                                min={rangeFrom || todayStr()}
+                                onChange={e => setRangeTo(e.target.value)}
+                                className="w-full bg-white/[0.04] border border-white/[0.12] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={applyDateRange}
+                              disabled={!rangeFrom || !rangeTo}
+                              className="px-3 py-2 rounded-lg bg-[#F47B35]/10 border border-[#F47B35]/30 text-[#F47B35] text-xs font-semibold hover:bg-[#F47B35]/20 transition disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
+                            >
+                              Add Range
+                            </button>
                           </div>
-                          <div className="flex-1">
-                            <label className="block text-[9px] text-gray-600 mb-1">To</label>
-                            <input
-                              type="date"
-                              value={rangeTo}
-                              min={rangeFrom || todayStr()}
-                              onChange={e => setRangeTo(e.target.value)}
-                              className="w-full bg-white/[0.04] border border-white/[0.12] rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#F47B35]/60 transition [color-scheme:dark]"
-                            />
-                          </div>
-                          <button
-                            type="button"
-                            onClick={applyDateRange}
-                            disabled={!rangeFrom || !rangeTo}
-                            className="px-3 py-2 rounded-lg bg-[#F47B35]/10 border border-[#F47B35]/30 text-[#F47B35] text-xs font-semibold hover:bg-[#F47B35]/20 transition disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
-                          >
-                            Add Range
-                          </button>
-                        </div>
+                        )}
                         <p className="text-[10px] text-gray-600 mb-2">
-                          Pick a date range to select all working days in it, or click individual days below. Saturdays and Sundays are never counted.
+                          {isHalfDay
+                            ? 'Click a single working day below for your half day.'
+                            : 'Pick a date range to select all working days in it, or click individual days below. Saturdays and Sundays are never counted.'}
                         </p>
                         <MiniCalendar
                           selected={selectedDates}
                           onChange={setSelectedDates}
                           blocked={getBlockedDates(leaves)}
-                          maxDays={applyForm.type === 'paternity' ? 3 : applyForm.type === 'maternity' ? 180 : undefined}
+                          maxDays={isHalfDay ? 1 : applyForm.type === 'paternity' ? 3 : applyForm.type === 'maternity' ? 180 : undefined}
                         />
                       </>
                     )}
@@ -773,7 +841,7 @@ export default function LeavePage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setRangeFrom(''); setRangeTo(''); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }}
+                    onClick={() => { setShowApply(false); setSelectedDates(new Set()); setRangeFrom(''); setRangeTo(''); setIsHalfDay(false); setHalfDaySession('first_half'); setFloatingPreset(null); setApplyForm({ type: 'casual', reason: '', destination: '' }); setDocumentUrl(null); setDocFileName(null) }}
                     className="px-4 py-2.5 rounded-xl border border-white/10 text-gray-400 text-sm hover:text-white transition"
                   >
                     Cancel
@@ -805,7 +873,12 @@ export default function LeavePage() {
                         {formatLeaveType(leave.leave_type)}
                         <span className="ml-2 text-[9px] text-gray-600 normal-case font-normal">Application</span>
                       </p>
-                      <p className="text-[10px] text-gray-500">{leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}</p>
+                      <p className="text-[10px] text-gray-500">
+                        {leave.start_date} → {leave.end_date} · {leave.days} day{leave.days > 1 ? 's' : ''}
+                        {leave.is_half_day && (
+                          <span className="ml-1 text-amber-400">({leave.half_day_session === 'second_half' ? 'Second Half' : 'First Half'})</span>
+                        )}
+                      </p>
                       {(leave as LeaveRecord & { destination?: string }).destination && (
                         <p className="text-[10px] text-blue-400 mt-0.5">Destination: {(leave as LeaveRecord & { destination?: string }).destination}</p>
                       )}

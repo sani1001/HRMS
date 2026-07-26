@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import AppLayout from '../../components/AppLayout'
 import { api } from '../../utils/api'
-import { CheckCircle2, XCircle, ChevronDown, FileText, ExternalLink, RefreshCw } from 'lucide-react'
+import { CheckCircle2, XCircle, ChevronDown, FileText, ExternalLink, RefreshCw, Clock } from 'lucide-react'
 import { useDelayedLoading } from '../../hooks/useDelayedLoading'
 
 interface LeaveRecord {
@@ -32,6 +32,19 @@ interface EmployeeLeaveBalance {
   paid_total: number
   paid_used: number
   paid_remaining: number
+  comp_off_total: number
+  comp_off_used: number
+  comp_off_remaining: number
+}
+
+interface CompOffRequest {
+  id: number
+  user_id: number
+  employee_name: string
+  employee_email: string
+  worked_date: string
+  status: string
+  created_at: string | null
 }
 
 interface CarryForwardResult {
@@ -51,13 +64,19 @@ const STATUS_STYLES: Record<string, string> = {
 }
 
 export default function HRLeavesPage() {
-  const [tab, setTab] = useState<'requests' | 'balances'>('requests')
+  const [tab, setTab] = useState<'requests' | 'balances' | 'comp_off'>('requests')
 
   // Leave requests state
   const [leaves, setLeaves] = useState<LeaveRecord[]>([])
   const [loadingLeaves, setLoadingLeaves] = useState(true)
   const [filter, setFilter] = useState('pending')
   const [acting, setActing] = useState<number | null>(null)
+
+  // Comp Off requests state
+  const [compOffRequests, setCompOffRequests] = useState<CompOffRequest[]>([])
+  const [loadingCompOff, setLoadingCompOff] = useState(false)
+  const [compOffFilter, setCompOffFilter] = useState('pending')
+  const [actingCompOff, setActingCompOff] = useState<number | null>(null)
 
   // Leave balances state
   const [balances, setBalances] = useState<EmployeeLeaveBalance[]>([])
@@ -83,6 +102,15 @@ export default function HRLeavesPage() {
       .finally(() => setLoadingBalances(false))
   }
 
+  const loadCompOffRequests = (s: string) => {
+    setLoadingCompOff(true)
+    const p = s ? `?status=${s}` : ''
+    api.get<CompOffRequest[]>(`/hr/comp-off-requests${p}`)
+      .then(setCompOffRequests)
+      .catch(() => {})
+      .finally(() => setLoadingCompOff(false))
+  }
+
   const runCarryForward = async () => {
     setCarryingForward(true)
     setCarryForwardError('')
@@ -104,6 +132,8 @@ export default function HRLeavesPage() {
     if (tab === 'balances' && balances.length === 0) loadBalances()
   }, [tab])
 
+  useEffect(() => { if (tab === 'comp_off') loadCompOffRequests(compOffFilter) }, [tab, compOffFilter])
+
   const act = async (id: number, action: 'approve' | 'reject') => {
     setActing(id)
     try {
@@ -113,8 +143,19 @@ export default function HRLeavesPage() {
     setActing(null)
   }
 
+  const actCompOff = async (id: number, action: 'approve' | 'reject') => {
+    setActingCompOff(id)
+    try {
+      await api.post(`/hr/comp-off-requests/${id}/${action}`)
+      loadCompOffRequests(compOffFilter)
+      if (action === 'approve') loadBalances()
+    } catch {}
+    setActingCompOff(null)
+  }
+
   const showLoadingLeaves = useDelayedLoading(loadingLeaves)
   const showLoadingBalances = useDelayedLoading(loadingBalances)
+  const showLoadingCompOff = useDelayedLoading(loadingCompOff)
 
   return (
     <AppLayout title="Leave Approval">
@@ -122,7 +163,7 @@ export default function HRLeavesPage() {
 
         {/* Tab switcher */}
         <div className="flex gap-1 p-1 rounded-xl bg-[#111827] border border-white/[0.07] w-fit mb-5">
-          {([['requests', 'Leave Requests'], ['balances', 'Leave Balances']] as const).map(([key, label]) => (
+          {([['requests', 'Leave Requests'], ['balances', 'Leave Balances'], ['comp_off', 'Comp Off Requests']] as const).map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -276,16 +317,17 @@ export default function HRLeavesPage() {
               ) : (
                 <>
                   {/* Table header */}
-                  <div className="hidden sm:grid grid-cols-[1fr_100px_100px_100px] gap-2 px-4 py-2.5 border-b border-white/[0.07] text-[10px] font-bold uppercase tracking-widest text-gray-600">
+                  <div className="hidden sm:grid grid-cols-[1fr_100px_100px_100px_100px] gap-2 px-4 py-2.5 border-b border-white/[0.07] text-[10px] font-bold uppercase tracking-widest text-gray-600">
                     <div>Employee</div>
                     <div className="text-center">Casual</div>
                     <div className="text-center">Sick</div>
                     <div className="text-center">Paid/Earned</div>
+                    <div className="text-center">Comp Off</div>
                   </div>
 
                   <div className="divide-y divide-white/[0.04]">
                     {balances.map(b => (
-                      <div key={b.user_id} className="px-4 py-3 flex flex-col sm:grid sm:grid-cols-[1fr_100px_100px_100px] gap-2 sm:items-center">
+                      <div key={b.user_id} className="px-4 py-3 flex flex-col sm:grid sm:grid-cols-[1fr_100px_100px_100px_100px] gap-2 sm:items-center">
                         <div>
                           <p className="text-sm font-semibold text-white">{b.employee_name}</p>
                           {b.department && <p className="text-[10px] text-gray-500">{b.department}</p>}
@@ -314,11 +356,92 @@ export default function HRLeavesPage() {
                               </>
                             )}
                           </div>
+                          <div className="text-center sm:text-center">
+                            <p className="text-[10px] text-gray-600 sm:hidden">Comp Off</p>
+                            {(b.comp_off_total ?? 0) === 0 ? (
+                              <p className="text-[10px] text-gray-600 italic">None</p>
+                            ) : (
+                              <>
+                                <p className="text-sm font-bold text-white">{b.comp_off_remaining}</p>
+                                <p className="text-[10px] text-gray-500">/ {b.comp_off_total}</p>
+                              </>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ))}
                   </div>
                 </>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* ── Comp Off Requests tab ── */}
+        {tab === 'comp_off' && (
+          <>
+            <div className="flex items-center gap-3 mb-5">
+              <div className="relative">
+                <select value={compOffFilter} onChange={e => setCompOffFilter(e.target.value)}
+                  className="pl-3 pr-8 py-2.5 rounded-xl bg-[#111827] border border-white/[0.07] text-sm text-white outline-none focus:border-[#F47B35]/60 appearance-none [color-scheme:dark]">
+                  <option value="">All</option>
+                  <option value="pending">Pending</option>
+                  <option value="approved">Approved</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none" />
+              </div>
+              <span className="text-xs text-gray-500">{compOffRequests.length} record{compOffRequests.length !== 1 ? 's' : ''}</span>
+            </div>
+
+            <p className="mb-4 px-4 py-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs">
+              Auto-raised whenever an employee punches in on a Saturday or Sunday. Approving credits one Comp Off day to their balance.
+            </p>
+
+            <div className="rounded-2xl bg-[#111827] border border-white/[0.07] overflow-hidden">
+              {showLoadingCompOff ? (
+                <div className="flex items-center justify-center py-16">
+                  <div className="w-6 h-6 border-2 border-[#F47B35]/30 border-t-[#F47B35] rounded-full animate-spin" />
+                </div>
+              ) : compOffRequests.length === 0 ? (
+                <div className="text-center py-16 text-gray-600 text-sm">No Comp Off requests</div>
+              ) : (
+                <div className="divide-y divide-white/[0.04]">
+                  {compOffRequests.map(req => (
+                    <div key={req.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <p className="font-semibold text-white">{req.employee_name}</p>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border capitalize ${STATUS_STYLES[req.status] ?? ''}`}>
+                            {req.status}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-gray-500 mt-0.5">{req.employee_email}</p>
+                        <div className="flex flex-wrap gap-3 mt-2 text-xs text-gray-400">
+                          <span className="flex items-center gap-1 text-white/70 font-semibold">
+                            <Clock size={11} /> Worked {new Date(req.worked_date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })}
+                          </span>
+                        </div>
+                      </div>
+                      {req.status === 'pending' && (
+                        <div className="flex gap-2 flex-shrink-0">
+                          <button
+                            disabled={actingCompOff === req.id}
+                            onClick={() => actCompOff(req.id, 'approve')}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-green-500/10 border border-green-500/20 text-green-400 text-xs font-bold hover:bg-green-500/20 transition disabled:opacity-50">
+                            <CheckCircle2 size={13} /> Approve
+                          </button>
+                          <button
+                            disabled={actingCompOff === req.id}
+                            onClick={() => actCompOff(req.id, 'reject')}
+                            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold hover:bg-red-500/20 transition disabled:opacity-50">
+                            <XCircle size={13} /> Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </>

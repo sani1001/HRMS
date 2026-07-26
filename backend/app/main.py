@@ -37,6 +37,7 @@ import app.models.form16  # noqa: F401
 import app.models.notification  # noqa: F401
 import app.models.birthday_reminder  # noqa: F401
 import app.models.attendance_comment  # noqa: F401
+import app.models.comp_off_request  # noqa: F401
 import logging
 
 logging.basicConfig(level=logging.INFO)
@@ -138,6 +139,33 @@ def _migrate_db() -> None:
         "CREATE INDEX IF NOT EXISTS ix_attendance_comments_attendance_id ON attendance_comments(attendance_id)",
         "ALTER TABLE users ADD COLUMN IF NOT EXISTS employee_id VARCHAR",
         "CREATE UNIQUE INDEX IF NOT EXISTS ix_users_employee_id ON users(employee_id) WHERE employee_id IS NOT NULL",
+        # Half-day leave support — balances and day counts must hold 0.5 increments.
+        "ALTER TABLE leave_balances ALTER COLUMN casual_total TYPE DOUBLE PRECISION USING casual_total::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN casual_used TYPE DOUBLE PRECISION USING casual_used::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN sick_total TYPE DOUBLE PRECISION USING sick_total::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN sick_used TYPE DOUBLE PRECISION USING sick_used::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN paid_total TYPE DOUBLE PRECISION USING paid_total::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN paid_used TYPE DOUBLE PRECISION USING paid_used::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN paid_carry_forward TYPE DOUBLE PRECISION USING paid_carry_forward::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN floating_total TYPE DOUBLE PRECISION USING floating_total::double precision",
+        "ALTER TABLE leave_balances ALTER COLUMN floating_used TYPE DOUBLE PRECISION USING floating_used::double precision",
+        "ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS comp_off_total DOUBLE PRECISION NOT NULL DEFAULT 0",
+        "ALTER TABLE leave_balances ADD COLUMN IF NOT EXISTS comp_off_used DOUBLE PRECISION NOT NULL DEFAULT 0",
+        "ALTER TABLE leaves ALTER COLUMN working_days TYPE DOUBLE PRECISION USING working_days::double precision",
+        "ALTER TABLE leaves ADD COLUMN IF NOT EXISTS is_half_day BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE leaves ADD COLUMN IF NOT EXISTS half_day_session VARCHAR",
+        # Comp Off — auto-requested when an employee punches in on a weekend, HR-approved.
+        """CREATE TABLE IF NOT EXISTS comp_off_requests (
+            id SERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            worked_date DATE NOT NULL,
+            status VARCHAR NOT NULL DEFAULT 'pending',
+            created_at TIMESTAMPTZ DEFAULT NOW(),
+            reviewed_at TIMESTAMPTZ,
+            reviewed_by INTEGER REFERENCES users(id),
+            CONSTRAINT uq_comp_off_request_user_date UNIQUE (user_id, worked_date)
+        )""",
+        "CREATE INDEX IF NOT EXISTS ix_comp_off_requests_user_id ON comp_off_requests(user_id)",
     ]
     with engine.connect() as conn:
         for stmt in migrations:

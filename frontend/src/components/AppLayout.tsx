@@ -66,7 +66,7 @@ function NavLinkItem({
   const Icon = item.icon
   const isActive =
     currentPath === item.path ||
-    (item.path !== '/dashboard' && currentPath.startsWith(item.path))
+    (item.path !== '/dashboard' && item.path !== '/hr' && currentPath.startsWith(item.path))
 
   return (
     <button

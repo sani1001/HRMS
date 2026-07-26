@@ -30,6 +30,8 @@ class LeaveRequest(BaseModel):
     reason: Optional[str] = None
     destination: Optional[str] = None
     document_url: Optional[str] = None
+    is_half_day: bool = False
+    half_day_session: Optional[str] = None
 
 
 @router.get("/holidays")
@@ -100,6 +102,8 @@ def apply_leave_route(
         reason=data.reason,
         destination=data.destination,
         document_url=data.document_url,
+        is_half_day=data.is_half_day,
+        half_day_session=data.half_day_session,
         db=db,
     )
 
