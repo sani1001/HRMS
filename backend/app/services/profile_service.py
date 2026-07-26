@@ -27,7 +27,7 @@ def update_profile(user: User, data: dict, db: Session) -> EmployeeProfile:
             if value:
                 setattr(user, name_field, value)
     profile = get_or_create_profile(user, db)
-    if "gender" in data and profile.gender and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
+    if "gender" in data and profile.gender and data["gender"] != profile.gender and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
         raise HTTPException(status_code=403, detail="Gender is locked once set. Contact an admin to update it.")
     if "date_of_joining" in data and user.role not in SENSITIVE_FIELD_EDIT_ROLES:
         raise HTTPException(status_code=403, detail="Date of joining can only be set by an admin or product owner.")

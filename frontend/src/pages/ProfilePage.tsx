@@ -156,7 +156,7 @@ export default function ProfilePage() {
   async function handlePhotoUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    setPhotoUploading(true)
+    setPhotoUploading(true); setError('')
     try {
       const fd = new FormData()
       fd.append('file', file)
@@ -171,6 +171,8 @@ export default function ProfilePage() {
       setForm(prev => prev ? { ...prev, photo_url: url } : prev)
       await api.put('/profile/me', { photo_url: url })
       window.dispatchEvent(new CustomEvent('profile-photo-updated', { detail: { url } }))
+      setSaved(true)
+      setTimeout(() => setSaved(false), 3000)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Upload failed')
     } finally {
@@ -244,6 +246,8 @@ export default function ProfilePage() {
       await api.put('/profile/me', { photo_url: null })
       setForm(prev => prev ? { ...prev, photo_url: '' } : prev)
       window.dispatchEvent(new CustomEvent('profile-photo-updated', { detail: { url: null } }))
+      setSaved(true)
+      setTimeout(() => setSaved(false), 3000)
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : 'Failed to remove photo')
     } finally { setPhotoClearing(false) }
@@ -438,6 +442,9 @@ export default function ProfilePage() {
         {/* ── ACTION BUTTONS ── */}
         {error && (
           <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">{error}</div>
+        )}
+        {saved && !error && (
+          <div className="mt-4 px-4 py-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-sm">Profile updated successfully.</div>
         )}
 
         <div className="mt-5 flex flex-wrap gap-3">
