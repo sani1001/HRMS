@@ -39,6 +39,16 @@ def send_registration_otp(request: Request, payload: SendOTPRequest, db: Session
         raise HTTPException(status_code=400, detail="Enter a valid email address")
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=400, detail="This email is already registered")
+    has_token = (
+        db.query(RegistrationToken)
+        .filter(RegistrationToken.email == email, RegistrationToken.is_used == False)  # noqa: E712
+        .first()
+    )
+    if not has_token:
+        raise HTTPException(
+            status_code=403,
+            detail="This email address has not been issued an access token. Contact your administrator.",
+        )
     # Delete old unverified OTPs for this email
     db.query(EmailOTP).filter(EmailOTP.email == email, EmailOTP.is_verified == False).delete()  # noqa: E712
     db.commit()
