@@ -38,15 +38,12 @@ class AttendanceResponse(BaseModel):
             if hours >= 5 and self.hr_status != 'present':
                 hours -= 0.5  # deduct 30-min lunch
             return round(hours, 2)
-        if self.punch_in and not self.punch_out and self.date < _ist_today():
-            # Forgotten punch-out on a past day — status below gives the
-            # benefit of the doubt and counts it present, so the hours
-            # shown must match a real day (9h), not the raw gap to "now"
-            # (which could span days and read as a nonsensical 99h+).
-            return 9.0
         # HR marked present without any real punch on record (legacy or override)
         if self.hr_status == 'present' and not self.punch_in:
             return 9.0
+        # Forgotten punch-out (no punch-out at all, past day) — there's no
+        # real end time to measure and the day now counts as absent (see
+        # status below), so there's no meaningful hours figure to show.
         return None
 
     @computed_field
@@ -56,7 +53,10 @@ class AttendanceResponse(BaseModel):
             return int((self.punch_out - self.punch_in).total_seconds() / 60)
         if self.punch_in and not self.punch_out:
             if self.date < _ist_today():
-                return 540  # forgotten punch-out on a past day — see effective_hours
+                # Forgotten punch-out on a past day — no real end time to
+                # measure, and the day now counts as absent (see status
+                # below), so there's no meaningful minutes figure to show.
+                return None
             # Still punched in today — elapsed so far, so an in-progress day
             # shows a live-ish value instead of blank.
             now = datetime.now(timezone.utc)
@@ -68,21 +68,23 @@ class AttendanceResponse(BaseModel):
     @computed_field
     @property
     def status(self) -> str:
+        # A live, still-open punch today reflects real activity happening
+        # right now — it reads as "in progress" even if HR left a stale
+        # present/absent mark on the record earlier in the day.
+        if self.punch_in and not self.punch_out and self.date >= _ist_today():
+            return 'in_progress'
         # HR override takes priority
         if self.hr_status in ('present', 'absent'):
             return self.hr_status
         if self.punch_in:
             if not self.punch_out:
-                # Only today's still-open punch is "in progress" — a past day
-                # left open (forgotten punch-out) shouldn't stay stuck there
-                # forever. Give the benefit of the doubt and count it present.
-                if self.date < _ist_today():
-                    return 'present'
-                return 'in_progress'
+                # A past day left open (forgotten punch-out) — there's no
+                # way to confirm a full day was worked, so it counts absent.
+                return 'absent'
             hours = self.effective_hours or 0
             if hours >= 9:
                 return 'present'
-            if hours >= 5:
+            if hours >= 4.5:
                 return 'partial'
             return 'absent'
         return 'not_marked'

@@ -448,7 +448,7 @@ export default function DashboardPage() {
     not_marked: 'text-gray-500 bg-white/[0.04] border-white/10',
   }
   const statusLabel: Record<string, string> = {
-    in_progress: 'In Progress', present: 'Present', partial: 'Partial Day',
+    in_progress: 'Ongoing', present: 'Present', partial: 'Partial Day',
     absent: 'Absent', not_marked: 'Not Marked',
   }
 
@@ -516,7 +516,7 @@ export default function DashboardPage() {
                 {attStatus === 'in_progress' ? (
                   <span className="flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1 rounded-full border" style={{ color: '#9fc2ff', background: 'rgba(91,140,255,.14)', borderColor: 'rgba(91,140,255,.3)' }}>
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                    In Progress
+                    Ongoing
                   </span>
                 ) : (
                   <span className={`text-[11px] font-extrabold px-3 py-1 rounded-full border ${statusBadge[attStatus]}`}>
@@ -533,7 +533,7 @@ export default function DashboardPage() {
                 { k: 'PUNCH OUT', v: formatTime(attendance?.punch_out ?? null), color: hasPunchedOut ? 'text-red-400' : 'text-gray-600' },
                 { k: 'WORK HOURS',
                   v: attendance?.effective_hours != null ? `${attendance.effective_hours}h` : hasPunchedIn && !hasPunchedOut && attendance?.total_minutes ? formatDuration(attendance.total_minutes) : '—',
-                  color: attendance?.effective_hours == null ? 'text-gray-600' : attendance.effective_hours >= 9 ? 'text-green-400' : attendance.effective_hours >= 5 ? 'text-yellow-400' : 'text-[#F47B35]',
+                  color: attendance?.effective_hours == null ? 'text-gray-600' : attendance.effective_hours >= 9 ? 'text-green-400' : attendance.effective_hours >= 4.5 ? 'text-yellow-400' : 'text-[#F47B35]',
                 },
               ].map(stat => (
                 <div key={stat.k} className="rounded-xl border border-white/[0.07] p-4 text-center" style={{ background: '#0f1422' }}>
@@ -546,7 +546,7 @@ export default function DashboardPage() {
             {/* Track bar */}
             <div className="mb-4">
               <div className="flex justify-between text-[10.5px] font-bold text-gray-500 mb-1.5">
-                <span>0h</span><span>4h</span><span>8h</span>
+                <span>0h</span><span>4.5h</span><span>9h</span>
               </div>
               <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,.06)' }}>
                 <div

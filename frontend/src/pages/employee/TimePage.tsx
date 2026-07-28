@@ -16,7 +16,7 @@ const STATUS_STYLE: Record<string, { badge: string; dot: string; label: string }
   present:     { badge: 'text-green-400 bg-green-500/10 border-green-500/30',   dot: 'bg-green-400',   label: 'Present' },
   absent:      { badge: 'text-red-400 bg-red-500/10 border-red-500/30',         dot: 'bg-red-400',     label: 'Absent' },
   partial:     { badge: 'text-yellow-400 bg-yellow-500/10 border-yellow-500/30', dot: 'bg-yellow-400', label: 'Partial Day' },
-  in_progress: { badge: 'text-blue-400 bg-blue-500/10 border-blue-500/30',      dot: 'bg-blue-400',   label: 'In Progress' },
+  in_progress: { badge: 'text-blue-400 bg-blue-500/10 border-blue-500/30',      dot: 'bg-blue-400',   label: 'Ongoing' },
   not_marked:  { badge: 'text-gray-400 bg-white/[0.05] border-white/10',        dot: 'bg-gray-600',   label: 'Not Marked' },
 }
 
@@ -257,7 +257,7 @@ export default function TimePage() {
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-green-400 inline-block" /> Present</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-yellow-400 inline-block" /> Partial</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-400 inline-block" /> Absent</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block" /> In Progress</span>
+            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-400 inline-block" /> Ongoing</span>
             <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-gray-600 inline-block" /> Not Marked</span>
           </div>
         </div>
