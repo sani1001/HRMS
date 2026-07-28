@@ -448,7 +448,7 @@ export default function DashboardPage() {
     not_marked: 'text-gray-500 bg-white/[0.04] border-white/10',
   }
   const statusLabel: Record<string, string> = {
-    in_progress: 'Ongoing', present: 'Present', partial: 'Partial Day',
+    in_progress: 'In Progress', present: 'Present', partial: 'Partial Day',
     absent: 'Absent', not_marked: 'Not Marked',
   }
 
@@ -516,7 +516,7 @@ export default function DashboardPage() {
                 {attStatus === 'in_progress' ? (
                   <span className="flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1 rounded-full border" style={{ color: '#9fc2ff', background: 'rgba(91,140,255,.14)', borderColor: 'rgba(91,140,255,.3)' }}>
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-                    Ongoing
+                    In Progress
                   </span>
                 ) : (
                   <span className={`text-[11px] font-extrabold px-3 py-1 rounded-full border ${statusBadge[attStatus]}`}>
