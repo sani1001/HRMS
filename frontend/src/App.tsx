@@ -123,6 +123,18 @@ function RequireAdminNotSystem({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
+// Same as RequireAdminNotSystem but without the is_system exclusion — for
+// placeholder/no-op pages (e.g. ComingSoon) where there's nothing for the
+// system account to be protected from.
+function RequireProductOwner({ children }: { children: React.ReactNode }) {
+  const { user, loading, isProductOwner } = useAuth()
+  const location = useLocation()
+  if (loading) return <Spinner />
+  if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />
+  if (!isProductOwner) return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
 function RequireEmployee({ children }: { children: React.ReactNode }) {
   const { user, loading, isProductOwner } = useAuth()
   const location = useLocation()
@@ -166,7 +178,7 @@ function AppRoutes() {
       <Route path="/welfare" element={<RequireEmployee><WelfarePage /></RequireEmployee>} />
       <Route path="/developer" element={<RequireAdmin><AdminPage /></RequireAdmin>} />
       <Route path="/bulk-upload" element={<RequireAdminNotSystem><BulkUploadPage /></RequireAdminNotSystem>} />
-      <Route path="/punch-upload" element={<RequireAdminNotSystem><ComingSoon title="Punch Data Upload" /></RequireAdminNotSystem>} />
+      <Route path="/punch-upload" element={<RequireProductOwner><ComingSoon title="Punch Data Upload" /></RequireProductOwner>} />
 
       {/* HR Panel */}
       <Route path="/hr" element={<RequireHR><HRDashboardPage /></RequireHR>} />
