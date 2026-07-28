@@ -310,7 +310,12 @@ start_scheduler()
 app = FastAPI(
     title="Artelus HRM API",
     version="1.0.0",
-    openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    # Docs/schema routes are fully disabled — no /docs, /redoc, or
+    # openapi.json endpoint exists at all, so there's nothing to expose
+    # regardless of network-level access rules.
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 app.state.limiter = limiter
