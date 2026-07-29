@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import AppLayout from '../../components/AppLayout'
-import { api } from '../../utils/api'
+import { api, captureRefreshedToken } from '../../utils/api'
 import {
   Eye, EyeOff, ChevronDown, FileText, Upload,
   ExternalLink, CheckCircle2, Plus, X, User, Edit2, Trash2,
@@ -132,6 +132,7 @@ export default function HRSalaryPage() {
       fd.append('file', f16File)
       const token = sessionStorage.getItem('access_token')
       const res = await fetch('/api/v1/hr/form16/upload', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+      captureRefreshedToken(res)
       if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Upload failed') }
       setShowForm16Upload(false); setF16File(null); setF16Form({ user_id: '', fy_year: f16Form.fy_year })
       loadForm16()
@@ -189,6 +190,7 @@ export default function HRSalaryPage() {
       const res = await fetch(`/api/v1/hr/salary/slips/${editSlip.id}/details`, {
         method: 'PATCH', headers: { Authorization: `Bearer ${token}` }, body: fd,
       })
+      captureRefreshedToken(res)
       if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed') }
       const { gross, net } = await res.json()
       const num = (k: string) => parseFloat(editSal[k as keyof typeof editSal]) || 0
@@ -258,6 +260,7 @@ export default function HRSalaryPage() {
       const res = await fetch(`/api/v1/hr/salary/slips/${deleteConfirm.id}`, {
         method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
       })
+      captureRefreshedToken(res)
       if (!res.ok) { const e = await res.json(); throw new Error(e.detail || 'Failed') }
       setSlips(prev => prev.filter(s => s.id !== deleteConfirm.id))
       setDeleteConfirm(null)
@@ -276,6 +279,7 @@ export default function HRSalaryPage() {
       const res = await fetch(`/api/v1/hr/salary/slips/${slipId}/upload-pdf`, {
         method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
       })
+      captureRefreshedToken(res)
       if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
       const { pdf_url, gross, net } = await res.json()
       setSlips(prev => prev.map(s => s.id === slipId
@@ -306,6 +310,7 @@ export default function HRSalaryPage() {
       const res = await fetch('/api/v1/hr/salary/slips/upload-new', {
         method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
       })
+      captureRefreshedToken(res)
       if (!res.ok) { const err = await res.json(); throw new Error(err.detail || 'Upload failed') }
       setShowUpload(false)
       setUploadFile(null)

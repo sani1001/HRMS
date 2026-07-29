@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import AppLayout from '../../components/AppLayout'
-import { api } from '../../utils/api'
+import { api, captureRefreshedToken } from '../../utils/api'
 import {
   Plus, Edit2, Trash2, X, ChevronDown, Search,
   LayoutGrid, List, Mail, Phone, Star, FileText,
@@ -224,6 +224,7 @@ export default function HRVendorsPage() {
         const res = await fetch(`/api/v1/hr/vendors/${vendorId}/upload-contract`, {
           method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
         })
+        captureRefreshedToken(res)
         if (!res.ok) throw new Error('Upload failed')
         const { contract_url } = await res.json()
         setForm(p => ({ ...p, contract_url }))
@@ -233,6 +234,7 @@ export default function HRVendorsPage() {
         const res = await fetch('/api/v1/upload/bill', {
           method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
         })
+        captureRefreshedToken(res)
         if (!res.ok) throw new Error('Upload failed')
         const { url } = await res.json()
         setForm(p => ({ ...p, contract_url: url }))

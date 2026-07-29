@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Calendar, Plus, Clock, X, Shield, ChevronLeft, ChevronRight, Lock, Upload, FileText } from 'lucide-react'
 import AppLayout from '../../components/AppLayout'
-import { api } from '../../utils/api'
+import { api, captureRefreshedToken } from '../../utils/api'
 import { useAuth } from '../../context/AuthContext'
 
 interface LeaveRecord {
@@ -283,9 +283,10 @@ export default function LeavePage() {
       formData.append('file', file)
       const res = await fetch('/api/v1/leaves/upload-document', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${localStorage.getItem('access_token')}` },
+        headers: { Authorization: `Bearer ${sessionStorage.getItem('access_token')}` },
         body: formData,
       })
+      captureRefreshedToken(res)
       if (!res.ok) {
         const err = await res.json()
         throw new Error(err.detail || 'Upload failed')

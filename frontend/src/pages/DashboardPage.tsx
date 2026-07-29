@@ -6,7 +6,7 @@ import {
   Send, Award, ArrowUp, Crown, Mail, MapPin, Wifi,
   LogIn, LogOut, CheckCircle2, ImagePlus, X, MessageCircle, ChevronDown, ChevronUp,
 } from 'lucide-react'
-import { api, clearToken } from '../utils/api'
+import { api, clearToken, captureRefreshedToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type {
   User as IUser, AttendanceRecord, EmployeeOnLeave,
@@ -357,6 +357,7 @@ export default function DashboardPage() {
         const fd = new FormData()
         fd.append('file', new File([blob], file.name.replace(/\.[^.]+$/, `.${ext}`), { type: contentType }))
         const res = await fetch('/api/v1/upload/wall-image', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd })
+        captureRefreshedToken(res)
         if (!res.ok) { const body = await res.json().catch(() => ({ detail: 'Upload failed' })); setPostError(body.detail ?? 'Failed to upload image.'); continue }
         const { url } = await res.json()
         uploaded.push(url)
@@ -392,6 +393,7 @@ export default function DashboardPage() {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ emoji }),
       })
+      captureRefreshedToken(res)
       if (!res.ok) return
       const reactions: WallReactionGroup[] = await res.json()
       setPosts(prev => prev.map(p => p.id === postId ? { ...p, reactions } : p))

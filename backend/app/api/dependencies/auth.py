@@ -1,15 +1,21 @@
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Response, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from app.core.database import get_db
-from app.core.security import decode_access_token
+from app.core.security import decode_access_token, create_access_token
 from app.models.user import User
 
 bearer_scheme = HTTPBearer()
 
+# Header the frontend watches on every response to silently keep its token
+# fresh — so a session only lapses after real inactivity, not a fixed TTL
+# from login. See frontend/src/utils/api.ts.
+REFRESHED_TOKEN_HEADER = "X-Refreshed-Token"
+
 
 def get_current_user(
+    response: Response,
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -37,4 +43,11 @@ def get_current_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="account_on_hold",
         )
+
+    # Sliding session: every authenticated request re-issues the token with a
+    # fresh expiry, so the session only times out after
+    # ACCESS_TOKEN_EXPIRE_MINUTES of genuine inactivity rather than a fixed
+    # window from login.
+    response.headers[REFRESHED_TOKEN_HEADER] = create_access_token(subject=str(user.id))
+
     return user

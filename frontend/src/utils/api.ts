@@ -1,5 +1,18 @@
 const BASE = '/api/v1'
 
+// The backend silently re-issues a fresh token on every authenticated
+// request (see REFRESHED_TOKEN_HEADER in backend/app/api/dependencies/auth.py)
+// so the session only expires after real inactivity, not a fixed TTL from
+// login. Every call site that attaches an Authorization header — including
+// the raw fetch() calls that bypass this file for file uploads — must pass
+// its response through captureRefreshedToken() to keep that alive.
+const REFRESH_HEADER = 'X-Refreshed-Token'
+
+export function captureRefreshedToken(res: Response) {
+  const refreshed = res.headers.get(REFRESH_HEADER)
+  if (refreshed) sessionStorage.setItem('access_token', refreshed)
+}
+
 function getToken(): string | null {
   return sessionStorage.getItem('access_token')
 }
@@ -17,6 +30,7 @@ async function request<T>(path: string, options: RequestInit = {}, skipContentTy
   if (token) headers['Authorization'] = `Bearer ${token}`
 
   const res = await fetch(`${BASE}${path}`, { ...options, headers })
+  captureRefreshedToken(res)
   if (!res.ok) {
     const text = await res.text()
     let detail = text
@@ -39,6 +53,7 @@ async function requestBlob(path: string): Promise<{ blob: Blob; filename: string
   const headers: Record<string, string> = {}
   if (token) headers['Authorization'] = `Bearer ${token}`
   const res = await fetch(`${BASE}${path}`, { headers })
+  captureRefreshedToken(res)
   if (!res.ok) {
     const text = await res.text()
     let detail = text

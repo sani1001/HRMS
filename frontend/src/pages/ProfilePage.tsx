@@ -5,7 +5,7 @@ import {
   User, Building2, MapPin,
   Save, RefreshCw, CheckCircle, Camera, X, Lock,
 } from 'lucide-react'
-import { api, clearToken } from '../utils/api'
+import { api, clearToken, captureRefreshedToken } from '../utils/api'
 import AppLayout from '../components/AppLayout'
 import type { User as IUser, EmployeeProfile } from '../types'
 
@@ -166,6 +166,7 @@ export default function ProfilePage() {
         headers: { Authorization: `Bearer ${token}` },
         body: fd,
       })
+      captureRefreshedToken(res)
       if (!res.ok) throw new Error('Upload failed')
       const { url } = await res.json()
       setForm(prev => prev ? { ...prev, photo_url: url } : prev)
