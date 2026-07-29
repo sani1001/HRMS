@@ -42,14 +42,16 @@ interface LeaveBalance {
   paternity_remaining: number
 }
 
-const LEAVE_TYPES = ['casual', 'sick', 'earned', 'comp_off', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
+const LEAVE_TYPES = ['casual', 'sick', 'earned', 'floating', 'comp_off', 'lop', 'maternity', 'paternity', 'work_from_home', 'office_tour', 'other']
 const HALF_DAY_ELIGIBLE_TYPES = new Set(['casual', 'sick', 'earned', 'comp_off', 'lop', 'other'])
 const EARNED_LEAVE_ANNUAL_QUOTA = 12   // matches PAID_LEAVE_TOTAL in backend leave_service.py
+const FLOATING_MIN_NOTICE_DAYS = 14    // matches FLOATING_HOLIDAY_MIN_NOTICE_DAYS in backend leave_service.py
 
 function formatLeaveType(type: string): string {
   if (type === 'lop') return 'LOP'
   if (type === 'wfh' || type === 'work_from_home') return 'Work From Home'
   if (type === 'office_tour') return 'Sales Field Work'
+  if (type === 'floating') return 'Floating Holiday'
   return type.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
@@ -173,6 +175,12 @@ function MiniCalendar({ selected, onChange, blocked = new Set<string>(), maxDays
 function todayStr(): string {
   const n = new Date()
   return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`
+}
+
+function daysUntil(dateStr: string): number {
+  const today = new Date(); today.setHours(0, 0, 0, 0)
+  const target = new Date(`${dateStr}T00:00:00`)
+  return Math.round((target.getTime() - today.getTime()) / 86400000)
 }
 
 function weekdaysInRange(fromStr: string, toStr: string, blocked: Set<string>): string[] {
@@ -587,6 +595,9 @@ export default function LeavePage() {
               <p className="text-[10px] text-gray-500">
                 <span className="text-purple-400 font-semibold">Special:</span> Maternity leave up to 180 days (medical doc required) · Paternity leave up to 3 days · LOP requires HR approval.
               </p>
+              <p className="text-[10px] text-gray-500">
+                <span className="text-orange-400 font-semibold">Floating Holidays:</span> Applications must be submitted at least {FLOATING_MIN_NOTICE_DAYS} days before the holiday date — requests made after that window cannot be accepted.
+              </p>
             </div>
           </div>
         )}
@@ -712,9 +723,9 @@ export default function LeavePage() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label className="block text-[10px] font-bold tracking-widests uppercase text-gray-500">
-                        {floatingPreset ? 'Holiday Date' : isHalfDay ? 'Select Date' : 'Select Dates'} <span className="text-red-400">*</span>
+                        {floatingPreset ? 'Holiday Date' : applyForm.type === 'floating' ? 'Choose a Floating Holiday' : isHalfDay ? 'Select Date' : 'Select Dates'} <span className="text-red-400">*</span>
                       </label>
-                      {!floatingPreset && (
+                      {!floatingPreset && applyForm.type !== 'floating' && (
                         <span className="text-[10px] text-gray-600">Click working days · <span className="text-amber-500">Amber = already applied</span></span>
                       )}
                     </div>
@@ -727,6 +738,42 @@ export default function LeavePage() {
                             {new Date(floatingPreset.date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
                           </p>
                         </div>
+                      </div>
+                    ) : applyForm.type === 'floating' ? (
+                      <div className="space-y-2">
+                        {holidays.filter(h => h.is_floating).length === 0 ? (
+                          <p className="text-xs text-gray-500 px-1">No floating holidays are on the calendar yet. Check back once HR publishes them.</p>
+                        ) : (
+                          holidays.filter(h => h.is_floating).map(h => {
+                            const alreadyApplied = leaves.some(l => l.leave_type === 'floating' && l.start_date === h.date && l.status !== 'rejected')
+                            const notice = daysUntil(h.date)
+                            const tooLate = notice < FLOATING_MIN_NOTICE_DAYS
+                            const noBalance = (balance?.floating_remaining ?? 2) <= 0
+                            const disabled = alreadyApplied || tooLate || noBalance
+                            return (
+                              <button key={h.id} type="button" disabled={disabled} onClick={() => applyFloatingHoliday(h)}
+                                className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl border text-left transition ${
+                                  disabled ? 'border-white/10 bg-white/[0.02] opacity-50 cursor-not-allowed' : 'border-orange-500/20 bg-orange-500/5 hover:bg-orange-500/10'
+                                }`}
+                              >
+                                <div>
+                                  <p className="text-sm font-semibold text-white">{h.name}</p>
+                                  <p className="text-[10px] text-gray-500 mt-0.5">
+                                    {new Date(h.date).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}
+                                  </p>
+                                </div>
+                                <span className={`text-[10px] font-bold px-2 py-1 rounded-full flex-shrink-0 border ${
+                                  alreadyApplied ? 'text-green-400 bg-green-500/10 border-green-500/20' :
+                                  tooLate ? 'text-red-400 bg-red-500/10 border-red-500/20' :
+                                  noBalance ? 'text-gray-500 bg-white/5 border-white/10' :
+                                  'text-orange-400 bg-orange-500/10 border-orange-500/20'
+                                }`}>
+                                  {alreadyApplied ? 'Applied' : tooLate ? `Needs ${FLOATING_MIN_NOTICE_DAYS}+ days notice` : noBalance ? 'No balance' : 'Available'}
+                                </span>
+                              </button>
+                            )
+                          })
+                        )}
                       </div>
                     ) : (
                       <>
@@ -913,6 +960,7 @@ export default function LeavePage() {
                     l => l.leave_type === 'floating' && l.start_date === h.date && l.status !== 'rejected'
                   )
                   const noBalance = (balance?.floating_remaining ?? 2) <= 0
+                  const tooLate = daysUntil(h.date) < FLOATING_MIN_NOTICE_DAYS
                   return (
                     <div key={h.id} className={`flex items-center gap-3 p-3 rounded-xl border transition ${
                       isFloating ? 'bg-orange-500/5 border-orange-500/20' : 'bg-white/[0.04] border-white/10'
@@ -934,6 +982,11 @@ export default function LeavePage() {
                           <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border text-green-400 bg-green-500/10 border-green-500/20 flex-shrink-0">
                             Applied
                           </span>
+                        ) : tooLate ? (
+                          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full border text-red-400 bg-red-500/10 border-red-500/20 flex-shrink-0"
+                            title={`Must be applied at least ${FLOATING_MIN_NOTICE_DAYS} days before the holiday date`}>
+                            Notice Passed
+                          </span>
                         ) : (
                           <button
                             onClick={() => applyFloatingHoliday(h)}
@@ -952,7 +1005,7 @@ export default function LeavePage() {
             )}
             {holidays.some(h => h.is_floating) && (
               <p className="text-[10px] text-gray-600 mt-3">
-                You may avail any <span className="text-orange-400 font-semibold">2 floating holidays</span> per year. Remaining: {balance?.floating_remaining ?? 2}.
+                You may avail any <span className="text-orange-400 font-semibold">2 floating holidays</span> per year. Remaining: {balance?.floating_remaining ?? 2}. Apply at least {FLOATING_MIN_NOTICE_DAYS} days ahead of the holiday date — later requests are blocked.
               </p>
             )}
           </div>

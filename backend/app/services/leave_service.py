@@ -34,6 +34,7 @@ _BALANCE_MAP: dict[str, tuple[str, str]] = {
 HALF_DAY_SESSIONS = frozenset({"first_half", "second_half"})
 
 FLOATING_HOLIDAY_TOTAL = 2
+FLOATING_HOLIDAY_MIN_NOTICE_DAYS = 14   # must be applied at least this many days before the holiday date
 
 
 def get_joining_date(user: User, db: Session):
@@ -342,6 +343,15 @@ def apply_leave(
             raise HTTPException(
                 status_code=400,
                 detail="The selected date is not a floating holiday. Please choose from the floating holiday list.",
+            )
+        notice_days = (date.fromisoformat(holiday_date) - date.today()).days
+        if notice_days < FLOATING_HOLIDAY_MIN_NOTICE_DAYS:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Floating holiday leave must be applied at least {FLOATING_HOLIDAY_MIN_NOTICE_DAYS} "
+                    f"days before the holiday date. This date is only {max(notice_days, 0)} day(s) away."
+                ),
             )
 
     if leave_type_lower in _BALANCE_MAP:
