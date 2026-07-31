@@ -473,7 +473,7 @@ export default function RegisterPage() {
             {/* Designation */}
             <div className="mb-4">
               <label className="flex items-center gap-1.5 text-xs font-bold tracking-wider uppercase text-gray-400 mb-2">
-                <Briefcase size={12} /> Designation <span className="text-red-500">*</span>
+                <Briefcase size={12} /> User Role <span className="text-red-500">*</span>
               </label>
               <div className="relative">
                 <select
