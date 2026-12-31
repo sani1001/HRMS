@@ -28,7 +28,7 @@ def send_email(to: str, subject: str, html_body: str, background: bool = True) -
         try:
             msg = MIMEMultipart("alternative")
             msg["Subject"] = subject
-            msg["From"] = f"Artelus HRM <{settings.SMTP_FROM}>"
+            msg["From"] = f"PulseHR <{settings.SMTP_FROM}>"
             msg["To"] = to
             msg.attach(MIMEText(html_body, "html", "utf-8"))
 
@@ -67,26 +67,26 @@ def _base_html(title: str, body_rows: str) -> str:
   .ftr {{background:#f9f9f9;text-align:center;padding:16px;font-size:11px;color:#aaa;border-top:1px solid #eee}}
 </style></head>
 <body><div class="wrap">
-  <div class="hdr"><h1>Artelus HRM</h1><p>Human Resource Management Portal</p></div>
+  <div class="hdr"><h1>PulseHR</h1><p>Human Resource Management Portal</p></div>
   <div class="body">{body_rows}</div>
-  <div class="ftr">ArtelusHRM Portal &copy; 2005–2026 Artelus. All rights reserved.</div>
+  <div class="ftr">PulseHR &copy; 2026. All rights reserved.</div>
 </div></body></html>"""
 
 
 def welcome_email_html(first_name: str, email: str) -> str:
     rows = f"""
 <p>Hi <strong>{first_name}</strong>,</p>
-<p>Welcome to <strong>Artelus HRM Portal</strong>! Your account has been created successfully.</p>
+<p>Welcome to <strong>PulseHR</strong>! Your account has been created successfully.</p>
 <p><strong>Login email:</strong> {email}</p>
 <p>You can sign in at the portal and update your profile, apply for leave, track attendance, and more.</p>
 <p class="note">If you did not register for this account, please contact your HR administrator immediately.</p>"""
-    return _base_html("Welcome to Artelus HRM", rows)
+    return _base_html("Welcome to PulseHR", rows)
 
 
 def reset_password_email_html(first_name: str, reset_link: str) -> str:
     rows = f"""
 <p>Hi <strong>{first_name}</strong>,</p>
-<p>We received a request to reset the password for your Artelus HRM account.</p>
+<p>We received a request to reset the password for your PulseHR account.</p>
 <p>Click the button below to set a new password. This link is valid for <strong>1 hour</strong>.</p>
 <p style="text-align:center"><a href="{reset_link}" class="btn" style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);color:#ffffff;text-decoration:none;padding:13px 32px;border-radius:8px;font-weight:bold;font-size:14px;margin:8px 0 20px">Reset My Password</a></p>
 <p class="note">If the button doesn't work, copy and paste this link into your browser:<br><a href="{reset_link}" style="color:#fff;word-break:break-all;">{reset_link}</a></p>
@@ -345,14 +345,14 @@ def claim_status_email_html(first_name: str, claim_type: str, amount: float, new
 
 def otp_email_html(otp: str, expiry_minutes: int = 10) -> str:
     rows = f"""
-<p>You have requested to register on the <strong>Artelus HRM Portal</strong>.</p>
+<p>You have requested to register on the <strong>PulseHR</strong>.</p>
 <p>Use the OTP below to verify your email address. This code expires in <strong>{expiry_minutes} minutes</strong>.</p>
 <div style="text-align:center;margin:28px 0;">
   <div style="display:inline-block;background:linear-gradient(135deg,#F47B35,#E8561E);border-radius:14px;padding:18px 40px;">
     <span style="font-size:36px;font-weight:900;letter-spacing:10px;color:#fff;font-family:'Courier New',monospace;">{otp}</span>
   </div>
 </div>
-<p class="note">Never share this OTP with anyone. Artelus HRM staff will never ask for your OTP.</p>
+<p class="note">Never share this OTP with anyone. PulseHR staff will never ask for your OTP.</p>
 <p class="note">If you did not request this, please ignore this email.</p>"""
     return _base_html("Email Verification OTP", rows)
 

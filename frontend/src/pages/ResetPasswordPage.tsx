@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Eye, EyeOff, Lock, CheckCircle, ArrowLeft } from 'lucide-react'
-import ArtelusLogo from '../components/ArtelusLogo'
+import BrandLogo from '../components/BrandLogo'
 
 function StrengthBar({ password }: { password: string }) {
   const checks = [
@@ -94,7 +94,7 @@ export default function ResetPasswordPage() {
       <div className="absolute -bottom-32 -left-32 w-[30rem] h-[30rem] bg-black/10 rounded-full pointer-events-none" />
 
       <div className="relative z-10 bg-white rounded-2xl px-10 py-5 shadow-2xl mb-7">
-        <ArtelusLogo size="md" />
+        <BrandLogo size="md" />
       </div>
 
       <div className="relative z-10 w-full max-w-md rounded-2xl overflow-hidden
@@ -214,7 +214,7 @@ export default function ResetPasswordPage() {
       </div>
 
       <p className="relative z-10 text-white/40 text-xs mt-7 text-center">
-        ArtelusHRM Portal &copy; 2005–2026 Artelus. All rights reserved.
+        PulseHR &copy; 2026. All rights reserved.
       </p>
     </div>
   )

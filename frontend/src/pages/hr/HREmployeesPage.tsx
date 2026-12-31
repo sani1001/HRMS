@@ -245,7 +245,7 @@ export default function HREmployeesPage() {
                     <input
                       value={editForm.employee_id}
                       onChange={e => setEditForm(p => ({ ...p, employee_id: e.target.value.toUpperCase() }))}
-                      placeholder="e.g. ART001"
+                      placeholder="e.g. PLS001"
                       className="w-full bg-white/[0.04] border border-white/[0.12] rounded-xl px-3 py-2 text-sm text-white font-mono outline-none focus:border-[#F47B35]/60"
                     />
                   ) : (

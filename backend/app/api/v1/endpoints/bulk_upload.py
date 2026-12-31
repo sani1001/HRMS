@@ -58,7 +58,7 @@ def send_bulk_otp(
 
     sent = send_email(
         email,
-        "Bulk Employee Upload OTP — Artelus HRM",
+        "Bulk Employee Upload OTP — PulseHR",
         otp_email_html(otp),
         background=False,
     )

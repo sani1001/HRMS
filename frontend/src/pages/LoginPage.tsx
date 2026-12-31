@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { Eye, EyeOff, LogIn } from 'lucide-react'
-import ArtelusLogo from '../components/ArtelusLogo'
+import BrandLogo from '../components/BrandLogo'
 import { useAuth } from '../context/AuthContext'
 
 export default function LoginPage() {
@@ -71,7 +71,7 @@ export default function LoginPage() {
 
       {/* Logo pill */}
       <div className="relative z-10 bg-white rounded-2xl px-10 py-5 shadow-2xl mb-7">
-        <ArtelusLogo size="md" />
+        <BrandLogo size="md" />
       </div>
 
       {/* Tagline */}
@@ -89,7 +89,7 @@ export default function LoginPage() {
 
         <div className="px-8 py-8">
           <h1 className="text-[1.6rem] font-bold text-white mb-1 tracking-tight">Welcome back</h1>
-          <p className="text-gray-500 text-sm mb-8">Sign in to your Artelus account</p>
+          <p className="text-gray-500 text-sm mb-8">Sign in to your PulseHR account</p>
 
           {errors.api && (
             <div className="mb-5 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
@@ -194,7 +194,7 @@ export default function LoginPage() {
 
       {/* Footer */}
       <p className="relative z-10 text-white/40 text-xs mt-7 text-center">
-        ArtelusHRM Portal &copy; 2005–2026 Artelus. All rights reserved.
+        PulseHR &copy; 2026. All rights reserved.
       </p>
     </div>
   )

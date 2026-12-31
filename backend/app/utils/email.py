@@ -30,8 +30,8 @@ def send_email(to: list[str], subject: str, html_body: str) -> None:
         try:
             msg = MIMEMultipart("alternative")
             msg["Subject"] = subject
-            # Display "Artelus IT Support <support@artelus.com>" to the recipient
-            msg["From"] = f"Artelus IT Support <{settings.SMTP_FROM}>"
+            # Display "PulseHR IT Support <support@pulsehr.com>" to the recipient
+            msg["From"] = f"PulseHR IT Support <{settings.SMTP_FROM}>"
             msg["To"] = ", ".join(to)
             msg.attach(MIMEText(html_body, "html"))
 
@@ -76,7 +76,7 @@ def send_missed_punchout_alert(
       <p>The attendance record has been automatically closed. Please review in the HRMS Portal.</p>
       {_portal_btn(f"/hr/attendance?search={employee_name}", "Regularise Attendance")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
-      <p style="color:#888;font-size:12px;">ArtelusHRM Portal &#8212; automated notification</p>
+      <p style="color:#888;font-size:12px;">PulseHR &#8212; automated notification</p>
     </div>
     """
     send_email(recipient_emails, subject, body)
@@ -92,7 +92,7 @@ def send_resignation_notification(employee_name: str, employee_email: str, reaso
       <p><strong>Reason:</strong> {reason_text}</p>
       {_portal_btn("/hr/exit", "Review Resignation")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
-      <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
+      <p style="color:#888;font-size:12px;">PulseHR — automated notification</p>
     </div>
     """
     send_email(recipient_emails, subject, body)
@@ -108,7 +108,7 @@ def send_resignation_accepted(employee_name: str, employee_email: str, notice_en
       <p>You may withdraw your resignation before that date from the Resignation page.</p>
       {_portal_btn("/exit", "View Resignation Status")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
-      <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
+      <p style="color:#888;font-size:12px;">PulseHR — automated notification</p>
     </div>
     """
     send_email([employee_email], subject, body)
@@ -125,7 +125,7 @@ def send_resignation_rejected(employee_name: str, employee_email: str) -> None:
       <p>If you have any questions or concerns, please reach out to your HR team directly.</p>
       {_portal_btn("/exit", "View Resignation Page")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
-      <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
+      <p style="color:#888;font-size:12px;">PulseHR — automated notification</p>
     </div>
     """
     send_email([employee_email], subject, body)
@@ -139,7 +139,7 @@ def send_resignation_withdrawn(employee_name: str, employee_email: str, recipien
       <p><strong>{employee_name}</strong> ({employee_email}) has withdrawn their resignation and will continue employment.</p>
       {_portal_btn("/hr/exit", "View Exit Requests")}
       <hr style="border:none;border-top:1px solid #ddd;margin:16px 0;" />
-      <p style="color:#888;font-size:12px;">ArtelusHRM Portal — automated notification</p>
+      <p style="color:#888;font-size:12px;">PulseHR — automated notification</p>
     </div>
     """
     send_email([employee_email] + recipient_emails, subject, body)
@@ -181,7 +181,7 @@ def send_birthday_reminder_email(employee_name: str, hr_emails: list[str], ack_t
       <tr>
         <td style="background:linear-gradient(135deg,#F47B35 0%,#E8561E 100%);padding:36px 40px;text-align:center;">
           <div style="font-size:52px;line-height:1;margin-bottom:14px;">\U0001f382</div>
-          <p style="margin:0;color:rgba(255,255,255,0.80);font-size:11px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">ARTELUS HRMS PORTAL</p>
+          <p style="margin:0;color:rgba(255,255,255,0.80);font-size:11px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">PulseHR</p>
           <h1 style="margin:10px 0 6px;color:#ffffff;font-size:24px;font-weight:bold;">Happy Birthday!</h1>
           <p style="margin:0;color:rgba(255,255,255,0.88);font-size:15px;">It&rsquo;s a special day &mdash; don&rsquo;t forget the cake! \U0001f389</p>
         </td>
@@ -233,8 +233,8 @@ def send_birthday_reminder_email(employee_name: str, hr_emails: list[str], ack_t
             <tr>
               <td>
                 <p style="margin:0;color:#aaa;font-size:11px;line-height:1.6;">
-                  Automated reminder from <strong style="color:#888;">Artelus HRMS Portal</strong>.<br>
-                  &copy; 2025&ndash;2026 Artelus. All rights reserved.
+                  Automated reminder from <strong style="color:#888;">PulseHR</strong>.<br>
+                  &copy; 2026 PulseHR. All rights reserved.
                 </p>
               </td>
               <td align="right" style="white-space:nowrap;">
@@ -299,7 +299,7 @@ def send_it_ticket_notification(
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
               <td style="vertical-align:top;">
-                <p style="margin:0;color:rgba(255,255,255,0.75);font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">ARTELUS HRMS PORTAL</p>
+                <p style="margin:0;color:rgba(255,255,255,0.75);font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">PulseHR</p>
                 <h1 style="margin:8px 0 4px;color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:0.5px;">IT Support Request</h1>
                 <p style="margin:0;color:rgba(255,255,255,0.80);font-size:13px;">A new support ticket has been raised and requires attention.</p>
               </td>
@@ -385,8 +385,8 @@ def send_it_ticket_notification(
             <tr>
               <td>
                 <p style="margin:0;color:#aaa;font-size:11px;line-height:1.6;">
-                  This is an automated notification from <strong style="color:#888;">Artelus HRMS Portal</strong>.<br>
-                  &copy; 2025&ndash;2026 Artelus. All rights reserved.
+                  This is an automated notification from <strong style="color:#888;">PulseHR</strong>.<br>
+                  &copy; 2026 PulseHR. All rights reserved.
                 </p>
               </td>
               <td align="right" style="white-space:nowrap;">
@@ -436,7 +436,7 @@ def send_it_ticket_comment_notification(
           <table width="100%" cellpadding="0" cellspacing="0">
             <tr>
               <td style="vertical-align:top;">
-                <p style="margin:0;color:rgba(255,255,255,0.75);font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">ARTELUS HRMS PORTAL</p>
+                <p style="margin:0;color:rgba(255,255,255,0.75);font-size:10px;font-weight:bold;letter-spacing:3px;text-transform:uppercase;">PulseHR</p>
                 <h1 style="margin:8px 0 4px;color:#ffffff;font-size:22px;font-weight:bold;">Ticket Update</h1>
                 <p style="margin:0;color:rgba(255,255,255,0.80);font-size:13px;">The IT team has posted an update on your support ticket.</p>
               </td>
@@ -501,8 +501,8 @@ def send_it_ticket_comment_notification(
             <tr>
               <td>
                 <p style="margin:0;color:#aaa;font-size:11px;line-height:1.6;">
-                  Automated notification from <strong style="color:#888;">Artelus HRMS Portal</strong>.<br>
-                  &copy; 2025&ndash;2026 Artelus. All rights reserved.
+                  Automated notification from <strong style="color:#888;">PulseHR</strong>.<br>
+                  &copy; 2026 PulseHR. All rights reserved.
                 </p>
               </td>
               <td align="right" style="white-space:nowrap;">

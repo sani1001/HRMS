@@ -29,12 +29,12 @@ from app.services.leave_service import (
 
 
 def generate_employee_id(db: Session) -> str:
-    """Next sequential ART### code, based on the highest existing number."""
+    """Next sequential PLS### code, based on the highest existing number."""
     max_num = 0
     for (eid,) in db.query(User.employee_id).filter(User.employee_id.isnot(None)):
-        if eid and eid.startswith("ART") and eid[3:].isdigit():
+        if eid and eid.startswith(("PLS", "ART")) and eid[3:].isdigit():
             max_num = max(max_num, int(eid[3:]))
-    return f"ART{max_num + 1:03d}"
+    return f"PLS{max_num + 1:03d}"
 
 
 # ── HR DASHBOARD ──────────────────────────────────────────────────────────

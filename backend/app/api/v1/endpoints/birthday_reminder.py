@@ -37,7 +37,7 @@ _SUCCESS_HTML = """<!DOCTYPE html>
       </tr>
       <tr>
         <td style="background:#f8f9fa;border-top:1px solid #eee;padding:14px 40px;text-align:center;">
-          <p style="margin:0;color:#bbb;font-size:11px;">Artelus HRMS Portal &mdash; automated birthday reminder</p>
+          <p style="margin:0;color:#bbb;font-size:11px;">PulseHR &mdash; automated birthday reminder</p>
         </td>
       </tr>
     </table>

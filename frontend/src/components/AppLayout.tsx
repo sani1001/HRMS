@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../utils/api'
-import ArtelusLogo from './ArtelusLogo'
+import BrandLogo from './BrandLogo'
 import type { AppNotification } from '../types'
 
 interface NavItem {
@@ -125,7 +125,7 @@ function Sidebar({ isCollapsed, onNavigate }: { isCollapsed: boolean; onNavigate
   return (
     <div className="flex flex-col h-full">
       <div className={`flex items-center h-14 border-b border-white/[0.07] flex-shrink-0 ${isCollapsed ? 'justify-center px-2' : 'px-4'}`}>
-        <ArtelusLogo size="sm" dark />
+        <BrandLogo size="sm" dark iconOnly={isCollapsed} />
       </div>
 
       <nav className="flex-1 overflow-y-auto py-3 px-2 space-y-0.5">

@@ -57,7 +57,7 @@ def send_registration_otp(request: Request, payload: SendOTPRequest, db: Session
     record = EmailOTP(email=email, otp=otp, expires_at=expires_at)
     db.add(record)
     db.commit()
-    sent = send_email(email, "Your Registration OTP — Artelus HRM", otp_email_html(otp), background=False)
+    sent = send_email(email, "Your Registration OTP — PulseHR", otp_email_html(otp), background=False)
     if not sent:
         raise HTTPException(status_code=503, detail="Failed to send OTP email. Please check SMTP configuration.")
     return {"message": "OTP sent to your email address"}
@@ -150,7 +150,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
 
     send_email(
         user.email,
-        "Welcome to Artelus HRM Portal",
+        "Welcome to PulseHR",
         welcome_email_html(user.first_name, user.email),
     )
 
@@ -216,7 +216,7 @@ def forgot_password(request: Request, payload: ForgotPasswordRequest, db: Sessio
     reset_link = f"{settings.FRONTEND_URL}/reset-password?token={token}"
     send_email(
         user.email,
-        "Reset your Artelus HRM password",
+        "Reset your PulseHR password",
         reset_password_email_html(user.first_name, reset_link),
     )
 

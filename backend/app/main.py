@@ -308,7 +308,7 @@ from app.core.scheduler import start_scheduler
 start_scheduler()
 
 app = FastAPI(
-    title="Artelus HRM API",
+    title="PulseHR API",
     version="1.0.0",
     # Docs/schema routes are fully disabled — no /docs, /redoc, or
     # openapi.json endpoint exists at all, so there's nothing to expose

@@ -12,7 +12,7 @@ class Settings(BaseSettings):
     BACKEND_CORS_ORIGINS: List[str] = []
     DEBUG: bool = False
 
-    ADMIN_EMAIL: str = "admin@artelus.com"
+    ADMIN_EMAIL: str = "admin@hrms.com"
     ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = "Admin@2026"
 
@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     SMTP_PORT: int = 587
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
-    SMTP_FROM: str = "noreply@artelus.com"
+    SMTP_FROM: str = "noreply@pulsehr.com"
     SMTP_TLS: bool = True
     FRONTEND_URL: str = "http://localhost:5173"
 

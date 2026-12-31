@@ -4,7 +4,7 @@ import {
   Eye, EyeOff, Mail, User, Lock, RefreshCw, ChevronDown,
   KeyRound, Briefcase, CheckCircle, Send, ShieldCheck,
 } from 'lucide-react'
-import ArtelusLogo from '../components/ArtelusLogo'
+import BrandLogo from '../components/BrandLogo'
 
 type Designation = 'employee' | 'intern' | 'contractor' | 'hr' | 'product_owner' | 'project_manager' | 'it_manager'
 
@@ -312,7 +312,7 @@ export default function RegisterPage() {
       <div className="absolute bottom-20 right-20 w-16 h-16 bg-white/10 rounded-full pointer-events-none" />
 
       <div className="relative z-10 bg-white rounded-2xl px-10 py-5 shadow-2xl mb-7">
-        <ArtelusLogo size="md" />
+        <BrandLogo size="md" />
       </div>
 
       <div className="relative z-10 w-full max-w-lg rounded-2xl overflow-hidden bg-[#111827] border border-white/5 shadow-[0_0_60px_rgba(0,0,0,0.4),0_0_30px_rgba(232,86,30,0.15)]">
@@ -592,7 +592,7 @@ export default function RegisterPage() {
       </div>
 
       <p className="relative z-10 text-white/40 text-xs mt-7 text-center">
-        ArtelusHRM Portal &copy; 2005–2026 Artelus. All rights reserved.
+        PulseHR &copy; 2026. All rights reserved.
       </p>
     </div>
   )
